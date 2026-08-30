@@ -1,11 +1,9 @@
 import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Activity } from "lucide-react"
 
 // ─── VTS Logo ─────────────────────────────────────────────────────────────────
-
-const VTS_PRIMARY = "oklch(0.51 0.175 277)"
 
 const VTS_LOGO_PATHS = (
   <>
@@ -17,9 +15,9 @@ const VTS_LOGO_PATHS = (
   </>
 )
 
-function VtsLogo({ height, color }: { height: number; color: string }) {
+function VtsLogo({ height, className }: { height: number; className?: string }) {
   return (
-    <svg viewBox="0 0 555 160" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height, width: "auto", color }}>
+    <svg viewBox="0 0 555 160" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height, width: "auto" }} className={className}>
       {VTS_LOGO_PATHS}
     </svg>
   )
@@ -27,12 +25,38 @@ function VtsLogo({ height, color }: { height: number; color: string }) {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+function DealLink({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={`#/deals?deal=${id}`}
+      onClick={e => { e.preventDefault(); window.location.hash = `#/deals?deal=${id}` }}
+      className="font-medium text-primary hover:underline cursor-pointer"
+    >
+      {children}
+    </a>
+  )
+}
+
 function goBack() {
   if (window.history.length > 1) {
     window.history.back()
   } else {
-    window.location.hash = "#/deal-steward"
+    window.location.hash = "#/deal-monitor"
   }
+}
+
+// ─── Agent insight callout ────────────────────────────────────────────────────
+
+function AgentInsight({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 flex gap-3">
+      <Activity className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+      <div>
+        <p className="text-base font-semibold text-primary mb-1">Deal Monitor</p>
+        <p className="text-sm text-gray-800 leading-relaxed">{children}</p>
+      </div>
+    </div>
+  )
 }
 
 // ─── Shared wrapper ───────────────────────────────────────────────────────────
@@ -57,7 +81,7 @@ function EmailPreviewPage({ title, children }: EmailPreviewPageProps) {
           <Badge variant="secondary" className="text-xs">Preview</Badge>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { window.location.hash = "#/deal-steward" }}>
+          <Button variant="outline" size="sm" onClick={() => { window.location.hash = "#/deal-monitor" }}>
             Edit agent
           </Button>
           <Button size="sm">Send now</Button>
@@ -88,15 +112,15 @@ interface EmailCardProps {
 
 function EmailCard({ actionLabel, from, recipients, subject, date, asset, children }: EmailCardProps) {
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-200 font-sans">
+    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-border font-sans">
       {/* VTS header */}
       <div className="px-8 py-6 flex items-center justify-between bg-sidebar">
-        <VtsLogo height={28} color="white" />
+        <VtsLogo height={28} className="text-white" />
         <span className="text-xs font-semibold uppercase tracking-widest text-white">{actionLabel}</span>
       </div>
 
       {/* Email meta */}
-      <div className="px-8 py-4 border-b border-gray-100 bg-gray-50">
+      <div className="px-8 py-4 border-b border-border bg-muted/30">
         <div className="grid grid-cols-[64px_1fr] gap-y-1.5 text-sm text-gray-500">
           <span className="font-medium text-gray-700">From</span>
           <span>{from ?? "VTS Deal Monitor <no-reply@example.com>"}</span>
@@ -115,101 +139,91 @@ function EmailCard({ actionLabel, from, recipients, subject, date, asset, childr
       </div>
 
       {/* Footer */}
-      <div className="px-8 py-6 flex flex-col items-center gap-3 bg-gray-50 border-t border-gray-100">
-        <VtsLogo height={20} color={VTS_PRIMARY} />
+      <div className="px-8 py-6 flex flex-col items-center gap-3 bg-muted/20 border-t border-border">
+        <VtsLogo height={20} className="text-primary" />
         <p className="text-xs text-center text-gray-400">Sent automatically by VTS Deal Monitor · {asset}</p>
       </div>
     </div>
   )
 }
 
+// ─── Status badge ─────────────────────────────────────────────────────────────
+
+function StatusBadge({ status, color }: { status: string; color: "green" | "red" | "amber" }) {
+  const cls =
+    color === "green" ? "bg-green-100 text-green-700 hover:bg-green-100 text-xs" :
+    color === "red"   ? "bg-red-100 text-red-700 hover:bg-red-100 text-xs" :
+                        "bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs"
+  return <Badge className={cls}>{status}</Badge>
+}
+
 // ─── 1. AmPipelineEmailPage ────────────────────────────────────────────────────
 
 export function AmPipelineEmailPage() {
   return (
-    <EmailPreviewPage title="Asset manager — pipeline velocity">
+    <EmailPreviewPage title="Asset manager: pipeline velocity">
       <EmailCard
         actionLabel="Weekly digest"
         recipients="Sarah Chen, Michael Torres (Asset management)"
-        subject="VTS Tower HQ — Pipeline velocity | Mon Aug 29, 2026"
+        subject="VTS Tower HQ: Pipeline velocity | Mon Aug 29, 2026"
         asset="VTS Tower HQ"
       >
-        {/* Eyebrow + headline */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Pipeline velocity digest</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900">VTS Tower HQ · Week of Aug 25, 2026</h3>
           <p className="text-sm text-gray-500">8 active deals · $28.4M ARR in pipeline</p>
         </div>
 
-        {/* AI insight callout */}
-        <div className="bg-primary/5 border border-primary/15 rounded-xl px-4 py-3">
-          <p className="text-sm text-gray-800 leading-relaxed">
-            3 deals advanced stages this week. 2 deals are stalled — Apex Capital (18 days idle) and KPMG (26 days, waiting on board approval). Recommend proactive outreach before end of week.
-          </p>
-        </div>
+        <AgentInsight>
+          3 deals advanced stages this week. I'm flagging 2 stalled deals: <DealLink id="d02">Apex Capital</DealLink> (18 days in Proposal with no movement) and <DealLink id="d10">KPMG</DealLink> (26 days, pending board approval). Recommend proactive outreach before end of week to prevent further slippage.
+        </AgentInsight>
 
-        {/* KPI tiles */}
         <div className="grid grid-cols-4 gap-3">
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">$28.4M</div>
-            <div className="text-xs text-gray-500 mt-0.5">Pipeline ARR</div>
-          </div>
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">8</div>
-            <div className="text-xs text-gray-500 mt-0.5">Active deals</div>
-          </div>
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-red-600">2</div>
-            <div className="text-xs text-gray-500 mt-0.5">Stalled</div>
-          </div>
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">1</div>
-            <div className="text-xs text-gray-500 mt-0.5">Lease out this week</div>
-          </div>
+          {[
+            { value: "$28.4M", label: "Pipeline ARR" },
+            { value: "8",      label: "Active deals" },
+            { value: "2",      label: "Stalled", highlight: true },
+            { value: "1",      label: "Lease out this week" },
+          ].map(({ value, label, highlight }) => (
+            <div key={label} className="rounded-xl border border-border p-3 text-center">
+              <div className={`text-lg font-bold ${highlight ? "text-red-600" : "text-gray-900"}`}>{value}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+            </div>
+          ))}
         </div>
 
-        {/* Deal table */}
-        <div className="rounded-xl border border-gray-200 overflow-hidden">
+        <div className="rounded-xl border border-border overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Tenant</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Stage</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Days in stage</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">NER vs budget</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+              <tr className="bg-muted/40 border-b border-border">
+                {["Tenant", "Stage", "Days in stage", "NER vs budget", "Status"].map(h => (
+                  <th key={h} className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {[
-                { tenant: "Starbucks", stage: "Legal", days: "12d", ner: "$52 vs $50", status: "On track", color: "green" },
-                { tenant: "Apex Capital", stage: "Proposal", days: "18d", ner: "$48 vs $52", status: "Stalled", color: "red" },
-                { tenant: "KPMG", stage: "Proposal", days: "26d", ner: "$49 vs $55", status: "Stalled", color: "red" },
-                { tenant: "JPMorgan Chase", stage: "Legal", days: "9d", ner: "$75 vs $72", status: "On track", color: "green" },
-                { tenant: "Deloitte", stage: "Legal", days: "5d", ner: "$72 vs $70", status: "On track", color: "green" },
-                { tenant: "Google", stage: "LOI", days: "8d", ner: "$82 vs $80", status: "On track", color: "green" },
-                { tenant: "Tesla", stage: "Proposal", days: "14d", ner: "$35 vs $33", status: "At risk", color: "amber" },
-                { tenant: "Salesforce", stage: "Legal", days: "3d", ner: "$90 vs $88", status: "On track", color: "green" },
+                { id: "d01", tenant: "Starbucks",     stage: "Legal",    days: "12d", ner: "$52 vs $50", status: "On track", color: "green" as const },
+                { id: "d02", tenant: "Apex Capital",  stage: "Proposal", days: "18d", ner: "$48 vs $52", status: "Stalled",  color: "red"   as const },
+                { id: "d10", tenant: "KPMG",          stage: "Proposal", days: "26d", ner: "$49 vs $55", status: "Stalled",  color: "red"   as const },
+                { id: "d14", tenant: "JPMorgan Chase",stage: "Legal",    days: "9d",  ner: "$75 vs $72", status: "On track", color: "green" as const },
+                { id: "d09", tenant: "Deloitte",      stage: "Legal",    days: "5d",  ner: "$72 vs $70", status: "On track", color: "green" as const },
+                { id: "d17", tenant: "Google",        stage: "LOI",      days: "8d",  ner: "$82 vs $80", status: "On track", color: "green" as const },
+                { id: "d18", tenant: "Tesla",         stage: "Proposal", days: "14d", ner: "$35 vs $33", status: "At risk",  color: "amber" as const },
+                { id: "d20", tenant: "Salesforce",    stage: "Legal",    days: "3d",  ner: "$90 vs $88", status: "On track", color: "green" as const },
               ].map((row, i) => (
-                <tr key={row.tenant} className={`${i < 7 ? "border-b border-gray-100" : ""} ${row.color === "red" ? "bg-red-50" : ""}`}>
-                  <td className="px-3 py-2.5 font-medium text-gray-900">{row.tenant}</td>
+                <tr key={row.id} className={`${i < 7 ? "border-b border-gray-100" : ""} ${row.color === "red" ? "bg-red-50" : ""}`}>
+                  <td className="px-3 py-2.5"><DealLink id={row.id}>{row.tenant}</DealLink></td>
                   <td className="px-3 py-2.5 text-gray-600">{row.stage}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.days}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.ner}</td>
-                  <td className="px-3 py-2.5">
-                    <Badge className={
-                      row.color === "green" ? "bg-green-100 text-green-700 hover:bg-green-100 text-xs" :
-                      row.color === "red" ? "bg-red-100 text-red-700 hover:bg-red-100 text-xs" :
-                      "bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs"
-                    }>{row.status}</Badge>
-                  </td>
+                  <td className="px-3 py-2.5"><StatusBadge status={row.status} color={row.color} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        {/* CTA */}
         <div>
           <Button size="sm">View full pipeline</Button>
         </div>
@@ -222,68 +236,55 @@ export function AmPipelineEmailPage() {
 
 export function BrokerActionEmailPage() {
   return (
-    <EmailPreviewPage title="Broker — action required">
+    <EmailPreviewPage title="Broker: action required">
       <EmailCard
         actionLabel="Action required"
         recipients="Sarah Chen, Mark Torres, Anna Brooks (Brokers)"
-        subject="Action required — 3 deals need your attention | Fri Aug 29"
+        subject="Action required: 3 deals need your attention | Fri Aug 29"
         date="Friday, August 29, 2026, 8:00 AM"
         asset="VTS Tower HQ"
       >
-        {/* Eyebrow + headline */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Broker action digest</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900">3 deals need your attention</h3>
           <p className="text-sm text-gray-500">Friday, August 29, 2026 · VTS Tower HQ portfolio</p>
         </div>
 
-        {/* AI insight callout */}
-        <div className="bg-primary/5 border border-primary/15 rounded-xl px-4 py-3">
-          <p className="text-sm text-gray-800 leading-relaxed">
-            Apex Capital has been in Proposal for 18 days with no movement — a counter is awaiting your response. Amazon is blocked by an encumbrance on Suite 0800. Pfizer LOI counter expires in 4 days.
-          </p>
-        </div>
+        <AgentInsight>
+          I've identified 3 deals that require immediate broker action. <DealLink id="d02">Apex Capital</DealLink> has been idle for 18 days with a counter awaiting your response. <DealLink id="d00">Amazon</DealLink> is blocked by an encumbrance on Suite 0800 that must be cleared before the deal can advance. <DealLink id="d07">Pfizer</DealLink>'s LOI counter expires in 4 days.
+        </AgentInsight>
 
-        {/* Action cards */}
         <div className="flex flex-col gap-4">
-          {/* Apex Capital */}
-          <div className="rounded-xl border border-gray-200 overflow-hidden">
-            <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-              <span className="font-semibold text-sm text-gray-900">Apex Capital</span>
-              <Badge className="bg-red-100 text-red-700 hover:bg-red-100 text-xs">Urgent</Badge>
+          {[
+            {
+              id: "d02", name: "Apex Capital", priority: "Urgent", priorityColor: "bg-red-100 text-red-700 hover:bg-red-100",
+              detail: "Counter-proposal response overdue. 18 days since last activity.",
+              note: "Act before end of week to prevent deal loss",
+            },
+            {
+              id: "d00", name: "Amazon", priority: "High", priorityColor: "bg-amber-100 text-amber-700 hover:bg-amber-100",
+              detail: "Encumbrance on Suite 0800 must be resolved before deal can advance to Proposal",
+              note: "Coordinate with legal to clear the encumbrance this week",
+            },
+            {
+              id: "d07", name: "Pfizer", priority: "High", priorityColor: "bg-amber-100 text-amber-700 hover:bg-amber-100",
+              detail: "LOI counter expires Aug 31. Confirm terms with tenant rep before deadline.",
+              note: "4 days remaining to execute",
+            },
+          ].map(card => (
+            <div key={card.id} className="rounded-xl border border-border overflow-hidden">
+              <div className="px-4 py-3 bg-muted/30 border-b border-border flex items-center justify-between">
+                <span className="font-semibold text-sm text-gray-900"><DealLink id={card.id}>{card.name}</DealLink></span>
+                <Badge className={`${card.priorityColor} text-xs`}>{card.priority}</Badge>
+              </div>
+              <div className="px-4 py-3 bg-white">
+                <p className="text-sm text-gray-700">{card.detail}</p>
+                <p className="text-xs text-gray-400 mt-1.5">{card.note}</p>
+              </div>
             </div>
-            <div className="px-4 py-3">
-              <p className="text-sm text-gray-700">Counter-proposal response overdue — 18 days since last activity</p>
-              <p className="text-xs text-gray-400 mt-1.5">Act before end of week to avoid losing deal momentum</p>
-            </div>
-          </div>
-
-          {/* Amazon */}
-          <div className="rounded-xl border border-gray-200 overflow-hidden">
-            <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-              <span className="font-semibold text-sm text-gray-900">Amazon</span>
-              <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs">High</Badge>
-            </div>
-            <div className="px-4 py-3">
-              <p className="text-sm text-gray-700">Encumbrance on Suite 0800 must be resolved before deal can advance to Proposal</p>
-              <p className="text-xs text-gray-400 mt-1.5">Coordinate with legal to clear the encumbrance this week</p>
-            </div>
-          </div>
-
-          {/* Pfizer */}
-          <div className="rounded-xl border border-gray-200 overflow-hidden">
-            <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-              <span className="font-semibold text-sm text-gray-900">Pfizer</span>
-              <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs">High</Badge>
-            </div>
-            <div className="px-4 py-3">
-              <p className="text-sm text-gray-700">LOI counter expires Aug 31 — confirm terms with tenant rep before deadline</p>
-              <p className="text-xs text-gray-400 mt-1.5">4 days remaining to execute</p>
-            </div>
-          </div>
+          ))}
         </div>
 
-        {/* CTA */}
         <div>
           <Button size="sm">Open deals</Button>
         </div>
@@ -296,44 +297,44 @@ export function BrokerActionEmailPage() {
 
 export function TenantFollowupEmailPage() {
   return (
-    <EmailPreviewPage title="Tenant rep — follow up">
+    <EmailPreviewPage title="Tenant rep: follow up">
       <EmailCard
         actionLabel="Follow up"
         from="Sarah Chen <sarah.chen@propertyco.com>"
         recipients="Mark Torres (Tenant rep, CBRE)"
-        subject="Follow-up: Apex Capital — Proposal stage | VTS Tower"
+        subject="Follow-up: Apex Capital, Proposal stage | VTS Tower"
         date="Friday, August 29, 2026, 9:15 AM"
         asset="VTS Tower HQ"
       >
-        {/* Eyebrow + headline */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Deal follow-up</p>
-          <h3 className="text-2xl font-semibold tracking-tight text-gray-900">Apex Capital · Floor 12</h3>
+          <h3 className="text-2xl font-semibold tracking-tight text-gray-900"><DealLink id="d02">Apex Capital</DealLink> · Floor 12</h3>
           <p className="text-sm text-gray-500">VTS Tower HQ · Proposal stage</p>
         </div>
 
-        {/* Body paragraph */}
+        <AgentInsight>
+          This message was drafted by Deal Monitor based on 18 days of inactivity on the Apex Capital counter-proposal. Sending now keeps the deal on track and signals continued engagement to the tenant rep.
+        </AgentInsight>
+
         <p className="text-sm text-gray-700 leading-relaxed">
           Hi Mark, I wanted to follow up on the counter-proposal for Apex Capital at Floor 12, VTS Tower. It has been 18 days since our last exchange and we would love to keep this deal moving. Let us know if there are any questions or concerns on your end.
         </p>
 
-        {/* Deal summary card */}
-        <div className="rounded-xl border border-gray-200 overflow-hidden">
+        <div className="rounded-xl border border-border overflow-hidden">
           {[
-            ["Stage", "Proposal"],
-            ["Space", "Floor 12"],
-            ["Size", "45,000 sf"],
-            ["NER", "$48.00 psf"],
+            ["Stage",         "Proposal"],
+            ["Space",         "Floor 12"],
+            ["Size",          "45,000 sf"],
+            ["NER",           "$48.00 psf"],
             ["Last activity", "Aug 11, 2026"],
           ].map(([label, value], i) => (
-            <div key={label} className={`flex items-center px-4 py-3 ${i < 4 ? "border-b border-gray-100" : ""} ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
+            <div key={label} className={`flex items-center px-4 py-3 ${i < 4 ? "border-b border-gray-100" : ""} ${i % 2 === 0 ? "bg-white" : "bg-muted/20"}`}>
               <span className="w-32 text-sm shrink-0 text-gray-500">{label}</span>
               <span className="text-sm font-medium text-gray-900">{value}</span>
             </div>
           ))}
         </div>
 
-        {/* CTA */}
         <div>
           <Button size="sm">Reply to Sarah Chen</Button>
         </div>
@@ -346,43 +347,43 @@ export function TenantFollowupEmailPage() {
 
 export function LawyerLeaseEmailPage() {
   return (
-    <EmailPreviewPage title="Lawyer — lease status">
+    <EmailPreviewPage title="Lawyer: lease status">
       <EmailCard
         actionLabel="Lease update"
         from="Sandra Li <sandra.li@propertyco.com>"
         recipients="Rachel Kim, Esq. (Outside counsel, Davis Polk)"
-        subject="Lease status request: Deloitte LLP — Legal stage | VTS Tower"
+        subject="Lease status request: Deloitte LLP, Legal stage | VTS Tower"
         date="Friday, August 29, 2026, 10:30 AM"
         asset="VTS Tower HQ"
       >
-        {/* Eyebrow + headline */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Lease update request</p>
-          <h3 className="text-2xl font-semibold tracking-tight text-gray-900">Deloitte LLP · Suite 500</h3>
+          <h3 className="text-2xl font-semibold tracking-tight text-gray-900"><DealLink id="d09">Deloitte LLP</DealLink> · Suite 500</h3>
           <p className="text-sm text-gray-500">VTS Tower HQ · Legal stage · Day 5</p>
         </div>
 
-        {/* Body paragraph */}
+        <AgentInsight>
+          Deal Monitor is tracking this redline cycle against the agreed timeline. The expected turnaround is Aug 31. I'll alert the team if the deadline passes without a response so no days are lost waiting.
+        </AgentInsight>
+
         <p className="text-sm text-gray-700 leading-relaxed">
           Hi Rachel, we are following up on the latest draft lease for Deloitte at Suite 500. Could you confirm the current status and expected turnaround for the redline? The tenant is ready to move quickly and we want to keep the timeline on track.
         </p>
 
-        {/* Status card */}
-        <div className="rounded-xl border border-gray-200 overflow-hidden">
+        <div className="rounded-xl border border-border overflow-hidden">
           {[
-            ["Stage", "Legal"],
-            ["Deal size", "43,000 sf · 60-month term"],
-            ["Last draft", "Aug 24, 2026"],
-            ["Redline expected", "Aug 31, 2026"],
+            ["Stage",           "Legal"],
+            ["Deal size",       "43,000 sf · 60-month term"],
+            ["Last draft",      "Aug 24, 2026"],
+            ["Redline expected","Aug 31, 2026"],
           ].map(([label, value], i) => (
-            <div key={label} className={`flex items-center px-4 py-3 ${i < 3 ? "border-b border-gray-100" : ""} ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
+            <div key={label} className={`flex items-center px-4 py-3 ${i < 3 ? "border-b border-gray-100" : ""} ${i % 2 === 0 ? "bg-white" : "bg-muted/20"}`}>
               <span className="w-36 text-sm shrink-0 text-gray-500">{label}</span>
               <span className="text-sm font-medium text-gray-900">{value}</span>
             </div>
           ))}
         </div>
 
-        {/* CTA */}
         <div>
           <Button size="sm">Reply to Sandra Li</Button>
         </div>
@@ -395,90 +396,70 @@ export function LawyerLeaseEmailPage() {
 
 export function OwnerUpdateEmailPage() {
   return (
-    <EmailPreviewPage title="Owner — portfolio update">
+    <EmailPreviewPage title="Owner: portfolio update">
       <EmailCard
         actionLabel="Monthly update"
         recipients="David Park (Owner, Park Capital Group)"
-        subject="VTS Tower HQ — Monthly portfolio update | August 2026"
+        subject="VTS Tower HQ: Monthly portfolio update | August 2026"
         date="Saturday, August 29, 2026, 8:00 AM"
         asset="VTS Tower HQ"
       >
-        {/* Eyebrow + headline */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Monthly portfolio update</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900">VTS Tower HQ · August 2026</h3>
           <p className="text-sm text-gray-500">8 active deals · 2 executed this month · 312,000 sf in negotiation</p>
         </div>
 
-        {/* AI insight callout */}
-        <div className="bg-primary/5 border border-primary/15 rounded-xl px-4 py-3">
-          <p className="text-sm text-gray-800 leading-relaxed">
-            Strong month — 2 leases executed totaling 71,000 sf. Pipeline ARR is up 12% vs July. 2 deals are at risk of stalling and may need owner-level intervention to unlock concessions.
-          </p>
-        </div>
+        <AgentInsight>
+          Strong month overall. 2 leases executed totaling 71,000 sf and pipeline ARR is up 12% vs July. I'm flagging <DealLink id="d02">Apex Capital</DealLink> and <DealLink id="d10">KPMG</DealLink> as at risk of stalling. Both may benefit from owner-level intervention to unlock concession authority and restart momentum.
+        </AgentInsight>
 
-        {/* KPI tiles */}
         <div className="grid grid-cols-4 gap-3">
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">$28.4M</div>
-            <div className="text-xs text-gray-500 mt-0.5">Pipeline ARR</div>
-          </div>
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">8</div>
-            <div className="text-xs text-gray-500 mt-0.5">Active deals</div>
-          </div>
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">2</div>
-            <div className="text-xs text-gray-500 mt-0.5">Executed</div>
-          </div>
-          <div className="rounded-xl border border-gray-200 p-3 text-center">
-            <div className="text-lg font-bold text-gray-900">312K sf</div>
-            <div className="text-xs text-gray-500 mt-0.5">In negotiation</div>
-          </div>
+          {[
+            { value: "$28.4M", label: "Pipeline ARR" },
+            { value: "8",      label: "Active deals" },
+            { value: "2",      label: "Executed" },
+            { value: "312K sf",label: "In negotiation" },
+          ].map(({ value, label }) => (
+            <div key={label} className="rounded-xl border border-border p-3 text-center">
+              <div className="text-lg font-bold text-gray-900">{value}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+            </div>
+          ))}
         </div>
 
-        {/* Deals summary table */}
-        <div className="rounded-xl border border-gray-200 overflow-hidden">
+        <div className="rounded-xl border border-border overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Tenant</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Stage</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">SF</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">NER</th>
-                <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+              <tr className="bg-muted/40 border-b border-border">
+                {["Tenant", "Stage", "SF", "NER", "Status"].map(h => (
+                  <th key={h} className="text-left px-3 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {[
-                { tenant: "Salesforce", stage: "Legal", sf: "38,000", ner: "$90", status: "On track", color: "green" },
-                { tenant: "JPMorgan Chase", stage: "Legal", sf: "52,000", ner: "$75", status: "On track", color: "green" },
-                { tenant: "Google", stage: "LOI", sf: "45,000", ner: "$82", status: "On track", color: "green" },
-                { tenant: "Deloitte", stage: "Legal", sf: "43,000", ner: "$72", status: "On track", color: "green" },
-                { tenant: "Starbucks", stage: "Legal", sf: "28,000", ner: "$52", status: "On track", color: "green" },
-                { tenant: "Tesla", stage: "Proposal", sf: "55,000", ner: "$35", status: "At risk", color: "amber" },
-                { tenant: "Apex Capital", stage: "Proposal", sf: "45,000", ner: "$48", status: "Stalled", color: "red" },
-                { tenant: "KPMG", stage: "Proposal", sf: "51,000", ner: "$49", status: "Stalled", color: "red" },
+                { id: "d20", tenant: "Salesforce",    stage: "Legal",    sf: "38,000", ner: "$90", status: "On track", color: "green" as const },
+                { id: "d14", tenant: "JPMorgan Chase",stage: "Legal",    sf: "52,000", ner: "$75", status: "On track", color: "green" as const },
+                { id: "d17", tenant: "Google",        stage: "LOI",      sf: "45,000", ner: "$82", status: "On track", color: "green" as const },
+                { id: "d09", tenant: "Deloitte",      stage: "Legal",    sf: "43,000", ner: "$72", status: "On track", color: "green" as const },
+                { id: "d01", tenant: "Starbucks",     stage: "Legal",    sf: "28,000", ner: "$52", status: "On track", color: "green" as const },
+                { id: "d18", tenant: "Tesla",         stage: "Proposal", sf: "55,000", ner: "$35", status: "At risk",  color: "amber" as const },
+                { id: "d02", tenant: "Apex Capital",  stage: "Proposal", sf: "45,000", ner: "$48", status: "Stalled",  color: "red"   as const },
+                { id: "d10", tenant: "KPMG",          stage: "Proposal", sf: "51,000", ner: "$49", status: "Stalled",  color: "red"   as const },
               ].map((row, i) => (
-                <tr key={row.tenant} className={`${i < 7 ? "border-b border-gray-100" : ""} ${row.color === "red" ? "bg-red-50" : ""}`}>
-                  <td className="px-3 py-2.5 font-medium text-gray-900">{row.tenant}</td>
+                <tr key={row.id} className={`${i < 7 ? "border-b border-gray-100" : ""} ${row.color === "red" ? "bg-red-50" : ""}`}>
+                  <td className="px-3 py-2.5"><DealLink id={row.id}>{row.tenant}</DealLink></td>
                   <td className="px-3 py-2.5 text-gray-600">{row.stage}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.sf}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.ner}</td>
-                  <td className="px-3 py-2.5">
-                    <Badge className={
-                      row.color === "green" ? "bg-green-100 text-green-700 hover:bg-green-100 text-xs" :
-                      row.color === "red" ? "bg-red-100 text-red-700 hover:bg-red-100 text-xs" :
-                      "bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs"
-                    }>{row.status}</Badge>
-                  </td>
+                  <td className="px-3 py-2.5"><StatusBadge status={row.status} color={row.color} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        {/* CTA */}
         <div>
           <Button size="sm">View full portfolio</Button>
         </div>
