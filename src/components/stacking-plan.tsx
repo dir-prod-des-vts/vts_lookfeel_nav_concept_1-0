@@ -8,6 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { AgentBtn } from "@/components/agent-btn"
+import { SpaceFlyout } from "@/components/space-flyout"
 
 // Expiration bucket colors — semantic, intentionally not theme tokens
 // vacant/available use theme-aware values; year buckets are fixed semantic colors
@@ -536,6 +537,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
   type CircleInfo = { color: "blue" | "orange"; n: number }
   type HighlightState = { active: string; type: "encumbrances"; circles: Record<string, CircleInfo[]> }
   const [activeHighlight, setActiveHighlight] = useState<HighlightState | null>(null)
+  const [openSpace, setOpenSpace] = useState<{ space: Space; floor: number } | null>(null)
 
   function buildHighlight(space: Space): HighlightState {
     const circles: Record<string, CircleInfo[]> = {}
@@ -751,8 +753,8 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                   const spaceLabel = buildSpaceLabel(space, floor.number)
                   return (
                     <div key={space.suite}
-                      className={cn("group/space relative flex flex-col justify-between border-r border-foreground/10 dark:border-foreground/5 last:border-r-0 overflow-hidden", onSpaceClick ? "cursor-pointer" : "cursor-default")}
-                      onClick={isVisible && onSpaceClick ? () => onSpaceClick({ suite: space.suite, floor: String(floor.number), sf: space.sf, status: space.tenant ? "Occupied" : "Vacant", tenant: space.tenant || undefined, rent: space.baseRent || undefined, expiry: space.lxd || undefined }) : undefined}
+                      className={cn("group/space relative flex flex-col justify-between border-r border-foreground/10 dark:border-foreground/5 last:border-r-0 overflow-hidden", "cursor-pointer")}
+                      onClick={isVisible ? () => setOpenSpace({ space, floor: floor.number }) : undefined}
                       style={{
                         width: isVisible ? `${widthPct}%` : "0%",
                         flexShrink: 0,
@@ -978,6 +980,18 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
           )
         })}
       </div>
+
+      <SpaceFlyout
+        space={openSpace?.space ?? null}
+        floor={openSpace?.floor ?? null}
+        optionDetails={OPTION_DETAILS}
+        onClose={() => setOpenSpace(null)}
+        onOpenProfile={onSpaceClick && openSpace ? () => {
+          const { space, floor } = openSpace
+          setOpenSpace(null)
+          onSpaceClick({ suite: space.suite, floor: String(floor), sf: space.sf, status: space.tenant ? "Occupied" : "Vacant", tenant: space.tenant || undefined, rent: space.baseRent || undefined, expiry: space.lxd || undefined })
+        } : undefined}
+      />
     </div>
   )
 })
