@@ -1,5 +1,4 @@
 import * as React from "react"
-import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -147,41 +146,41 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
 
           {(clearables.length > 0 || otherOptions.length > 0) && (
             <Section icon={ShieldCheck} title="Options and rights">
-              {clearables.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-semibold text-foreground">Encumbrances</h4>
-                    <Badge className="gap-1">
-                      {openCount > 0 ? openCount : <><Check className="h-3 w-3" />Cleared</>}
-                    </Badge>
-                  </div>
-                  <ClearingPanel scope={scope} items={clearables} clearing={clearing} compact />
-                </div>
-              )}
-              {otherOptions.length > 0 && (
-                <div className={cn("flex flex-col gap-1", clearables.length > 0 && "border-t border-border/60 pt-3")}>
-                  <Accordion className="flex flex-col">
-                    {otherOptions.map(opt => {
-                      const detail = optionDetails[opt]
-                      return (
-                        <AccordionItem key={opt} value={opt} className="border-b border-border/60 last:border-b-0">
-                          <AccordionTrigger>{opt}</AccordionTrigger>
-                          <AccordionContent>
-                            {detail ? (
-                              <div className="flex flex-col gap-3">
-                                <p className="text-sm text-muted-foreground">{detail.description}</p>
-                                <Rows rows={detail.fields} />
-                              </div>
-                            ) : (
-                              <p className="text-sm text-muted-foreground">No abstract details yet.</p>
-                            )}
-                          </AccordionContent>
-                        </AccordionItem>
-                      )
-                    })}
-                  </Accordion>
-                </div>
-              )}
+              <Accordion multiple defaultValue={clearables.length > 0 ? ["encumbrances"] : []} className="flex flex-col">
+                {clearables.length > 0 && (
+                  <AccordionItem value="encumbrances" className="border-b border-border/60 last:border-b-0">
+                    <AccordionTrigger>
+                      <span className="flex items-center gap-2">
+                        Encumbrances
+                        <Badge className="gap-1">
+                          {openCount > 0 ? openCount : <><Check className="h-3 w-3" />Cleared</>}
+                        </Badge>
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent className="[&_p:not(:last-child)]:mb-0">
+                      <ClearingPanel scope={scope} items={clearables} clearing={clearing} compact />
+                    </AccordionContent>
+                  </AccordionItem>
+                )}
+                {otherOptions.map(opt => {
+                  const detail = optionDetails[opt]
+                  return (
+                    <AccordionItem key={opt} value={opt} className="border-b border-border/60 last:border-b-0">
+                      <AccordionTrigger>{opt}</AccordionTrigger>
+                      <AccordionContent>
+                        {detail ? (
+                          <div className="flex flex-col gap-3">
+                            <p className="text-sm text-muted-foreground">{detail.description}</p>
+                            <Rows rows={detail.fields} />
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">No abstract details yet.</p>
+                        )}
+                      </AccordionContent>
+                    </AccordionItem>
+                  )
+                })}
+              </Accordion>
             </Section>
           )}
 
