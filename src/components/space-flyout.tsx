@@ -13,12 +13,13 @@ import { Building2, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote }
 
 const usd = (n?: number) => (n ? `$${n.toFixed(2)}` : "Not set")
 
-function Section({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) {
+function Section({ icon: Icon, title, action, children }: { icon: React.ElementType; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex shrink-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <div className="flex items-center gap-2">
         <Icon className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        {action && <div className="ml-auto">{action}</div>}
       </div>
       {children}
     </section>
@@ -41,13 +42,15 @@ function Rows({ rows }: { rows: { label: string; value?: React.ReactNode }[] }) 
 
 type OptionInfo = { description: string; fields: { label: string; value: string }[]; legalSnippet: string }
 
-export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, onOpenProfile }: {
+export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, onOpenProfile, onOpenLease, onOpenDeals }: {
   space: Space | null
   floor: number | null
   optionDetails: Record<string, OptionInfo>
   clearing: Clearing
   onClose: () => void
   onOpenProfile?: () => void
+  onOpenLease?: (tenant: string) => void
+  onOpenDeals?: (tenant?: string) => void
 }) {
   // Keep the last space while the sheet animates closed
   const [shown, setShown] = React.useState<{ space: Space; floor: number } | null>(null)
@@ -105,7 +108,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           </div>
 
           {occupied && s.tenant && (
-            <Section icon={Building2} title="In-place lease">
+            <Section icon={Building2} title="In-place lease" action={onOpenLease && <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-sm" onClick={() => onOpenLease(s.tenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
               <div className="flex items-center gap-3">
                 <TenantAvatar name={s.tenant} />
                 <div className="min-w-0">
@@ -125,7 +128,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           )}
 
           {s.committedLease && (
-            <Section icon={FileText} title="Committed lease">
+            <Section icon={FileText} title="Committed lease" action={onOpenLease && s.committedTenant && <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-sm" onClick={() => onOpenLease(s.committedTenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
               <Rows rows={[
                 { label: "Tenant", value: s.committedTenant },
                 { label: "Commencement", value: s.committedLcd },
@@ -135,7 +138,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           )}
 
           {(s.deals ?? 0) > 0 && (
-            <Section icon={Handshake} title="Deals">
+            <Section icon={Handshake} title="Deals" action={onOpenDeals && <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-sm" onClick={() => onOpenDeals(s.dealNote?.split("|")[0]?.trim() || s.committedTenant)}>View deals<ExternalLink className="h-3 w-3" /></Button>}>
               <Rows rows={[
                 { label: "Active deals", value: String(s.deals) },
                 { label: "Latest note", value: s.dealNote },
