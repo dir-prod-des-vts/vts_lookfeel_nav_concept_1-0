@@ -1455,7 +1455,22 @@ export default function App() {
       return (
         <div className="flex flex-col flex-1 min-h-0">
           <BuildingHeader {...pagedHeaderProps} onCommand={(cmd) => stackingPlanRef.current?.applyCommand(cmd as StackingPlanCommand)} commandSuggestions={STACKING_COMMANDS} />
-          <StackingPlan ref={stackingPlanRef} onSpaceClick={handleStackingSpaceClick} />
+          <StackingPlan
+            ref={stackingPlanRef}
+            onSpaceClick={handleStackingSpaceClick}
+            onLeaseClick={tenant => {
+              const l = findLease(tenant, selectedAsset?.name)
+              if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus) }
+              setCurrentPage("leases")
+            }}
+            onDealsClick={tenant => {
+              const word = tenant?.split(/[\s,.]/)[0]?.toLowerCase()
+              const deal = word ? DEALS.find(d => d.tenant.toLowerCase().startsWith(word) && (!selectedAsset || d.asset === selectedAsset.name)) ?? DEALS.find(d => d.tenant.toLowerCase().startsWith(word)) : undefined
+              setSelectedDeal(deal ?? null)
+              setSelectedDealInitialTab(undefined)
+              setCurrentPage("deals")
+            }}
+          />
         </div>
       )
     }

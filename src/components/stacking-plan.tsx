@@ -525,7 +525,7 @@ export interface StackingPlanSpaceRef { suite: string; floor: string; sf: number
 export const FLOORS_BY_ASSET: Record<string, Floor[]> = { ..._FLOORS_BY_ASSET_EXT }
 
 // --- Main Component ---
-export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; onSpaceClick?: (s: StackingPlanSpaceRef) => void }>(function StackingPlan({ assetId, onSpaceClick }, ref) {
+export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; onSpaceClick?: (s: StackingPlanSpaceRef) => void; onLeaseClick?: (tenant: string) => void; onDealsClick?: (tenant?: string) => void }>(function StackingPlan({ assetId, onSpaceClick, onLeaseClick, onDealsClick }, ref) {
   const activeFloors = assetId ? (FLOORS_BY_ASSET[assetId] ?? floors) : floors
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
   const [viewType, setViewType] = useState<ViewType>("Standard")
@@ -919,6 +919,8 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
         floor={openSpace?.floor ?? null}
         optionDetails={OPTION_DETAILS}
         clearing={clearing}
+        onOpenLease={onLeaseClick}
+        onOpenDeals={onDealsClick}
         onClose={() => setOpenSpace(null)}
         onOpenProfile={onSpaceClick && openSpace ? () => {
           const { space, floor } = openSpace
