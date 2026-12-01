@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { ClearingPanel, clearablesFor, openItems, spaceScope, type Clearing } from "@/components/encumbrance-clearing"
 import type { Space } from "@/components/stacking-plan"
-import { Building2, Check, Construction, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
+import { Building2, Check, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
 
 // Space detail flyout for the stacking plan. Modeled on the Preview flyout in the VTS app
 // (SpacePreview): header, key metrics, then lease, sublease, deal and option cards.
@@ -150,7 +150,6 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
               {clearables.length > 0 && (
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center gap-2">
-                    <Construction className="h-3.5 w-3.5 text-primary" />
                     <h4 className="text-sm font-semibold text-foreground">Encumbrances</h4>
                     <Badge className="gap-1">
                       {openCount > 0 ? openCount : <><Check className="h-3 w-3" />Cleared</>}
@@ -161,7 +160,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
               )}
               {otherOptions.length > 0 && (
                 <div className={cn("flex flex-col gap-1", clearables.length > 0 && "border-t border-border/60 pt-3")}>
-                  <p className="text-xs font-medium text-muted-foreground">Other options in {s.tenant}'s lease</p>
+                  <h4 className="text-sm font-semibold text-foreground">Other options in {s.tenant}'s lease</h4>
                   <Accordion className="flex flex-col">
                     {otherOptions.map(opt => {
                       const detail = optionDetails[opt]
