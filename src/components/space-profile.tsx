@@ -172,7 +172,7 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
   const { space, floor } = React.useMemo(() => findSpace(spaceRef), [spaceRef])
   const t = React.useMemo(() => buildTables(space), [space])
   const occupied = Boolean(space.tenant)
-  const [detailsOpen, setDetailsOpen] = React.useState(true)
+  const [detailsOpen, setDetailsOpen] = React.useState(false)
   const [leaseTab, setLeaseTab] = React.useState(() => (t.inPlace.length === 0 && t.committed.length > 0 ? "committed" : "in-place"))
 
   const askMin = space.baseRent ?? 92 + (floor?.number ?? 10)
