@@ -80,6 +80,7 @@ export function DataTable<TData>({
   enableFaceting = false,
   enableCellSelection = false,
   initialSorting = [],
+  initialColumnVisibility = {},
   pageSize: initialPageSize = 10,
   pageSizeOptions = [10, 20, 30, 50],
   onRowSelectionChange,
@@ -93,7 +94,7 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting)
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(initialColumnVisibility)
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
   const [globalFilter, setGlobalFilter] = React.useState("")
   const [expanded, setExpanded] = React.useState<ExpandedState>({})

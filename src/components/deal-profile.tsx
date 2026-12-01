@@ -1,7 +1,20 @@
 import * as React from "react"
+import { toast } from "sonner"
+import { createPortal } from "react-dom"
 import { cn, cardBase } from "@/lib/utils"
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
+import { DealFormDialog, valuesToDeal } from "@/components/deal-form"
+import { ApprovalTab, ApprovalStatusButton, draftApprovalBlocker, newDraft, seedApproval, type ApprovalRequest } from "@/components/deal-approval"
+import type { CashflowRound } from "@/components/deal-cashflow-page"
+
+// Loaded on demand: the cash flow calculator pulls in budget data that depends on the deals list.
+const ProposalFormPage = React.lazy(() => import("@/components/proposal-form-page").then(m => ({ default: m.ProposalFormPage })))
+const ProposalDetailsDialog = React.lazy(() => import("@/components/proposal-details-dialog").then(m => ({ default: m.ProposalDetailsDialog })))
+const CashflowPage = React.lazy(() => import("@/components/deal-cashflow-page").then(m => ({ default: m.CashflowPage })))
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -13,6 +26,7 @@ import {
   Briefcase, Globe, Mail, DollarSign, Layers, Target,
   Star, Home, SquareStack, Scale, Trophy, Plus,
   ChevronRight,
+  Pencil, Sparkle,
 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -459,6 +473,7 @@ function buildLines(r: ProposalRound, sf: number, measure: ProposalMeasure): Fin
 
   // Scale factor to selected measure
   const scale = measure === "psf-yr" ? 1 / (sf * yrs)
+              : measure === "psf-mo"  ? 1 / (sf * yrs * 12)
               : measure === "annual"  ? 1 / yrs
               : measure === "monthly" ? 1 / (yrs * 12)
               : 1 // total
@@ -512,17 +527,25 @@ function fmtDate(d: string): string {
 
 const MEASURE_SUBLABEL: Record<ProposalMeasure, string> = {
   "psf-yr":  "/sf/yr",
-  "annual":  "/yr",
+  "psf-mo":  "/sf/mo",
   "total":   "total",
+  "annual":  "/yr",
   "monthly": "/mo",
 }
 
-function ProposalCard({ round, sf, base, measure }: { round: ProposalRound; sf: number; base: ProposalRound | null; measure: ProposalMeasure }) {
+function ProposalCard({ round, sf, base, measure, onCashflow, onDetails }: { round: ProposalRound; sf: number; base: ProposalRound | null; measure: ProposalMeasure; onCashflow?: () => void; onDetails?: () => void }) {
   const lines = buildLines(round, sf, measure)
   const cfg = PARTY_CONFIG[round.party]
 
   const rentDiff = base ? ((round.rent - base.rent) / base.rent) * 100 : null
   const termYrs = round.term / 12
+  const yearly = round.rent * sf
+  const raw = measure === "psf-yr" ? round.rent
+    : measure === "psf-mo" ? round.rent / 12
+    : measure === "annual" ? yearly
+    : measure === "monthly" ? yearly / 12
+    : yearly * termYrs
+  const headline = raw >= 1000 ? Math.round(raw).toLocaleString("en-US") : raw.toFixed(2)
   const termLabel = Number.isInteger(termYrs) ? `${termYrs} yr` : `${round.term} mo`
 
   return (
@@ -539,7 +562,7 @@ function ProposalCard({ round, sf, base, measure }: { round: ProposalRound; sf: 
         <div className="flex items-end justify-between gap-1">
           <div>
             <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">NER</p>
-            <p className="text-2xl font-bold text-foreground tabular-nums">${round.rent.toFixed(2)}</p>
+            <p className="text-2xl font-bold text-foreground tabular-nums">${headline}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{MEASURE_SUBLABEL[measure]} · {termLabel}</p>
           </div>
           {rentDiff !== null && (
@@ -552,9 +575,9 @@ function ProposalCard({ round, sf, base, measure }: { round: ProposalRound; sf: 
 
       {/* Actions */}
       <div className="pt-2 pb-2 flex items-center border-b border-border/40">
-        <Button variant="link" size="sm" className="flex-1 h-auto text-sm text-primary">Details</Button>
+        <Button variant="link" size="sm" className="flex-1 h-auto text-sm text-primary" onClick={onDetails}>Details</Button>
         <div className="w-px h-4 bg-border/60" />
-        <Button variant="link" size="sm" className="flex-1 h-auto text-sm text-primary">Cash flow</Button>
+        <Button variant="link" size="sm" className="flex-1 h-auto text-sm text-primary" onClick={onCashflow}>Cash flow</Button>
       </div>
 
       {/* Financial statement */}
@@ -599,15 +622,17 @@ function ProposalCard({ round, sf, base, measure }: { round: ProposalRound; sf: 
   )
 }
 
-type ProposalMeasure = "psf-yr" | "annual" | "total" | "monthly"
+type ProposalMeasure = "psf-yr" | "psf-mo" | "total" | "annual" | "monthly"
 type ProposalSort = "asc" | "desc"
 type ProposalView = "cards" | "table"
 
+// Rates first, then dollar totals from largest period to smallest.
 const MEASURE_LABELS: Record<ProposalMeasure, string> = {
   "psf-yr":  "$/sf/yr",
-  "annual":  "Annual",
+  "psf-mo":  "$/sf/mo",
   "total":   "Total term",
-  "monthly": "Monthly",
+  "annual":  "Annual total",
+  "monthly": "Monthly total",
 }
 
 type ReferenceCardDef = { id: string; group: string; label: string; round: ProposalRound }
@@ -649,26 +674,52 @@ const REFERENCE_POOL: ReferenceCardDef[] = [
 
 const REF_GROUPS = Array.from(new Set(REFERENCE_POOL.map(r => r.group)))
 
-function ProposalsTab({ deal, stageIdx, onAddProposal }: { deal: Deal; stageIdx: number; onAddProposal?: () => void }) {
+/** Proposal AI, styled like the Ask VTS button, with the same glow and tooltip on hover as the agent buttons. Disabled with a reason while the deal is locked by an approval. */
+function ProposalAiButton({ onClick, lockReason }: { onClick: () => void; lockReason?: string | null }) {
+  const [hovered, setHovered] = React.useState(false)
+  const active = hovered && !lockReason
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<span className="inline-flex" tabIndex={lockReason ? 0 : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} />}
+      >
+        <Button
+          className={cn("relative gap-1.5 overflow-visible transition-all duration-300 active:scale-95", active && "scale-105")}
+          disabled={Boolean(lockReason)}
+          onClick={onClick}
+        >
+          {/* Soft outer glow that blooms behind the button on hover */}
+          <span className={cn(
+            "pointer-events-none absolute inset-[-5px] rounded-full bg-gradient-to-br from-primary/80 via-primary to-primary/70 opacity-0 blur-[8px] transition-opacity duration-400",
+            active && "opacity-40",
+          )} />
+          {active && <span className="pointer-events-none absolute inset-0 rounded-[inherit] bg-primary/40 animate-sparkle-ping" />}
+          <Sparkle className={cn("relative z-10 h-3.5 w-3.5 transition-transform duration-300", active && "scale-105")} />
+          <span className="relative z-10">Proposal AI</span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="top" className={lockReason ? "max-w-64" : undefined}>
+        {lockReason ?? (
+          <div className="flex items-center gap-1.5">
+            <Sparkle className="h-3 w-3" />
+            Add a proposal with VTS AI
+          </div>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetails }: { deal: Deal; stageIdx: number; rounds?: ProposalRound[]; onCashflow?: (rounds: ProposalRound[], index: number) => void; onDetails?: (round: ProposalRound) => void }) {
   const [measure, setMeasure] = React.useState<ProposalMeasure>("psf-yr")
   const [sortOrder, setSortOrder] = React.useState<ProposalSort>("desc")
   const [view, setView] = React.useState<ProposalView>("cards")
   const [selectedRefs, setSelectedRefs] = React.useState<Set<string>>(new Set())
   const [refOpen, setRefOpen] = React.useState(false)
 
-  const AddProposalBtn = (
-    <Button size="sm" className="gap-1.5" onClick={onAddProposal}>
-      <Plus className="h-3 w-3" />
-      Add proposal
-    </Button>
-  )
-
   if (stageIdx < 2) {
     return (
       <div className="flex flex-col gap-5">
-        <div className="flex justify-end">
-          {AddProposalBtn}
-        </div>
         <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
           <FileText className="h-8 w-8 text-muted-foreground/30" />
           <p className="text-sm text-muted-foreground">No proposals yet. This deal is at the {deal.stage} stage.</p>
@@ -678,7 +729,7 @@ function ProposalsTab({ deal, stageIdx, onAddProposal }: { deal: Deal; stageIdx:
     )
   }
 
-  const rounds = buildProposals(deal)
+  const rounds = roundsProp ?? buildProposals(deal)
 
   const budget: ProposalRound = {
     label: "Budget",
@@ -709,13 +760,12 @@ function ProposalsTab({ deal, stageIdx, onAddProposal }: { deal: Deal; stageIdx:
       {/* Filter bar */}
       <div className="flex items-center gap-2 flex-wrap">
         {/* Measure chips */}
-        {(Object.keys(MEASURE_LABELS) as ProposalMeasure[]).map(m => (
-          <Button key={m} variant="outline" size="sm"
-            onClick={() => setMeasure(m)}
-            className={cn("gap-1 font-normal text-primary border-primary/30 hover:bg-primary/5", measure === m && "bg-primary/10 font-medium")}>
-            {MEASURE_LABELS[m]}
-          </Button>
-        ))}
+        <ToggleGroup type="single" value={measure} onValueChange={v => { if (typeof v === "string" && v) setMeasure(v as ProposalMeasure) }} className={FILTER_TAB_GROUP_CLS} aria-label="Show amounts as">
+          {(Object.keys(MEASURE_LABELS) as ProposalMeasure[]).map(m => (
+            <ToggleGroupItem key={m} value={m} size="sm" className={FILTER_TAB_ITEM_CLS}>{MEASURE_LABELS[m]}</ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <Separator orientation="vertical" className="mx-1 !h-5 !self-center" />
 
         {/* Sort chip */}
         <Button variant="outline" size="sm"
@@ -766,8 +816,6 @@ function ProposalsTab({ deal, stageIdx, onAddProposal }: { deal: Deal; stageIdx:
           </PopoverContent>
         </Popover>
 
-        {AddProposalBtn}
-
         <div className="ml-auto flex items-center gap-1">
           <Button variant="outline" size="icon" onClick={() => setView("cards")}
             className={cn("h-7 w-7 text-primary border-primary/30 hover:bg-primary/5", view === "cards" && "bg-primary/10")}>
@@ -783,7 +831,7 @@ function ProposalsTab({ deal, stageIdx, onAddProposal }: { deal: Deal; stageIdx:
       {view === "cards" && (
         <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           {cards.map((r, i) => (
-            <ProposalCard key={i} round={r} sf={deal.sf} base={i === 0 ? null : cards[0]} measure={measure} />
+            <ProposalCard key={i} round={r} sf={deal.sf} base={i === 0 ? null : cards[0]} measure={measure} onCashflow={() => onCashflow?.(cards, i)} onDetails={() => onDetails?.(r)} />
           ))}
         </div>
       )}
@@ -805,6 +853,7 @@ function ProposalsTab({ deal, stageIdx, onAddProposal }: { deal: Deal; stageIdx:
                         <TableHead key={i} className="text-right whitespace-nowrap py-4">
                           <div className="font-semibold text-foreground">{r.label}</div>
                           <div className={cn("text-[10px] font-medium", textCls)}>{cfg.pillText}</div>
+                          <Button variant="link" size="sm" className="h-auto px-0 pt-1 text-xs" onClick={() => onCashflow?.(cards, i)}>Cash flow</Button>
                         </TableHead>
                       )
                     })}
@@ -2275,12 +2324,15 @@ export function getDealHealth(dealId: string | undefined, stage: StageValue, def
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface DealProfileProps {
+  /** Called with true while a full screen page (cash flow) replaces the profile, so the app can hide its navigation. */
+  onFullScreenChange?: (on: boolean) => void
+  /** Element in the breadcrumb row where the header actions render. Falls back to a row above the KPIs. */
+  actionsSlot?: HTMLElement | null
   deal: Deal
   onBack: () => void
   status?: DealStatus
   onStatusChange?: (s: DealStatus) => void
   initialTab?: string
-  onAddProposal?: () => void
   /** Optional controlled tabs, so the app can keep them in the URL. Left: info, proposals, encumbrances. Right: updates, tasks, documents, reminders. */
   tab?: string
   onTabChange?: (tab: string) => void
@@ -2288,22 +2340,137 @@ interface DealProfileProps {
   onRightTabChange?: (tab: string) => void
 }
 
-export function DealProfile({ deal, onBack: _onBack, status: statusProp, onStatusChange, initialTab, onAddProposal, tab: tabProp, onTabChange, rightTab: rightTabProp, onRightTabChange }: DealProfileProps) {
+export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, onBack: _onBack, status: statusProp, onStatusChange, initialTab, tab: tabProp, onTabChange, rightTab: rightTabProp, onRightTabChange }: DealProfileProps) {
+  const [deal, setDeal] = React.useState<Deal>(dealProp)
+  React.useEffect(() => { setDeal(dealProp) }, [dealProp])
+  const [editOpen, setEditOpen] = React.useState(false)
+  const [approval, setApproval] = React.useState<ApprovalRequest | null>(() => seedApproval(dealProp))
+  const [cashflow, setCashflow] = React.useState<{ rounds: CashflowRound[]; index: number } | null>(null)
+  const [details, setDetails] = React.useState<ProposalRound | null>(null)
+  const [proposalForm, setProposalForm] = React.useState<{ round?: ProposalRound; ai: boolean } | null>(() => (initialTab === "add-proposal" ? { ai: false } : null))
+  const [customRounds, setCustomRounds] = React.useState<ProposalRound[]>([])
+  const [roundOverrides, setRoundOverrides] = React.useState<Record<string, ProposalRound>>({})
+  const builtRounds = React.useMemo(() => buildProposals(dealProp), [dealProp])
+  const allRounds = React.useMemo(() => [...builtRounds.map(r => roundOverrides[r.label] ?? r), ...customRounds], [builtRounds, roundOverrides, customRounds])
+  const fullScreen = cashflow !== null || proposalForm !== null
+  React.useEffect(() => {
+    onFullScreenChange?.(fullScreen)
+    return () => onFullScreenChange?.(false)
+  }, [fullScreen, onFullScreenChange])
   const [stage, setStage]           = React.useState<StageValue>(deal.stage as StageValue)
   const [internalStatus, setInternalStatus] = React.useState<DealStatus>(deal.status as DealStatus)
   const status    = statusProp ?? internalStatus
   const _setStatus = onStatusChange ?? setInternalStatus; void _setStatus
-  const [tabState, setTabState]    = React.useState("info")
+  const [tabState, setTabState]    = React.useState<string | null>(null)
   const [rightTabState, setRightTabState] = React.useState(initialTab === "tasks" ? "tasks" : "updates")
-  const tab = tabProp ?? tabState
-  const rightTab = rightTabProp ?? rightTabState
+  // Deals at Proposal or later open on Proposals, and on Approval while an approval is pending or approved.
+  const defaultTab = approval && (approval.status === "pending" || approval.status === "approved") ? "approval" : ALL_STAGES.indexOf(stage) >= 2 ? "proposals" : "info"
+  const tab = tabProp === "encumbrances" ? defaultTab : (tabProp ?? tabState ?? defaultTab)
+  const rightTab = rightTabProp ?? (tabProp === "encumbrances" ? "encumbrances" : rightTabState)
   const setTab = (v: string) => { setTabState(v); onTabChange?.(v) }
   const setRightTab = (v: string) => { setRightTabState(v); onRightTabChange?.(v) }
   const [rightCollapsed, setRightCollapsed] = React.useState(false)
   const stageIdx = ALL_STAGES.indexOf(stage)
 
+  if (proposalForm) {
+    const editing = proposalForm.round
+    return (
+      <React.Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Loading proposal form</div>}>
+        <ProposalFormPage
+          deal={deal}
+          round={editing}
+          startWithAi={proposalForm.ai}
+          onClose={() => setProposalForm(null)}
+          onSave={res => {
+            const next: ProposalRound = { label: res.label, party: res.party as ProposalRound["party"], date: res.date, rent: res.rent, ti: res.ti, freeRent: res.freeRent, term: res.term, escalation: res.escalation, options: res.options }
+            if (editing) {
+              if (builtRounds.some(b => b.label === editing.label)) setRoundOverrides(prev => ({ ...prev, [editing.label]: next }))
+              else setCustomRounds(prev => prev.map(r => (r.label === editing.label ? next : r)))
+            } else {
+              setCustomRounds(prev => [...prev, next])
+            }
+            setProposalForm(null)
+            setTab("proposals")
+            toast.success(editing ? "Proposal updated" : "Proposal added", { description: `${next.label} for ${deal.tenant}.` })
+          }}
+        />
+      </React.Suspense>
+    )
+  }
+
+  if (cashflow) {
+    return (
+      <React.Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Loading cash flow</div>}>
+        <CashflowPage
+          deal={deal}
+          rounds={cashflow.rounds}
+          selected={cashflow.index}
+          onSelect={index => setCashflow(c => (c ? { ...c, index } : c))}
+          onClose={() => setCashflow(null)}
+        />
+      </React.Suspense>
+    )
+  }
+
+  const draftBlocker = draftApprovalBlocker(stageIdx)
+  const proposalLock = approval?.status === "pending"
+    ? "Proposals are locked while this deal is in approval. They unlock if the approval is rejected."
+    : approval?.status === "approved"
+      ? "This deal is approved, so its proposals are locked. Draft a new approval to make changes."
+      : null
+  const headerActions = (
+    <>
+      {approval ? <ApprovalStatusButton status={approval.status} onClick={() => setTab("approval")} /> : <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" tabIndex={draftBlocker ? 0 : undefined} />}>
+          <Button size="sm" variant="outline" disabled={Boolean(draftBlocker)} onClick={() => { setApproval(newDraft()); setTab("approval") }}>
+            <Plus />Draft approval
+          </Button>
+        </TooltipTrigger>
+        {draftBlocker && <TooltipContent className="max-w-64">{draftBlocker}</TooltipContent>}
+      </Tooltip>}
+      <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+        <Pencil />Edit deal
+      </Button>
+    </>
+  )
+  const openCashflow = (rounds: CashflowRound[], index: number) => setCashflow({ rounds, index })
+  const rounds = allRounds
+  const latest = rounds[rounds.length - 1]
+  const capital = latest ? latest.ti * deal.sf : 0
+  const highlights = [
+    { label: "Stage", value: stage },
+    { label: "Type", value: deal.dealType },
+    { label: "Total size", value: `${deal.sf.toLocaleString()} sf` },
+    { label: "Percent of asset", value: `${Math.min(99, (deal.sf / 12000)).toFixed(1)}%` },
+    { label: "Total rent", value: latest ? `$${Math.round((latest.rent * deal.sf * latest.term) / 12).toLocaleString()}` : "Not set" },
+    { label: "Capital", value: `$${Math.round(capital).toLocaleString()}` },
+    { label: "Asset", value: deal.asset },
+  ]
+
   return (
     <div className="flex flex-col gap-4 mt-4 pb-8">
+      {actionsSlot ? createPortal(headerActions, actionsSlot) : <div className="flex items-center justify-end gap-2">{headerActions}</div>}
+      <React.Suspense fallback={null}>
+        {details && (
+          <ProposalDetailsDialog
+            open
+            onOpenChange={o => { if (!o) setDetails(null) }}
+            deal={deal}
+            round={details}
+            approval={approval}
+            rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
+            tasks={(STAGE_TASKS[stage] ?? []).map(t => ({ label: t.label, done: t.done }))}
+            onEdit={() => setProposalForm({ round: details, ai: false })}
+          />
+        )}
+      </React.Suspense>
+      <DealFormDialog
+        open={editOpen}
+        mode="edit"
+        deal={deal}
+        onOpenChange={setEditOpen}
+        onSave={values => setDeal(prev => valuesToDeal(values, prev.id, prev))}
+      />
 
       {/* Financial KPI bar */}
       <FinancialBar deal={deal} stageIdx={stageIdx} onShowTasks={() => setRightTab("tasks")} />
@@ -2316,30 +2483,43 @@ export function DealProfile({ deal, onBack: _onBack, status: statusProp, onStatu
       {/* Main content grid */}
       <div className="flex flex-col lg:flex-row gap-4 items-stretch">
 
-        {/* Left col: Info / Proposals / Encumbrances */}
+        {/* Left col: Info / Proposals / Approval */}
         <div className="flex-[5] min-w-0 flex flex-col gap-4">
           <div className={cn(cardBase, "flex-1")}>
             <Tabs value={tab} onValueChange={v => setTab(v)} className="w-full">
-              <TabsList variant="line" className="mb-4">
+              <div className="mb-4 flex items-start justify-between gap-3">
+              <TabsList variant="line">
                 {[
                   { value: "info",         label: "Info" },
                   { value: "proposals",    label: "Proposals" },
-                  { value: "encumbrances", label: "Encumbrances", badge: DEAL_ENCUMBRANCES[deal.id]?.length, badgeCls: "bg-destructive text-primary-foreground" },
-                ].map(({ value, label, badge, badgeCls }) => (
-                  <TabsTrigger key={value} value={value}>
-                    {label}
-                    {badge ? <span className={cn("ml-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-[10px] font-bold", badgeCls ?? "bg-destructive text-primary-foreground")}>{badge}</span> : null}
-                  </TabsTrigger>
+                  ...(approval ? [{ value: "approval", label: "Approval" }] : []),
+                ].map(({ value, label }) => (
+                  <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
                 ))}
               </TabsList>
+              <ProposalAiButton onClick={() => setProposalForm({ ai: true })} lockReason={proposalLock} />
+              </div>
               <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} /></TabsContent>
-              <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} onAddProposal={onAddProposal} /></TabsContent>
-              <TabsContent value="encumbrances"><EncumbrancesTab deal={deal} /></TabsContent>
+              <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} /></TabsContent>
+              {approval && (
+                <TabsContent value="approval">
+                  <ApprovalTab
+                    deal={deal}
+                    approval={approval}
+                    onChange={next => { setApproval(next); if (next === null) setTab("info") }}
+                    highlights={highlights}
+                    rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
+                    proposalSlot={latest
+                      ? <ProposalCard round={latest} sf={deal.sf} base={null} measure="psf-yr" onCashflow={() => openCashflow(rounds, rounds.length - 1)} onDetails={() => setDetails(latest)} />
+                      : <p className="text-sm text-muted-foreground">No proposal yet.</p>}
+                  />
+                </TabsContent>
+              )}
             </Tabs>
           </div>
         </div>
 
-        {/* Right col: Updates / Tasks / Docs / Reminders */}
+        {/* Right col: Updates / Tasks / Encumbrances / Docs / Reminders */}
         <div className={cn("flex flex-col gap-4 transition-all duration-300", rightCollapsed ? "lg:w-14 lg:shrink-0" : "lg:flex-[3]")}>
           <div className={cn(cardBase, "overflow-hidden h-full", rightCollapsed && "lg:!px-3 lg:!py-3")}>
             <Tabs value={rightTab} onValueChange={v => setRightTab(v)} className="w-full">
@@ -2365,6 +2545,7 @@ export function DealProfile({ deal, onBack: _onBack, status: statusProp, onStatu
                     {[
                       { value: "updates",   label: "Updates" },
                       { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !t.done).length || undefined, badgeCls: "bg-primary text-primary-foreground" },
+                      { value: "encumbrances", label: "Encumbrances", badge: DEAL_ENCUMBRANCES[deal.id]?.length, badgeCls: "bg-destructive text-primary-foreground" },
                       { value: "documents", label: "Docs" },
                       { value: "reminders", label: "Reminders" },
                     ].map(({ value, label, badge, badgeCls }) => (
@@ -2378,6 +2559,7 @@ export function DealProfile({ deal, onBack: _onBack, status: statusProp, onStatu
               <div className={cn(rightCollapsed && "lg:hidden")}>
                 <TabsContent value="updates"><DealActivityFeed deal={deal} stage={stage} /></TabsContent>
                 <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} /></TabsContent>
+                <TabsContent value="encumbrances"><EncumbrancesTab deal={deal} /></TabsContent>
                 <TabsContent value="documents"><DocumentsTab stage={stage} /></TabsContent>
                 <TabsContent value="reminders"><p className="text-sm text-muted-foreground py-8 text-center">No reminders set.</p></TabsContent>
               </div>

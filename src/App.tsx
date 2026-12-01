@@ -785,6 +785,8 @@ export default function App() {
   const [currentPage, setCurrentPage] = React.useState(() => parseHash().page)
   const [defaultAgentId, setDefaultAgentId] = React.useState(() => parseHash().agentId ?? undefined)
   const [agentView, setAgentView] = React.useState<"list" | "grid">(() => parseHash().view === "grid" ? "grid" : "list")
+  const [dealActionsEl, setDealActionsEl] = React.useState<HTMLDivElement | null>(null)
+  const [dealFullScreen, setDealFullScreen] = React.useState(false)
   const [selectedDeal, setSelectedDeal] = React.useState<DealsPageDeal | null>(() => {
     const { dealId } = parseHash()
     return dealId ? (DEALS.find(d => d.id === dealId) ?? null) : null
@@ -1095,17 +1097,17 @@ export default function App() {
         actions: undefined,
       } : pagedHeaderProps
       return (
-        <div className="space-y-4">
-          <BuildingHeader {...dealHeaderProps} />
-          {selectedDeal && (
-            <PageBreadcrumb crumbs={[
+        <div className={selectedDeal && dealFullScreen ? "flex flex-1 flex-col" : "space-y-4"}>
+          {!(selectedDeal && dealFullScreen) && <BuildingHeader {...dealHeaderProps} />}
+          {selectedDeal && !dealFullScreen && (
+            <PageBreadcrumb actionsRef={setDealActionsEl} crumbs={[
               { label: "Deals", onClick: () => { setSelectedDeal(null); setSelectedDealInitialTab(undefined) } },
               { label: selectedDeal.tenant },
             ]} />
           )}
           {selectedDeal
-            ? <DealProfile deal={selectedDeal} onBack={() => { setSelectedDeal(null); setSelectedDealInitialTab(undefined) }} status={selectedDealStatus} onStatusChange={setSelectedDealStatus} initialTab={selectedDealInitialTab} onAddProposal={() => setCurrentPage("proposal-builder")} tab={dealTab} onTabChange={t => setDealView(v => ({ id: selectedDeal.id, tab: t, pane: v.id === selectedDeal.id ? v.pane : undefined }))} rightTab={dealPane} onRightTabChange={p => setDealView(v => ({ id: selectedDeal.id, pane: p, tab: v.id === selectedDeal.id ? v.tab : undefined }))} />
-            : <DealsPage key={selectedAssetId} onDealClick={(deal, initialTab) => { setSelectedDeal(deal); setSelectedDealInitialTab(initialTab) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} />
+            ? <DealProfile onFullScreenChange={setDealFullScreen} actionsSlot={dealActionsEl} deal={selectedDeal} onBack={() => { setSelectedDeal(null); setSelectedDealInitialTab(undefined) }} status={selectedDealStatus} onStatusChange={setSelectedDealStatus} initialTab={selectedDealInitialTab} tab={dealTab} onTabChange={t => setDealView(v => ({ id: selectedDeal.id, tab: t, pane: v.id === selectedDeal.id ? v.pane : undefined }))} rightTab={dealPane} onRightTabChange={p => setDealView(v => ({ id: selectedDeal.id, pane: p, tab: v.id === selectedDeal.id ? v.tab : undefined }))} />
+            : <DealsPage key={selectedAssetId} onDealClick={(deal, initialTab) => { setSelectedDeal(deal); setSelectedDealInitialTab(initialTab) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} onAddProposal={d => { setSelectedDeal(d); setSelectedDealInitialTab("add-proposal") }} />
           }
         </div>
       )
@@ -1814,7 +1816,7 @@ export default function App() {
           onLeasesNav={() => setSelectedLease(null)}
           onTenantsNav={() => setSelectedTenant(null)}
           onBudgetsNav={() => { setSelectedBudget(null); setAddingBudget(false); setEditingBudget(false) }}
-          hideNav={currentPage === "budgets" && (addingBudget || (editingBudget && Boolean(selectedBudget)))}
+          hideNav={(currentPage === "budgets" && (addingBudget || (editingBudget && Boolean(selectedBudget)))) || (currentPage === "deals" && Boolean(selectedDeal) && dealFullScreen)}
           setAskVtsKey={setAskVtsKey}
           isDark={isDark}
           toggleDark={toggleDark}

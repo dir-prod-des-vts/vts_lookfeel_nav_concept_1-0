@@ -1,0 +1,108 @@
+import type { Deal } from "@/components/deals-page"
+
+// Extra deal attributes used by the deals list filters, contact tooltip, proposal cell and terms row.
+// The mock deals only carry a handful of fields, so everything here is derived from the deal id and asset.
+
+const GEO: Record<string, { market: string; submarket: string; city: string; owner: string; assetType: string; manager: string }> = {
+  "VTS Tower Headquarters": { market: "New York", submarket: "Midtown", city: "New York", owner: "Northgate Capital", assetType: "Office", manager: "Alex Rivera" },
+  "Empire State Building": { market: "New York", submarket: "Midtown South", city: "New York", owner: "Empire Holdings", assetType: "Office", manager: "Jordan Lee" },
+  "Salesforce Tower": { market: "San Francisco", submarket: "South of Market", city: "San Francisco", owner: "Bayline Partners", assetType: "Office", manager: "Casey Morgan" },
+  "One Financial Plaza": { market: "Boston", submarket: "Financial District", city: "Boston", owner: "Harbor Realty Trust", assetType: "Office", manager: "Alex Rivera" },
+  "Willis Tower": { market: "Chicago", submarket: "West Loop", city: "Chicago", owner: "Lakeshore Properties", assetType: "Office", manager: "Taylor Brooks" },
+  "30 Hudson Yards": { market: "New York", submarket: "Hudson Yards", city: "New York", owner: "Northgate Capital", assetType: "Office", manager: "Jordan Lee" },
+  "Transamerica Pyramid": { market: "San Francisco", submarket: "Financial District", city: "San Francisco", owner: "Bayline Partners", assetType: "Office", manager: "Casey Morgan" },
+  "200 Berkeley Street": { market: "Boston", submarket: "Back Bay", city: "Boston", owner: "Harbor Realty Trust", assetType: "Office", manager: "Taylor Brooks" },
+  "One Peachtree Center": { market: "Atlanta", submarket: "Downtown", city: "Atlanta", owner: "Peachtree Equity", assetType: "Mixed use", manager: "Morgan Hale" },
+  "Two Union Square": { market: "Seattle", submarket: "Central business district", city: "Seattle", owner: "Cascade Investors", assetType: "Office", manager: "Morgan Hale" },
+  "One World Trade Center": { market: "New York", submarket: "Downtown", city: "New York", owner: "Empire Holdings", assetType: "Office", manager: "Jordan Lee" },
+}
+
+const LEADS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Foster"]
+const INQUIRY = ["Broker", "Direct", "Referral", "Marketing", "Existing tenant"]
+const REQUIREMENT = ["Office", "Retail", "Coworking", "Storage"]
+const SPACE_TYPE = ["Office", "Office", "Office", "Retail", "Storage"]
+const APPROVAL = ["Approved", "Pending", "Not submitted"]
+const INDUSTRY = ["Technology", "Financial services", "Professional services", "Healthcare", "Consumer", "Media", "Energy"]
+
+export const ASSET_NAMES = Object.keys(GEO)
+
+export type DealMeta = {
+  market: string; submarket: string; city: string; owner: string; assetType: string; manager: string
+  lead: string; inquiry: string; requirement: string; spaceType: string; approval: string; industry: string
+  seekingSf: number; email: string; phone: string
+}
+
+const cache = new Map<string, DealMeta>()
+
+function idx(deal: Deal) {
+  const n = parseInt(deal.id.replace(/\D/g, ""), 10)
+  return Number.isFinite(n) ? n : 0
+}
+
+export function dealMeta(deal: Deal): DealMeta {
+  const hit = cache.get(deal.id)
+  if (hit) return hit
+  const i = idx(deal)
+  const geo = GEO[deal.asset] ?? { market: "Other", submarket: "Other", city: "Other", owner: "Unknown", assetType: "Office", manager: "Unassigned" }
+  const lateStage = ["LOI", "Legal", "Lease Out", "Executed"].includes(deal.stage)
+  const first = (deal.contact ?? "Contact").split("·")[0].trim()
+  const handle = first.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")
+  const meta: DealMeta = {
+    ...geo,
+    lead: LEADS[i % LEADS.length],
+    inquiry: INQUIRY[i % INQUIRY.length],
+    requirement: REQUIREMENT[(i * 3) % REQUIREMENT.length],
+    spaceType: SPACE_TYPE[i % SPACE_TYPE.length],
+    approval: deal.stage === "Executed" || deal.stage === "Lease Out" ? "Approved" : lateStage ? APPROVAL[i % 2] : "Not submitted",
+    industry: INDUSTRY[i % INDUSTRY.length],
+    seekingSf: Math.round((deal.sf * (deal.stage === "Inquiry" || deal.stage === "Touring" ? 0.9 : 1)) / 100) * 100,
+    email: `${handle || "contact"}@example.com`,
+    phone: `(555) 01${String(i % 100).padStart(2, "0")}-${String(1000 + ((i * 37) % 9000))}`,
+  }
+  cache.set(deal.id, meta)
+  return meta
+}
+
+export const FILTER_VALUES = {
+  lead: LEADS,
+  inquiry: INQUIRY,
+  requirement: REQUIREMENT,
+  spaceType: Array.from(new Set(SPACE_TYPE)),
+  approval: APPROVAL,
+  industry: INDUSTRY,
+  market: Array.from(new Set(Object.values(GEO).map(g => g.market))).sort(),
+  submarket: Array.from(new Set(Object.values(GEO).map(g => g.submarket))).sort(),
+  city: Array.from(new Set(Object.values(GEO).map(g => g.city))).sort(),
+  owner: Array.from(new Set(Object.values(GEO).map(g => g.owner))).sort(),
+  assetType: Array.from(new Set(Object.values(GEO).map(g => g.assetType))).sort(),
+  manager: Array.from(new Set(Object.values(GEO).map(g => g.manager))).sort(),
+}
+
+// Rent metrics. Base and gross rent are derived from NER so the switchable rent columns have values.
+export function rentMetrics(deal: Deal) {
+  const ner = deal.ner
+  const base = ner > 0 ? ner + 4 : 0
+  const gross = base > 0 ? base + 14 : 0
+  return {
+    nerYear: ner,
+    nerMonth: ner / 12,
+    baseYear: base,
+    baseMonth: base / 12,
+    totalBase: base * deal.sf,
+    grossYear: gross,
+    grossMonth: gross / 12,
+  }
+}
+
+export function dealTerms(deal: Deal) {
+  const m = rentMetrics(deal)
+  const months = deal.term ?? 60
+  const free = Math.max(0, Math.round(months / 12) * 1)
+  return {
+    baseRent: m.baseYear,
+    freeRentMonths: m.baseYear > 0 ? free : 0,
+    escalation: m.baseYear > 0 ? "3.0% annual" : "Not set",
+    variance: deal.budgetNer > 0 && deal.ner > 0 ? ((deal.ner - deal.budgetNer) / deal.budgetNer) * 100 : null,
+    term: deal.term ? `${deal.term} months` : "Not set",
+  }
+}
