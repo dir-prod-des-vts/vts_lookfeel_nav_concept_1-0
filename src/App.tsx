@@ -54,6 +54,7 @@ import { tenantMeta } from "@/lib/tenants-data"
 import { AGGREGATE_PREFIX, entityTenants, isParentTenant, tenantFamily } from "@/lib/tenant-profile-data"
 import { PlanningPage } from "@/components/planning-page"
 import { DealTasksPage } from "@/components/deal-tasks-page"
+import { DocVaultPage } from "@/components/doc-vault-page"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
@@ -1448,6 +1449,15 @@ export default function App() {
         <div className="flex flex-col flex-1 min-h-0">
           <BuildingHeader {...pagedHeaderProps} onCommand={(cmd) => stackingPlanRef.current?.applyCommand(cmd as StackingPlanCommand)} commandSuggestions={STACKING_COMMANDS} />
           <StackingPlan ref={stackingPlanRef} onSpaceClick={handleStackingSpaceClick} />
+        </div>
+      )
+    }
+
+    if (page === "doc-vault") {
+      return (
+        <div className="space-y-4">
+          <BuildingHeader {...pagedHeaderProps} />
+          <DocVaultPage key={selectedAssetId} />
         </div>
       )
     }
