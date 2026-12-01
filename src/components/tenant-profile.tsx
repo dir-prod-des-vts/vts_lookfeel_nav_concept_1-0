@@ -401,15 +401,6 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
     if (upside) items.push({ icon: TrendingUp, title: "Upside", text: `${upside.title}. ${upside.detail}.` })
     return items
   }, [leases, signals, place.share, allRisks, deals, lastTouch, touchpoints, nextTask, ops])
-  const staleBefore = addDays(dataAnchor, -90)
-  const attention = {
-    risks: allRisks.filter(r => r.severity === "critical").length,
-    deals: deals.filter(d => d.status === "at-risk" || d.status === "stalled").length,
-    requirements: requirements.filter(r => r.deal.stage === "Inquiry").length,
-    leases: leases.filter(l => l.remaining <= 12 || l.renewalStatus === "Not renewing").length,
-    contacts: contacts.filter(c => c.group !== "internal" && c.lastContact < staleBefore).length,
-    tasks: openTasks.filter(t => t.due < today).length,
-  }
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -419,11 +410,11 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
       <div ref={middleRef} className={cn(cardBase, "@container lg:grow-5 lg:basis-0 min-w-0 w-full scroll-mt-4")}>
         <Tabs value={tab} onValueChange={v => setTab(v as string)} className="w-full">
           <TabsList variant="line" className="mb-4 max-w-full overflow-x-auto justify-start">
-            <TabsTrigger value="insights">Insights <AlertBadge n={attention.risks} label={n => `${n} critical ${n === 1 ? "risk needs" : "risks need"} attention`} /></TabsTrigger>
-            <TabsTrigger value="deals">Deals <AlertBadge n={attention.deals} label={n => `${n} ${n === 1 ? "deal is" : "deals are"} at risk or stalled`} /></TabsTrigger>
-            <TabsTrigger value="requirements">Requirements <AlertBadge n={attention.requirements} label={n => `${n} ${n === 1 ? "requirement has" : "requirements have"} no tour yet`} /></TabsTrigger>
-            <TabsTrigger value="leases">Leases <AlertBadge n={attention.leases} label={n => `${n} ${n === 1 ? "lease expires" : "leases expire"} within 12 months or ${n === 1 ? "is" : "are"} not renewing`} /></TabsTrigger>
-            <TabsTrigger value="contacts">Contacts <AlertBadge n={attention.contacts} label={n => `${n} ${n === 1 ? "contact hasn't" : "contacts haven't"} been reached in 90 days`} /></TabsTrigger>
+            <TabsTrigger value="insights">Insights</TabsTrigger>
+            <TabsTrigger value="deals">Deals</TabsTrigger>
+            <TabsTrigger value="requirements">Requirements</TabsTrigger>
+            <TabsTrigger value="leases">Leases</TabsTrigger>
+            <TabsTrigger value="contacts">Contacts</TabsTrigger>
             <TabsTrigger value="info">Info</TabsTrigger>
           </TabsList>
 
@@ -497,7 +488,7 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
             </Tooltip>
             <TabsList variant="line" className={cn("max-w-full overflow-x-auto justify-start", rightCollapsed && "lg:hidden")}>
               <TabsTrigger value="updates">Updates</TabsTrigger>
-              <TabsTrigger value="tasks">Tasks <AlertBadge n={attention.tasks} label={n => `${n} overdue ${n === 1 ? "task" : "tasks"}`} /></TabsTrigger>
+              <TabsTrigger value="tasks">Tasks</TabsTrigger>
               <TabsTrigger value="operations">Operations</TabsTrigger>
               <TabsTrigger value="documents">Documents</TabsTrigger>
             </TabsList>
@@ -550,19 +541,6 @@ export function IconAvatar({ icon: Icon, size, className }: { icon: React.Elemen
   )
 }
 
-
-function AlertBadge({ n, label: describe }: { n: number; label: (n: number) => string }) {
-  if (!n) return null
-  const label = describe(n)
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className="inline-flex" />}>
-        <Badge className="ml-1 h-4 min-w-4 px-1 tabular-nums" aria-label={label}>{n}</Badge>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="text-xs">{label}</TooltipContent>
-    </Tooltip>
-  )
-}
 
 function FamilyStrip({ family, selection, scopeLeases, place, onSelect, onShowAllAssets }: {
   family: TenantFamily
