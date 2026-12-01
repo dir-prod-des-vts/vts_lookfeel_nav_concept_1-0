@@ -160,7 +160,6 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
               )}
               {otherOptions.length > 0 && (
                 <div className={cn("flex flex-col gap-1", clearables.length > 0 && "border-t border-border/60 pt-3")}>
-                  <h4 className="text-sm font-semibold text-foreground">Other options in {s.tenant}'s lease</h4>
                   <Accordion className="flex flex-col">
                     {otherOptions.map(opt => {
                       const detail = optionDetails[opt]
