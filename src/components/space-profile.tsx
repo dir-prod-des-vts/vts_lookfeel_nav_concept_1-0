@@ -3,12 +3,13 @@ import { cn, cardBase } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { FLOORS_BY_ASSET, OPTION_DETAILS, floors as defaultFloors, type Floor, type Space } from "@/components/stacking-plan"
 import type { SpaceRef } from "@/components/space-detail-page"
-import { Building2, ExternalLink, MoreHorizontal, Pencil, Share2, Archive, Plus } from "lucide-react"
+import { Building2, ExternalLink, Eye, EyeOff, MoreHorizontal, Pencil, Share2, Archive, Plus } from "lucide-react"
 
 // Space profile, modeled on the VTS app's space profile: highlight metrics, additional details,
 // then lease, deal, option and budget tables, with the floor composition alongside.
@@ -171,6 +172,7 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
   const { space, floor } = React.useMemo(() => findSpace(spaceRef), [spaceRef])
   const t = React.useMemo(() => buildTables(space), [space])
   const occupied = Boolean(space.tenant)
+  const [detailsOpen, setDetailsOpen] = React.useState(true)
   const [leaseTab, setLeaseTab] = React.useState(() => (t.inPlace.length === 0 && t.committed.length > 0 ? "committed" : "in-place"))
 
   const askMin = space.baseRent ?? 92 + (floor?.number ?? 10)
@@ -220,94 +222,106 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
         {highlights.map(h => <Fact key={h.label} label={h.label} value={h.value} sub={h.sub} />)}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {/* Additional details */}
-          <CardSection title="Details">
-            <div className="grid grid-cols-2 divide-x divide-y divide-border/60 overflow-hidden rounded-lg border border-border md:grid-cols-4 md:divide-y-0">
-              {details.map(d => <Fact key={d.label} label={d.label} value={d.value} sub={d.sub} />)}
-            </div>
-            <div className="mt-4">
-              <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Internal notes</p>
-              <p className="text-sm text-foreground">{space.internalNote ?? "No internal notes."}</p>
-            </div>
-          </CardSection>
+      {/* Details, floor composition and listing together */}
+      <CardSection
+        title="Details"
+        action={
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDetailsOpen(v => !v)}>
+            {detailsOpen ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {detailsOpen ? "Hide details" : "Show details"}
+          </Button>
+        }
+      >
+        <Collapsible open={detailsOpen}>
+          <CollapsibleContent>
+            <div className="flex flex-col gap-5">
+              <div className="grid grid-cols-2 divide-x divide-y divide-border/60 overflow-hidden rounded-lg border border-border md:grid-cols-4 md:divide-y-0">
+                {details.map(d => <Fact key={d.label} label={d.label} value={d.value} sub={d.sub} />)}
+              </div>
 
-          {/* Leases */}
-          <CardSection title="Leases" action={<Button variant="outline" size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />Add lease</Button>}>
-            <Tabs value={leaseTab} onValueChange={v => setLeaseTab(v as string)} className="w-full">
-              <TabsList variant="line" className="mb-4 justify-start">
-                <TabsTrigger value="committed">Committed</TabsTrigger>
-                <TabsTrigger value="in-place">In place</TabsTrigger>
-                <TabsTrigger value="expired">Expired</TabsTrigger>
-              </TabsList>
-              <TabsContent value="committed"><Table columns={leaseColumns} data={t.committed} empty="No committed leases for this space." /></TabsContent>
-              <TabsContent value="in-place"><Table columns={leaseColumns} data={t.inPlace} empty="No in-place lease. This space is vacant." /></TabsContent>
-              <TabsContent value="expired"><Table columns={leaseColumns} data={t.expired} empty="No expired leases for this space." /></TabsContent>
-            </Tabs>
-          </CardSection>
+              <div>
+                <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Internal notes</p>
+                <p className="text-sm text-foreground">{space.internalNote ?? "No internal notes."}</p>
+              </div>
 
-          <CardSection title="Deals">
-            <Table columns={dealColumns} data={t.deals} empty="No deals on this space." />
-          </CardSection>
+              <div className="grid gap-6 md:grid-cols-2">
+                <div>
+                  <h3 className="mb-1 text-sm font-semibold text-foreground">Floor composition</h3>
+                  <p className="mb-3 text-xs text-muted-foreground">Floor {floor?.number ?? spaceRef.floor.replace(/\D/g, "")}, {(floor?.totalSf ?? space.sf).toLocaleString()} sf</p>
+                  <ul className="flex flex-col divide-y divide-border/60">
+                    {(floor?.spaces ?? [space]).map(s => {
+                      const current = s.suite === space.suite
+                      return (
+                        <li key={s.suite} className={cn("flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0", current && "font-medium")}>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Building2 className={cn("h-4 w-4 shrink-0", current ? "text-primary" : "text-muted-foreground")} />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm text-foreground">Suite {s.suite}</p>
+                              <p className="truncate text-xs text-muted-foreground">{s.tenant ?? "Vacant"}</p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="tabular-nums text-xs text-muted-foreground">{s.sf.toLocaleString()} sf</span>
+                            {current && <Badge variant="secondary">This space</Badge>}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
 
-          <CardSection title="Options and rights">
-            <Table columns={optionColumns} data={t.options} empty="No options or rights on this space." />
-          </CardSection>
-
-          <CardSection title="Budgets">
-            <Table columns={budgetColumns} data={t.budgets} empty="No budgets for this space." />
-          </CardSection>
-        </div>
-
-        {/* Rail */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <CardSection title="Floor composition">
-            <p className="-mt-2 mb-3 text-xs text-muted-foreground">Floor {floor?.number ?? spaceRef.floor.replace(/\D/g, "")}, {(floor?.totalSf ?? space.sf).toLocaleString()} sf</p>
-            <ul className="flex flex-col divide-y divide-border/60">
-              {(floor?.spaces ?? [space]).map(s => {
-                const current = s.suite === space.suite
-                return (
-                  <li key={s.suite} className={cn("flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0", current && "font-medium")}>
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Building2 className={cn("h-4 w-4 shrink-0", current ? "text-primary" : "text-muted-foreground")} />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm text-foreground">Suite {s.suite}</p>
-                        <p className="truncate text-xs text-muted-foreground">{s.tenant ?? "Vacant"}</p>
+                <div>
+                  <h3 className="mb-3 text-sm font-semibold text-foreground">Listing</h3>
+                  {space.listed ? (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm text-muted-foreground">Status</span>
+                        <Badge variant="outline">On market</Badge>
                       </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm text-muted-foreground">Days on market</span>
+                        <span className="tabular-nums text-sm font-medium text-foreground">{space.daysListed ?? 0}</span>
+                      </div>
+                      <Button variant="outline" size="sm" className="gap-1.5 self-start"><ExternalLink className="h-3.5 w-3.5" />View listing</Button>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="tabular-nums text-xs text-muted-foreground">{s.sf.toLocaleString()} sf</span>
-                      {current && <Badge variant="secondary">This space</Badge>}
+                  ) : (
+                    <div className="flex flex-col items-start gap-3">
+                      <p className="text-sm text-muted-foreground">This space is not listed on the market.</p>
+                      <Button variant="outline" size="sm" disabled={occupied}>Create listing</Button>
                     </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </CardSection>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      </CardSection>
 
-          <CardSection title="Listing">
-            {space.listed ? (
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-muted-foreground">Status</span>
-                  <Badge variant="outline">On market</Badge>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-muted-foreground">Days on market</span>
-                  <span className="tabular-nums text-sm font-medium text-foreground">{space.daysListed ?? 0}</span>
-                </div>
-                <Button variant="outline" size="sm" className="gap-1.5 self-start"><ExternalLink className="h-3.5 w-3.5" />View listing</Button>
-              </div>
-            ) : (
-              <div className="flex flex-col items-start gap-3">
-                <p className="text-sm text-muted-foreground">This space is not listed on the market.</p>
-                <Button variant="outline" size="sm" disabled={occupied}>Create listing</Button>
-              </div>
-            )}
-          </CardSection>
-        </div>
-      </div>
+      {/* Leases */}
+      <CardSection title="Leases" action={<Button variant="outline" size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />Add lease</Button>}>
+        <Tabs value={leaseTab} onValueChange={v => setLeaseTab(v as string)} className="w-full">
+          <TabsList variant="line" className="mb-4 justify-start">
+            <TabsTrigger value="committed">Committed</TabsTrigger>
+            <TabsTrigger value="in-place">In place</TabsTrigger>
+            <TabsTrigger value="expired">Expired</TabsTrigger>
+          </TabsList>
+          <TabsContent value="committed"><Table columns={leaseColumns} data={t.committed} empty="No committed leases for this space." /></TabsContent>
+          <TabsContent value="in-place"><Table columns={leaseColumns} data={t.inPlace} empty="No in-place lease. This space is vacant." /></TabsContent>
+          <TabsContent value="expired"><Table columns={leaseColumns} data={t.expired} empty="No expired leases for this space." /></TabsContent>
+        </Tabs>
+      </CardSection>
+
+      <CardSection title="Deals">
+        <Table columns={dealColumns} data={t.deals} empty="No deals on this space." />
+      </CardSection>
+
+      <CardSection title="Options and rights">
+        <Table columns={optionColumns} data={t.options} empty="No options or rights on this space." />
+      </CardSection>
+
+      <CardSection title="Budgets">
+        <Table columns={budgetColumns} data={t.budgets} empty="No budgets for this space." />
+      </CardSection>
     </div>
   )
 }
