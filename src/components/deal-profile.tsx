@@ -2277,15 +2277,24 @@ interface DealProfileProps {
   onStatusChange?: (s: DealStatus) => void
   initialTab?: string
   onAddProposal?: () => void
+  /** Optional controlled tabs, so the app can keep them in the URL. Left: info, proposals, encumbrances. Right: updates, tasks, documents, reminders. */
+  tab?: string
+  onTabChange?: (tab: string) => void
+  rightTab?: string
+  onRightTabChange?: (tab: string) => void
 }
 
-export function DealProfile({ deal, onBack: _onBack, status: statusProp, onStatusChange, initialTab, onAddProposal }: DealProfileProps) {
+export function DealProfile({ deal, onBack: _onBack, status: statusProp, onStatusChange, initialTab, onAddProposal, tab: tabProp, onTabChange, rightTab: rightTabProp, onRightTabChange }: DealProfileProps) {
   const [stage, setStage]           = React.useState<StageValue>(deal.stage as StageValue)
   const [internalStatus, setInternalStatus] = React.useState<DealStatus>(deal.status as DealStatus)
   const status    = statusProp ?? internalStatus
   const _setStatus = onStatusChange ?? setInternalStatus; void _setStatus
-  const [tab, setTab]               = React.useState("info")
-  const [rightTab, setRightTab]     = React.useState(initialTab === "tasks" ? "tasks" : "updates")
+  const [tabState, setTabState]    = React.useState("info")
+  const [rightTabState, setRightTabState] = React.useState(initialTab === "tasks" ? "tasks" : "updates")
+  const tab = tabProp ?? tabState
+  const rightTab = rightTabProp ?? rightTabState
+  const setTab = (v: string) => { setTabState(v); onTabChange?.(v) }
+  const setRightTab = (v: string) => { setRightTabState(v); onRightTabChange?.(v) }
   const [rightCollapsed, setRightCollapsed] = React.useState(false)
   const stageIdx = ALL_STAGES.indexOf(stage)
 
