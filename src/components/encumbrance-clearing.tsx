@@ -325,11 +325,7 @@ export function EncumbranceClearing({ dealId, items }: { dealId: string; items: 
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-labelledby="enc-todo" className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 id="enc-todo" className="text-sm font-semibold text-foreground">To do</h3>
-          {open.length > 0 && <p className="text-xs text-muted-foreground">{open.length} {open.length === 1 ? "right needs" : "rights need"} a response, in priority order</p>}
-        </div>
+      <section aria-label="Open encumbrances" className="flex flex-col gap-3">
         {open.length === 0 ? (
           <p className="py-2 text-sm text-muted-foreground">
             {sorted.length === 0 ? "No encumbrances on file for this deal." : "All encumbrances are cleared."}
