@@ -1,6 +1,5 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -235,7 +234,6 @@ function TodoCard({ enc, first, state, onRespond, onLetter }: {
           <p className="text-base font-semibold leading-tight text-foreground">{enc.optionType}</p>
           <p className="mt-0.5 text-sm text-muted-foreground">{enc.holder} · {enc.suite}</p>
         </div>
-        {state.noticeSentOn && <Badge variant="outline" className="shrink-0">Notice sent {fmt(state.noticeSentOn)}</Badge>}
       </div>
       <div className="ml-9 flex flex-col gap-3">
         <div className="flex items-center gap-4">
@@ -253,6 +251,12 @@ function TodoCard({ enc, first, state, onRespond, onLetter }: {
         {enc.notes && (
           <div className="rounded-md border border-border bg-muted/50 px-3 py-2.5">
             <p className="text-sm italic leading-relaxed text-foreground">&ldquo;{enc.notes}&rdquo;</p>
+          </div>
+        )}
+        {state.noticeSentOn && (
+          <div className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2.5">
+            <Send className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <p className="text-sm text-foreground">Notice sent {fmt(state.noticeSentOn)}</p>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
