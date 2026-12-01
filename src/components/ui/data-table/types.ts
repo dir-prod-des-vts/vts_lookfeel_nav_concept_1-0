@@ -1,4 +1,4 @@
-import type { ColumnDef, Row, SortingState, Table } from "@tanstack/react-table"
+import type { ColumnDef, Row, SortingState, Table, VisibilityState } from "@tanstack/react-table"
 
 export type { ColumnDef, Row, SortingState, Table }
 
@@ -30,6 +30,8 @@ export interface DataTableProps<TData> {
   enableCellSelection?: boolean
   // Sorting
   initialSorting?: SortingState
+  /** Columns hidden on first render, keyed by column id. */
+  initialColumnVisibility?: VisibilityState
   // Pagination
   pageSize?: number
   pageSizeOptions?: number[]

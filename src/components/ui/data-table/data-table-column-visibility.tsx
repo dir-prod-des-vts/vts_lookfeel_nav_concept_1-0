@@ -140,8 +140,9 @@ export function DataTableColumnVisibility<TData>({
         <DropdownMenuGroup>
           <div className="max-h-72 overflow-y-auto py-1.5">
             {hidableColumns.map((col) => {
+              const metaLabel = (col.columnDef.meta as { label?: string } | undefined)?.label
               const label =
-                typeof col.columnDef.header === "string" ? col.columnDef.header : col.id
+                metaLabel ?? (typeof col.columnDef.header === "string" ? col.columnDef.header : col.id)
               const isVisible = col.getIsVisible()
               const pinned = col.getIsPinned()
               const isDragTarget = dragOver === col.id

@@ -4,23 +4,20 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
-import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
-  Sparkle, Search, Settings2, GripVertical, Eye, EyeOff,
+  Sparkle, Settings2, GripVertical, Eye, EyeOff,
   ChevronLeft, ChevronRight, AlertTriangle, Clock,
-  CheckCircle2, ChevronDown, HeartPulse, Dot, X, Plus, MoreHorizontal,
+  CheckCircle2, ChevronDown, HeartPulse, Dot, X, Plus,
   Download, FileType2, FileSpreadsheet,
 } from "lucide-react"
-import { Checkbox } from "@/components/ui/checkbox"
 import { AgentBtn } from "@/components/agent-btn"
-import { getLatestHumanUpdate, getEncumbranceCount, getDealHealth, DealHealthPopover } from "@/components/deal-profile"
+import { getDealHealth, DealHealthPopover } from "@/components/deal-profile"
 import { KpiBar } from "@/components/kpi-bar"
-import {
-  Table, TableHeader, TableBody, TableRow, TableCell,
-  SortableHead, useSortState,
-} from "@/components/sortable-table"
+import { DealsTable, STAGES, daysSince, fmtSf } from "@/components/deals-table"
+import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
+import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
 
 const CardCtx = React.createContext(cardBase)
 
@@ -228,8 +225,6 @@ export const DEALS: Deal[] = [
   { id:"d207",tenant:"Zappos.com LLC",       dealType:"Expansion", asset:"Transamerica Pyramid",   floor:"Fl. 19",     space:"Suite 1900", sf:8000,   stage:"Proposal",  status:"active",   ner:63.00, budgetNer:64.00,  lastUpdated:"2026-08-03", term:60,  contact:"Tess Nguyen" },
 ]
 
-const STAGES: Stage[] = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out", "Executed"]
-
 const STATUS_CONFIG: Record<Status, { label: string; icon: React.ElementType; cls: string }> = {
   active:   { label: "Active",    icon: CheckCircle2, cls: "text-success bg-success/10" },
   stalled:  { label: "Critical",   icon: Clock,        cls: "text-warning bg-warning/10" },
@@ -237,54 +232,37 @@ const STATUS_CONFIG: Record<Status, { label: string; icon: React.ElementType; cl
   executed: { label: "Executed",  icon: CheckCircle2, cls: "text-success bg-success/10" },
 }
 
-// ── Column definitions ────────────────────────────────────────────────────────
-
-type SortKey = "tenant" | "sf" | "stage" | "ner" | "lastUpdated" | "status" | "encumbrances" | "dealType" | "asset" | "floor" | "space" | "update"
-
-interface ColDef {
-  id: string
-  label: string
-  sortable: boolean
-  right?: boolean
-  defaultVisible: boolean
-  w?: string
-}
-
-const ALL_COLUMNS: ColDef[] = [
-  { id: "tenant",       label: "Tenant",         sortable: true,  defaultVisible: true,  w: "w-[110px]" },
-  { id: "dealType",     label: "Deal type",      sortable: true,  defaultVisible: false, w: "w-[84px]"  },
-  { id: "asset",        label: "Asset",          sortable: true,  defaultVisible: true,  w: "w-[110px]" },
-  { id: "floor",        label: "Floor",          sortable: true,  defaultVisible: false, w: "w-[60px]"  },
-  { id: "space",        label: "Space",          sortable: true,  defaultVisible: true,  w: "w-[76px]"  },
-  { id: "sf",           label: "Size",           sortable: true,  right: true, defaultVisible: false, w: "w-[72px]"  },
-  { id: "stage",        label: "Stage",          sortable: true,  defaultVisible: true,  w: "w-[120px]" },
-  { id: "status",       label: "Health",         sortable: true,  defaultVisible: true,  w: "w-[96px]"  },
-  { id: "update",       label: "Latest update",  sortable: true,  defaultVisible: true,  w: "w-[180px] max-w-[180px]" },
-  { id: "encumbrances", label: "Encumbrances",   sortable: true,  defaultVisible: true,  w: "w-[44px]"  },
-  { id: "ner",          label: "NER / Budget",   sortable: true,  right: true, defaultVisible: true,  w: "w-[108px]" },
-  { id: "ner_vs_budget", label: "NER vs budget",  sortable: false, right: true, defaultVisible: false, w: "w-[112px]" },
-  { id: "lastUpdated",  label: "Updated",        sortable: true,  right: true, defaultVisible: true,  w: "w-[80px]"  },
-  { id: "actions",      label: "",               sortable: false, defaultVisible: true,  w: "w-[40px]"  },
-]
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function daysSince(iso: string) {
-  const now = new Date("2026-07-16")
-  return Math.floor((now.getTime() - new Date(iso).getTime()) / 86400000)
+
+// Literal class names so Tailwind can generate them. Snaps a percentage to the nearest 5%.
+const H_PCT: Record<number, string> = {
+  0: "h-0", 5: "h-[5%]", 10: "h-[10%]", 15: "h-[15%]", 20: "h-[20%]", 25: "h-[25%]", 30: "h-[30%]", 35: "h-[35%]", 40: "h-[40%]",
+  45: "h-[45%]", 50: "h-[50%]", 55: "h-[55%]", 60: "h-[60%]", 65: "h-[65%]", 70: "h-[70%]", 75: "h-[75%]", 80: "h-[80%]",
+  85: "h-[85%]", 90: "h-[90%]", 95: "h-[95%]", 100: "h-full",
 }
-
-function fmtSf(n: number) {
-  return n >= 1000 ? `${(n / 1000).toFixed(0)}K sf` : `${n} sf`
+const W_PCT: Record<number, string> = {
+  0: "w-0", 5: "w-[5%]", 10: "w-[10%]", 15: "w-[15%]", 20: "w-[20%]", 25: "w-[25%]", 30: "w-[30%]", 35: "w-[35%]", 40: "w-[40%]",
+  45: "w-[45%]", 50: "w-[50%]", 55: "w-[55%]", 60: "w-[60%]", 65: "w-[65%]", 70: "w-[70%]", 75: "w-[75%]", 80: "w-[80%]",
+  85: "w-[85%]", 90: "w-[90%]", 95: "w-[95%]", 100: "w-full",
 }
-
-function stageIndex(s: Stage) { return STAGES.indexOf(s) }
-
-const PAGE_SIZE = 10
+function pctClass(pct: number, axis: "h" | "w") {
+  const snapped = Math.min(100, Math.max(0, Math.round(pct / 5) * 5))
+  return (axis === "h" ? H_PCT : W_PCT)[snapped]
+}
 
 // ── Filter definitions ────────────────────────────────────────────────────────
 
 const ASSETS_IN_DEALS = Array.from(new Set(DEALS.map(d => d.asset))).sort()
+
+const opts = (vs: string[]) => vs.map(v => ({ label: v, value: v }))
+
+// Filter keys that read from derived deal attributes
+const META_FILTER_KEYS: Record<string, keyof DealMeta> = {
+  approval: "approval", lead: "lead", inquiry: "inquiry", requirement: "requirement", spaceType: "spaceType",
+  industry: "industry", market: "market", submarket: "submarket", city: "city", owner: "owner",
+  assetType: "assetType", manager: "manager",
+}
 
 const FILTER_DEFS = [
   { key: "health",   label: "Health",    options: [
@@ -294,80 +272,27 @@ const FILTER_DEFS = [
     { label: "At risk",  value: "at-risk"  },
   ]},
   { key: "stage",    label: "Stage",     options: STAGES.map(v => ({ label: v, value: v })) },
-  { key: "dealType", label: "Deal type", options: (["New Deal","Renewal","Expansion"] as DealType[]).map(v => ({ label: v, value: v })) },
+  { key: "dealType", label: "Deal type", options: opts(["New Deal", "Renewal", "Expansion"]) },
   { key: "asset",    label: "Asset",     options: ASSETS_IN_DEALS.map(v => ({ label: v, value: v })) },
+  { key: "approval", label: "Approval status", options: opts(FILTER_VALUES.approval) },
+  { key: "lead",     label: "Deal lead", options: opts(FILTER_VALUES.lead) },
+  { key: "inquiry",  label: "Inquiry type", options: opts(FILTER_VALUES.inquiry) },
+  { key: "requirement", label: "Requirement type", options: opts(FILTER_VALUES.requirement) },
+  { key: "inactivity", label: "Days without activity", options: [
+    { label: "7 or more", value: "7" },
+    { label: "14 or more", value: "14" },
+    { label: "30 or more", value: "30" },
+    { label: "60 or more", value: "60" },
+  ]},
+  { key: "manager",  label: "Asset manager", options: opts(FILTER_VALUES.manager) },
+  { key: "owner",    label: "Asset owner", options: opts(FILTER_VALUES.owner) },
+  { key: "assetType", label: "Asset type", options: opts(FILTER_VALUES.assetType) },
+  { key: "spaceType", label: "Space type", options: opts(FILTER_VALUES.spaceType) },
+  { key: "industry", label: "Industry",  options: opts(FILTER_VALUES.industry) },
+  { key: "market",   label: "Market",    options: opts(FILTER_VALUES.market) },
+  { key: "submarket", label: "Submarket", options: opts(FILTER_VALUES.submarket) },
+  { key: "city",     label: "City",      options: opts(FILTER_VALUES.city) },
 ]
-
-// ── Column manager popover ────────────────────────────────────────────────────
-
-function ColumnManager({
-  columns, visible, order, onToggle, onReorder,
-}: {
-  columns: ColDef[]
-  visible: Set<string>
-  order: string[]
-  onToggle: (id: string) => void
-  onReorder: (newOrder: string[]) => void
-}) {
-  const [dragging, setDragging] = React.useState<string | null>(null)
-  const [dragOver, setDragOver] = React.useState<string | null>(null)
-
-  function onDragStart(id: string) { setDragging(id) }
-  function onDragEnd() { setDragging(null); setDragOver(null) }
-  function onDragOverItem(id: string) { setDragOver(id) }
-  function onDropItem(targetId: string) {
-    if (!dragging || dragging === targetId) return
-    const next = [...order]
-    const from = next.indexOf(dragging)
-    const to   = next.indexOf(targetId)
-    next.splice(from, 1)
-    next.splice(to, 0, dragging)
-    onReorder(next)
-    setDragging(null); setDragOver(null)
-  }
-
-  const colMap = Object.fromEntries(columns.map(c => [c.id, c]))
-  const manageable = order.filter(id => colMap[id]?.label)
-
-  return (
-    <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1 font-normal whitespace-nowrap" />}>
-        <Settings2 className="h-3.5 w-3.5" />
-        Columns
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Drag to reorder</p>
-        <div className="flex flex-col gap-0.5">
-          {manageable.map(id => {
-            const col = colMap[id]
-            if (!col) return null
-            const isVisible = visible.has(id)
-            return (
-              <div
-                key={id}
-                draggable
-                onDragStart={() => onDragStart(id)}
-                onDragEnd={onDragEnd}
-                onDragOver={e => { e.preventDefault(); onDragOverItem(id) }}
-                onDrop={() => onDropItem(id)}
-                className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-grab active:cursor-grabbing select-none",
-                  dragOver === id && dragging !== id ? "bg-primary/10" : "hover:bg-muted/60"
-                )}
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                <span className="flex-1 text-sm text-foreground">{col.label}</span>
-                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onToggle(id)}>
-                  {isVisible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-            )
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 // ── Card manager popover ──────────────────────────────────────────────────────
 
@@ -484,11 +409,11 @@ function PipelineViz({ deals }: { deals: Deal[] }) {
               {isExecuted && <div className="w-px self-stretch bg-border/50 mx-1" />}
               <div className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
                 <div className="text-xs font-medium text-muted-foreground tabular-nums">{count > 0 ? count : ""}</div>
-                <div className="w-full relative px-1.5" style={{ height: `${Math.max(count / maxCount * 100, count > 0 ? 4 : 1)}%` }}>
+                <div className={cn("w-full relative px-1.5", pctClass(Math.max(count / maxCount * 100, count > 0 ? 4 : 1), "h"))}>
                   <div className="w-full h-full rounded-t-md overflow-hidden flex flex-col-reverse">
-                    {active  > 0 && <div className={cn("w-full", isExecuted ? "bg-primary" : "bg-success")} style={{ height: `${(active / count) * 100}%` }} />}
-                    {stalled > 0 && <div className="w-full bg-warning/70" style={{ height: `${(stalled / count) * 100}%` }} />}
-                    {atRisk  > 0 && <div className="w-full bg-destructive/70" style={{ height: `${(atRisk / count) * 100}%` }} />}
+                    {active  > 0 && <div className={cn("w-full", isExecuted ? "bg-primary" : "bg-success", pctClass((active / count) * 100, "h"))} />}
+                    {stalled > 0 && <div className={cn("w-full bg-warning/70", pctClass((stalled / count) * 100, "h"))} />}
+                    {atRisk  > 0 && <div className={cn("w-full bg-destructive/70", pctClass((atRisk / count) * 100, "h"))} />}
                     {count === 0 && <div className="w-full h-1 bg-border rounded" />}
                   </div>
                 </div>
@@ -638,11 +563,13 @@ function NerBoard({ deals, onDealClick }: { deals: Deal[]; onDealClick?: (deal: 
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">{deal.tenant}</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <div className="flex-1 h-1 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className={cn("h-full rounded-full", isAbove ? "bg-success" : "bg-destructive")}
-                      style={{ width: `${(barW / 40) * 100}%`, marginLeft: isAbove ? "50%" : `${50 - barW * 1.25}%` }}
-                    />
+                  <div className="flex-1 h-1 rounded-full bg-muted overflow-hidden grid grid-cols-2">
+                    <div className={cn("flex justify-end", isAbove && "invisible")}>
+                      <div className={cn("h-full rounded-l-full bg-destructive", pctClass((barW / 40) * 100, "w"))} />
+                    </div>
+                    <div className={cn("flex justify-start", !isAbove && "invisible")}>
+                      <div className={cn("h-full rounded-r-full bg-success", pctClass((barW / 40) * 100, "w"))} />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -807,32 +734,21 @@ export function DealHealthModal({ dealId, onClose }: { dealId: string; onClose: 
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export function DealsPage({ onDealClick, assetContext, allowedAssets }: { onDealClick?: (deal: Deal, initialTab?: string) => void; assetContext?: string; allowedAssets?: string[] }) {
+export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddProposal }: { onDealClick?: (deal: Deal, initialTab?: string) => void; assetContext?: string; allowedAssets?: string[]; onAddProposal?: (deal: Deal) => void }) {
   const card = cardBase
-  const [keyword, setKeyword] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
+  const [added, setAdded] = React.useState<Deal[]>([])
+  const [edits, setEdits] = React.useState<Record<string, Deal>>({})
+  const [form, setForm] = React.useState<{ mode: "add" | "edit"; deal?: Deal } | null>(null)
+  const tenantNames = React.useMemo(() => DEALS.map(d => d.tenant), [])
+  const leaseNames = React.useMemo(() => DEALS.map(d => `${d.tenant}, ${d.asset}`), [])
   const filterDefs = React.useMemo(() => {
     if (assetContext) return FILTER_DEFS.filter(f => f.key !== "asset")
     if (allowedAssets) return FILTER_DEFS.map(f => f.key === "asset" ? { ...f, options: allowedAssets.map(v => ({ label: v, value: v })) } : f)
     return FILTER_DEFS
   }, [assetContext, allowedAssets])
-  const [stageOverrides, setStageOverrides] = React.useState<Record<string, Stage>>({})
-  const [composerOpenId, setComposerOpenId] = React.useState<string | null>(null)
-  const [composerDraft, setComposerDraft] = React.useState("")
-  const [localComments, setLocalComments] = React.useState<Record<string, { message: string; name: string; timestamp: string }>>({})
 
-  function postComment(dealId: string) {
-    const text = composerDraft.trim()
-    if (!text) return
-    setLocalComments(prev => ({ ...prev, [dealId]: { message: text, name: "You", timestamp: "Just now" } }))
-    setComposerDraft("")
-    setComposerOpenId(null)
-  }
-  const { sortKey, sortDir, handleSort: _handleSort } = useSortState<SortKey>("lastUpdated", "desc")
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const [page, setPage] = React.useState(1)
-
-  // Card visibility + order — persisted to localStorage
+  // Card visibility + order, persisted to localStorage
   const [visibleCards, setVisibleCards] = React.useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem("deals:visibleCards")
@@ -858,91 +774,49 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets }: { onDeal
     localStorage.setItem("deals:cardOrder", JSON.stringify(order))
   }
 
-  // Column visibility + order
-  const [visible, setVisible] = React.useState<Set<string>>(
-    () => new Set(ALL_COLUMNS.filter(c => c.defaultVisible).map(c => c.id))
-  )
-  const [colOrder, setColOrder] = React.useState<string[]>(
-    () => ALL_COLUMNS.map(c => c.id)
-  )
+  function onFilterToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
+  function onFilterClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
+  function onClearAll() { setActiveFilters({}) }
+  function onSelectAll(key: string, values: string[]) { setActiveFilters(prev => ({ ...prev, [key]: values })) }
 
-  function toggleCol(id: string) {
-    setVisible(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id); else next.add(id)
-      return next
-    })
-  }
-  function onFilterToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)); setPage(1) }
-  function onFilterClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)); setPage(1) }
-  function onClearAll() { setActiveFilters({}); setPage(1) }
-
-  const scopedDeals = React.useMemo(() =>
-    assetContext
-      ? DEALS.filter(d => d.asset === assetContext)
+  const scopedDeals = React.useMemo(() => {
+    const all = [...added, ...DEALS].map(d => edits[d.id] ?? d)
+    return assetContext
+      ? all.filter(d => d.asset === assetContext)
       : allowedAssets?.length
-        ? DEALS.filter(d => allowedAssets.includes(d.asset))
-        : [...DEALS]
-  , [assetContext, allowedAssets])
+        ? all.filter(d => allowedAssets.includes(d.asset))
+        : all
+  }, [assetContext, allowedAssets, added, edits])
+
+  function saveDeal(values: DealFormValues, { addProposal }: { addProposal: boolean }) {
+    if (form?.mode === "edit" && form.deal) {
+      const next = valuesToDeal(values, form.deal.id, form.deal)
+      setEdits(prev => ({ ...prev, [next.id]: next }))
+      return
+    }
+    const next = valuesToDeal(values, `n${Date.now()}`)
+    setAdded(prev => [next, ...prev])
+    if (addProposal) onAddProposal?.(next)
+  }
 
   const filtered = React.useMemo(() => {
     let r = [...scopedDeals]
-    if (keyword) {
-      const q = keyword.toLowerCase()
-      r = r.filter(d => d.tenant.toLowerCase().includes(q) || d.asset.toLowerCase().includes(q) || d.space.toLowerCase().includes(q))
-    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
       if (key === "health") {
-        r = r.filter(d => values.includes(getDealHealth(d.id, d.stage as any).score))
+        r = r.filter(d => values.includes(getDealHealth(d.id, d.stage as never).score))
+      } else if (key === "inactivity") {
+        const min = Math.min(...values.map(Number))
+        r = r.filter(d => daysSince(d.lastUpdated) >= min)
+      } else if (key in META_FILTER_KEYS) {
+        const field = META_FILTER_KEYS[key]
+        r = r.filter(d => values.includes(String(dealMeta(d)[field])))
       } else {
         r = r.filter(d => values.includes(String(d[key as keyof Deal])))
       }
     }
-    r.sort((a, b) => {
-      let av: string | number, bv: string | number
-      if (sortKey === "stage")             { av = stageIndex(a.stage); bv = stageIndex(b.stage) }
-      else if (sortKey === "tenant")       { av = a.tenant.toLowerCase(); bv = b.tenant.toLowerCase() }
-      else if (sortKey === "status")       { const rank: Record<string,number> = { "strong":0,"on-track":1,"caution":2,"at-risk":3 }; av = rank[getDealHealth(a.id, a.stage as any).score] ?? 1; bv = rank[getDealHealth(b.id, b.stage as any).score] ?? 1 }
-      else if (sortKey === "encumbrances") { av = getEncumbranceCount(a.id); bv = getEncumbranceCount(b.id) }
-      else if (sortKey === "asset")        { av = a.asset.toLowerCase(); bv = b.asset.toLowerCase() }
-      else if (sortKey === "floor")        { av = a.floor.toLowerCase(); bv = b.floor.toLowerCase() }
-      else if (sortKey === "space")        { av = a.space.toLowerCase(); bv = b.space.toLowerCase() }
-      else if (sortKey === "dealType")     { av = a.dealType; bv = b.dealType }
-      else if (sortKey === "update")       { av = a.lastUpdated; bv = b.lastUpdated }
-      else                                 { av = a[sortKey] as number | string; bv = b[sortKey] as number | string }
-      if (av < bv) return sortDir === "asc" ? -1 : 1
-      if (av > bv) return sortDir === "asc" ? 1 : -1
-      return 0
-    })
     return r
-  }, [keyword, activeFilters, sortKey, sortDir, scopedDeals])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  function handleSort(key: SortKey) { _handleSort(key); setPage(1) }
-
-  const allOnPage = paginated.length > 0 && paginated.every(d => selected.has(d.id))
-  function toggleAll() {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (allOnPage) { paginated.forEach(d => next.delete(d.id)) }
-      else { paginated.forEach(d => next.add(d.id)) }
-      return next
-    })
-  }
-  function toggleRow(id: string) {
-    setSelected(prev => {
-      const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
-      return next
-    })
-  }
-
-  const orderedCols = colOrder
-    .map(id => ALL_COLUMNS.find(c => c.id === id))
-    .filter((c): c is ColDef => !!c && visible.has(c.id))
+  }, [activeFilters, scopedDeals])
 
   return (
     <>
@@ -956,6 +830,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets }: { onDeal
           onToggle={onFilterToggle}
           onClear={onFilterClear}
           onClearAll={onClearAll}
+          onSelectAll={onSelectAll}
           visibleCount={4}
         />
         <div className="ml-auto flex items-center gap-2 shrink-0">
@@ -965,13 +840,20 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets }: { onDeal
             <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
               <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Leasing activity (PDF)</DropdownMenuItem>
+              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Leasing activity (Excel)</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
+              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Portfolio data</DropdownMenuItem>
+              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Tenancy schedule</DropdownMenuItem>
+              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Tour activity</DropdownMenuItem>
+              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Approval audit</DropdownMenuItem>
+              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Retail sales</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Custom PDF activity</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium"><Plus className="h-3.5 w-3.5" />Add deal</Button>
+          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium" onClick={() => setForm({ mode: "add" })}><Plus className="h-3.5 w-3.5" />Add deal</Button>
         </div>
       </div>
 
@@ -1001,295 +883,20 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets }: { onDeal
       })()}
 
       {/* Deals table */}
-      <div className={cn(card)}>
-        {/* Selection bar */}
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-sm font-medium" onClick={() => setSelected(new Set())}>
-              <span>{selected.size} selected</span>
-              <X className="h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Change stage</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Comment</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Add requirement</Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-input bg-background text-sm hover:bg-accent hover:text-accent-foreground transition-colors focus:outline-none">
-                <MoreHorizontal className="h-4 w-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuItem>Move to dead</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )}
-
-        {/* Search + columns row */}
-        <div className={cn("flex flex-wrap items-center gap-2 mb-4", selected.size > 0 && "hidden")}>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={keyword}
-              onChange={e => { setKeyword(e.target.value); setPage(1) }}
-              placeholder="Search tenant, asset…"
-              className="pl-8 h-8 text-sm w-48"
-            />
-          </div>
-          <div className="ml-auto flex items-center gap-2 shrink-0">
-            <ColumnManager
-              columns={ALL_COLUMNS}
-              visible={visible}
-              order={colOrder}
-              onToggle={toggleCol}
-              onReorder={setColOrder}
-            />
-          </div>
-        </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto -mx-5 px-5">
-        <Table className="border-collapse">
-          <TableHeader>
-            <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
-              <th className="pb-2 pt-0 w-8 pr-2 text-left">
-                <Checkbox checked={allOnPage} onCheckedChange={toggleAll} className="h-3.5 w-3.5" />
-              </th>
-              {orderedCols.map(col => (
-                <SortableHead
-                  key={col.id}
-                  col={col.sortable ? col.id as SortKey : null}
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  onSort={handleSort}
-                  right={col.right}
-                  className={cn(col.w, col.right ? "pl-3" : col.id === "tenant" ? undefined : "pl-4")}
-                >
-                  {col.label}
-                </SortableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginated.length === 0 && (
-              <TableRow><TableCell colSpan={orderedCols.length + 1} className="py-10 text-center text-sm text-muted-foreground">No deals match your filters.</TableCell></TableRow>
-            )}
-            {paginated.map((deal, i) => {
-              const days = daysSince(deal.lastUpdated)
-              const stale = days >= 14
-              const healthCfg = getDealHealth(deal.id, deal.stage as any)
-              const nerDiff = deal.ner - deal.budgetNer
-              const nerPct = deal.budgetNer > 0 ? Math.round((nerDiff / deal.budgetNer) * 100) : 0
-              return (
-                <TableRow key={deal.id} onClick={() => onDealClick?.(deal, undefined)} className={cn("cursor-pointer hover:bg-muted/40 transition-colors", i > 0 ? "border-t border-border/40" : "border-0", selected.has(deal.id) && "bg-primary/5")}>
-                  <td className="py-3 pr-2 w-8" onClick={e => e.stopPropagation()}>
-                    <Checkbox checked={selected.has(deal.id)} onCheckedChange={() => toggleRow(deal.id)} className="h-3.5 w-3.5" />
-                  </td>
-                  {orderedCols.map(col => {
-                    const w = col.w ?? ""
-                    switch (col.id) {
-                      case "tenant":
-                        return (
-                          <TableCell key="tenant" className={cn("py-3", w)}>
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <TenantAvatar name={deal.tenant} />
-                              <div className="flex flex-col gap-0.5 min-w-0">
-                                <span className="text-sm font-medium text-foreground truncate">{deal.tenant}</span>
-                                <span className="inline-flex self-start items-center rounded px-1.5 py-0.5 text-xs font-medium bg-muted text-muted-foreground">{deal.dealType}</span>
-                              </div>
-                            </div>
-                          </TableCell>
-                        )
-                      case "dealType":
-                        return <TableCell key="dealType" className={cn("py-3 pl-4 text-sm text-foreground/80", w)}><span className="truncate block">{deal.dealType}</span></TableCell>
-                      case "asset":
-                        return <TableCell key="asset" className={cn("py-3 pl-4 text-sm text-foreground/80", w)}><span className="truncate block">{deal.asset}</span></TableCell>
-                      case "floor":
-                        return <TableCell key="floor" className={cn("py-3 pl-4 text-sm text-muted-foreground", w)}>{deal.floor || <span className="text-foreground/20">—</span>}</TableCell>
-                      case "space":
-                        return <TableCell key="space" className={cn("py-3 pl-4 text-sm text-muted-foreground", w)}><span className="truncate block">{deal.space || <span className="text-foreground/20">—</span>}</span></TableCell>
-                      case "sf":
-                        return <TableCell key="sf" className={cn("py-3 pl-4 text-right tabular-nums font-medium text-foreground whitespace-nowrap", w)}>{fmtSf(deal.sf)}</TableCell>
-                      case "stage": {
-                        const currentStage = stageOverrides[deal.id] ?? deal.stage
-                        return (
-                          <TableCell key="stage" className={cn("py-3 pl-4", w)} onClick={e => e.stopPropagation()}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 text-sm text-foreground hover:bg-muted/50 transition-colors focus:outline-none w-full justify-between">
-                                <span className="truncate">{currentStage}</span>
-                                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="start" className="w-36">
-                                {STAGES.map(s => (
-                                  <DropdownMenuItem
-                                    key={s}
-                                    onClick={() => setStageOverrides(prev => ({ ...prev, [deal.id]: s }))}
-                                    className={cn(currentStage === s && "font-medium text-primary")}
-                                  >
-                                    {s}
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        )
-                      }
-                      case "status":
-                        return (
-                          <TableCell key="status" className={cn("py-3 pl-4", w)} onClick={e => e.stopPropagation()}>
-                            <DealHealthPopover dealId={deal.id} stage={deal.stage as any} onShowTasks={() => onDealClick?.(deal, "tasks")}>
-                              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border cursor-pointer hover:opacity-80 transition-opacity", healthCfg.cls)}>
-                                {healthCfg.label}
-                              </span>
-                            </DealHealthPopover>
-                          </TableCell>
-                        )
-                      case "update":
-                        return (
-                          <TableCell key="update" className="py-3 pl-4 w-[180px] max-w-[180px]" onClick={e => e.stopPropagation()}>
-                            {(() => {
-                              const u = localComments[deal.id] ?? getLatestHumanUpdate(deal.id, deal.stage)
-                              const isOpen = composerOpenId === deal.id
-                              if (isOpen) return (
-                                <div className="flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
-                                  <textarea
-                                    autoFocus
-                                    rows={2}
-                                    value={composerDraft}
-                                    onChange={e => setComposerDraft(e.target.value)}
-                                    onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); postComment(deal.id) } if (e.key === "Escape") { setComposerOpenId(null); setComposerDraft("") } }}
-                                    placeholder="Leave an update..."
-                                    className="w-full resize-none rounded border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                                  />
-                                  <div className="flex items-center gap-1.5">
-                                    <Button variant="link" size="sm" className="text-xs h-auto p-0" onClick={() => postComment(deal.id)}>Post</Button>
-                                    <Button variant="ghost" size="sm" className="text-xs h-auto p-0 text-muted-foreground" onClick={() => { setComposerOpenId(null); setComposerDraft("") }}>Cancel</Button>
-                                  </div>
-                                </div>
-                              )
-                              if (!u) return (
-                                <Button variant="link" size="sm" className="text-xs h-auto p-0" onClick={() => { setComposerOpenId(deal.id); setComposerDraft("") }}>Leave an update</Button>
-                              )
-                              return (
-                                <div className="flex flex-col gap-0.5 max-w-[164px]">
-                                  <div className="flex items-baseline justify-between gap-1">
-                                    <span className="text-xs font-semibold text-foreground truncate">{u.name}</span>
-                                    <span className="text-[10px] text-muted-foreground shrink-0">{u.timestamp}</span>
-                                  </div>
-                                  <span className="text-xs text-muted-foreground line-clamp-2 leading-snug whitespace-normal">{u.message}</span>
-                                  <Button variant="link" size="sm" className="text-xs h-auto p-0" onClick={() => { setComposerOpenId(deal.id); setComposerDraft("") }}>Leave an update</Button>
-                                </div>
-                              )
-                            })()}
-                          </TableCell>
-                        )
-                      case "encumbrances":
-                        return (
-                          <TableCell key="encumbrances" className={cn("py-3 pl-4", w)}>
-                            <div className="flex items-center justify-center">
-                              {(() => {
-                                const count = getEncumbranceCount(deal.id)
-                                if (count === 0) return <span className="text-muted-foreground/40 text-xs">—</span>
-                                return (
-                                  <span className="inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full text-sm font-bold bg-destructive text-white tabular-nums">{count}</span>
-                                )
-                              })()}
-                            </div>
-                          </TableCell>
-                        )
-                      case "ner":
-                        return (
-                          <TableCell key="ner" className={cn("py-3 pl-3 text-right tabular-nums whitespace-nowrap", w)}>
-                            {deal.ner > 0 ? (
-                              <div className="text-right tabular-nums">
-                                <div className="text-sm font-medium text-foreground">${deal.ner.toFixed(2)}</div>
-                                <div className={cn("text-[10px] font-medium", nerDiff >= 0 ? "text-success" : "text-destructive")}>
-                                  {nerDiff >= 0 ? "+" : ""}{nerPct}% vs ${deal.budgetNer.toFixed(2)}
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground/50 text-xs">—</span>
-                            )}
-                          </TableCell>
-                        )
-                      case "ner_vs_budget":
-                        return (
-                          <TableCell key="ner_vs_budget" className={cn("py-3 pl-3 text-right tabular-nums whitespace-nowrap", w)}>
-                            {deal.ner > 0 ? (
-                              <div className="text-right tabular-nums">
-                                <div className="text-sm font-medium text-foreground">${deal.ner.toFixed(2)}/sf</div>
-                                <div className={cn("text-[10px] font-medium", nerDiff >= 0 ? "text-success" : "text-destructive")}>
-                                  {nerDiff >= 0 ? "+" : ""}{nerPct}% vs ${deal.budgetNer.toFixed(2)}
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground/50 text-xs">—</span>
-                            )}
-                          </TableCell>
-                        )
-                      case "lastUpdated":
-                        return (
-                          <TableCell key="lastUpdated" className={cn("py-3 pl-4 text-right whitespace-nowrap", w)}>
-                            <span className={cn("text-xs tabular-nums", stale ? "text-warning font-medium" : "text-muted-foreground")}>
-                              {days === 0 ? "Today" : days === 1 ? "1d ago" : `${days}d ago`}
-                            </span>
-                          </TableCell>
-                        )
-                      case "actions":
-                        return (
-                          <TableCell key="actions" className={cn("py-3 pl-2", w)}>
-                            <AgentBtn entity="Deal" label={`${deal.tenant} — ${deal.dealType} · ${deal.sf.toLocaleString()} sf, ${deal.space} at ${deal.asset} · stage: ${deal.stage}${deal.note ? ` · ${deal.note}` : ""}`} />
-                          </TableCell>
-                        )
-                      default:
-                        return null
-                    }
-                  })}
-                  <td className="py-3 pl-1 pr-2 w-8" onClick={e => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 w-7 rounded-md hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors focus:outline-none">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem>Set reminder</DropdownMenuItem>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
-                </TableRow>
-              )
-            })}
-            <TableRow className="border-t border-border/40 hover:bg-muted/30 transition-colors cursor-pointer group">
-              <td colSpan={orderedCols.length + 2} className="py-2.5 px-3">
-                <Button variant="ghost" size="sm" className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Plus className="h-3.5 w-3.5" />
-                  Add deal
-                </Button>
-              </td>
-            </TableRow>
-          </TableBody>
-        </Table>
-        </div>
-
-        {/* Pagination */}
-        <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/40">
-          <span className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "0 deals" : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <Button key={p} variant={p === page ? "default" : "outline"} size="sm" className="h-7 w-7 p-0 text-xs" onClick={() => setPage(p)}>{p}</Button>
-            ))}
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+      <div className={cn(card, "min-w-0")}>
+        <DealsTable deals={filtered} onDealClick={onDealClick} onEdit={d => setForm({ mode: "edit", deal: d })} />
       </div>
     </div>
     </CardCtx.Provider>
-
+    <DealFormDialog
+      tenants={tenantNames}
+      leases={leaseNames}
+      open={form !== null}
+      mode={form?.mode ?? "add"}
+      deal={form?.deal}
+      onOpenChange={o => { if (!o) setForm(null) }}
+      onSave={saveDeal}
+    />
     </>
   )
 }
