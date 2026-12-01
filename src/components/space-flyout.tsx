@@ -14,7 +14,7 @@ const usd = (n?: number) => (n ? `$${n.toFixed(2)}` : "Not set")
 
 function Section({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+    <section className="flex shrink-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <div className="flex items-center gap-2">
         <Icon className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -88,7 +88,7 @@ export function SpaceFlyout({ space, floor, optionDetails, onClose, onOpenProfil
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <div className="grid grid-cols-2 divide-x divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card [&>*:nth-child(-n+2)]:border-t-0">
+          <div className="grid shrink-0 grid-cols-2 divide-x divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card [&>*:nth-child(-n+2)]:border-t-0">
             {kpis.map(k => (
               <div key={k.label} className="px-4 py-3">
                 <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{k.label}</p>
