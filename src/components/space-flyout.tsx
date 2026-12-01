@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TenantAvatar } from "@/components/tenant-avatar"
-import { ClearingPanel, clearablesFor, openItems, spaceScope, type Clearing } from "@/components/encumbrance-clearing"
+import { ClearingPanel, clearablesFor, spaceScope, type Clearing } from "@/components/encumbrance-clearing"
 import type { Space } from "@/components/stacking-plan"
-import { Building2, Check, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
+import { Building2, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
 
 // Space detail flyout for the stacking plan. Modeled on the Preview flyout in the VTS app
 // (SpacePreview): header, key metrics, then lease, sublease, deal and option cards.
@@ -61,7 +61,6 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
   // Rights that need clearing are the same list the stacking plan popover shows. The renewal moves there from the options list.
   const clearables = clearablesFor(s, shown.floor, optionDetails)
   const scope = spaceScope(shown.floor, s.suite)
-  const openCount = openItems(scope, clearables).length
   const otherOptions = (s.leaseOptions ?? []).filter(o => o !== "Renewal Option" || !s.tenant)
   const tenantLabel = s.dba && s.dba !== s.tenant ? `${s.tenant}, ${s.dba}` : s.tenant
 
@@ -149,14 +148,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
               <Accordion multiple defaultValue={clearables.length > 0 ? ["encumbrances"] : []} className="flex flex-col">
                 {clearables.length > 0 && (
                   <AccordionItem value="encumbrances" className="border-b border-border/60 last:border-b-0">
-                    <AccordionTrigger>
-                      <span className="flex items-center gap-2">
-                        Encumbrances
-                        <Badge className="gap-1">
-                          {openCount > 0 ? openCount : <><Check className="h-3 w-3" />Cleared</>}
-                        </Badge>
-                      </span>
-                    </AccordionTrigger>
+                    <AccordionTrigger>Encumbrances</AccordionTrigger>
                     <AccordionContent className="[&_p:not(:last-child)]:mb-0">
                       <ClearingPanel scope={scope} items={clearables} clearing={clearing} compact />
                     </AccordionContent>
