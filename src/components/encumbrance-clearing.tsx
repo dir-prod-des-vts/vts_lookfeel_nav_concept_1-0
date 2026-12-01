@@ -1,12 +1,11 @@
 import * as React from "react"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Download, FileText, Send } from "lucide-react"
 
 // Encumbrance clearing for the deal profile: a to do list of rights that still need a response,
@@ -215,61 +214,55 @@ function RecordDialog({ rec, onClose }: { rec: HistoryRecord | null; onClose: ()
 
 // ─── To do ────────────────────────────────────────────────────────────────────
 
-function TodoCard({ enc, index, state, onRespond, onLetter }: {
+function TodoCard({ enc, first, state, onRespond, onLetter }: {
   enc: ClearableEncumbrance
-  index: number
+  first: boolean
   state: TodoState
   onRespond: () => void
   onLetter: () => void
 }) {
-  const [open, setOpen] = React.useState(false)
-  const details = [
-    { label: "Space", value: `${enc.suite}, ${enc.sf.toLocaleString()} sf` },
+  const rows = [
+    { label: "Space", value: `${enc.suite} · ${enc.sf.toLocaleString()} sf` },
     { label: "Floor", value: enc.floor },
-    { label: "Expires", value: enc.expiry },
+    ...(enc.expiry ? [{ label: "Expires", value: enc.expiry }] : []),
     { label: "Priority", value: `${enc.priority}${enc.priority === 1 ? "st" : enc.priority === 2 ? "nd" : "rd"} right` },
-  ].filter(d => d.value)
+  ]
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-base text-foreground"><span className="font-semibold">{index + 1}. {enc.optionType}</span>, {enc.holder}</p>
-          <p className="mt-1 text-sm text-foreground"><span className="font-semibold">Latest notice date:</span> {enc.expiry ?? "Not set"}</p>
+    <div className={cn("py-4", first && "pt-0")}>
+      <div className="mb-3 flex items-start gap-3">
+        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-bold text-primary-foreground">{enc.priority}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-semibold leading-tight text-foreground">{enc.optionType}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{enc.holder} · {enc.suite}</p>
         </div>
         {state.noticeSentOn && <Badge variant="outline" className="shrink-0">Notice sent {fmt(state.noticeSentOn)}</Badge>}
       </div>
-
-      <p className="text-sm text-foreground">
-        {enc.notes ?? `${enc.holder} holds a ${enc.optionType} on ${enc.suite}.`}{" "}
-        <Button variant="link" className="h-auto p-0 text-sm text-foreground underline" onClick={() => setOpen(v => !v)}>
-          {open ? "Hide details" : "View details"}
-        </Button>
-      </p>
-
-      <Collapsible open={open}>
-        <CollapsibleContent>
-          <dl className="flex flex-col divide-y divide-border/60 rounded-lg border border-border px-3">
-            {details.map(d => (
-              <div key={d.label} className="flex items-baseline justify-between gap-4 py-2">
-                <dt className="text-sm text-muted-foreground">{d.label}</dt>
-                <dd className="text-right text-sm font-medium text-foreground">{d.value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-2 flex items-center gap-4">
-            <Button variant="link" size="sm" className="h-auto px-0 text-sm">View in abstract</Button>
-            <Button variant="link" size="sm" className="h-auto px-0 text-sm">View in lease</Button>
+      <div className="ml-9 flex flex-col gap-3">
+        <div className="flex items-center gap-4">
+          <Button variant="link" size="sm" className="h-auto px-0 text-sm text-primary">View in abstract</Button>
+          <Button variant="link" size="sm" className="h-auto px-0 text-sm text-primary">View in lease</Button>
+        </div>
+        <div className="overflow-hidden rounded-md border border-border">
+          {rows.map(({ label, value }, fi) => (
+            <div key={label} className={cn("flex items-baseline gap-3 px-3 py-2", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
+              <span className="w-20 shrink-0 whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+              <span className="text-sm font-medium text-foreground">{value}</span>
+            </div>
+          ))}
+        </div>
+        {enc.notes && (
+          <div className="rounded-md border border-border bg-muted/50 px-3 py-2.5">
+            <p className="text-sm italic leading-relaxed text-foreground">&ldquo;{enc.notes}&rdquo;</p>
           </div>
-        </CollapsibleContent>
-      </Collapsible>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={onRespond}>Submit response</Button>
-        {NEEDS_NOTICE.has(enc.optionType) && (
-          <Button variant="ghost" className="gap-1.5" onClick={onLetter}>
-            <FileText className="h-4 w-4" />{state.noticeSentOn ? "View notice letter" : "Generate notice letter"}
-          </Button>
         )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={onRespond}>Submit response</Button>
+          {NEEDS_NOTICE.has(enc.optionType) && (
+            <Button variant="ghost" className="gap-1.5" onClick={onLetter}>
+              <FileText className="h-4 w-4" />{state.noticeSentOn ? "View notice letter" : "Generate notice letter"}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -284,15 +277,15 @@ function History({ records, onView }: { records: HistoryRecord[]; onView: (r: Hi
     return Array.from(map.values())
   }, [records])
 
-  if (groups.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No cleared encumbrances yet.</p>
+  if (groups.length === 0) return <p className="py-4 text-sm text-muted-foreground">No cleared encumbrances yet.</p>
   return (
-    <div className="flex flex-col gap-6">
-      {groups.map(g => (
-        <section key={g[0].key} className="flex flex-col gap-3">
-          <h3 className="text-base text-foreground"><span className="font-semibold">{g[0].title}</span>, {g[0].holder}</h3>
-          <ul className="flex flex-col divide-y divide-border/60 rounded-xl border border-border bg-card">
+    <div className="flex flex-col divide-y divide-border">
+      {groups.map((g, gi) => (
+        <section key={g[0].key} className={cn("py-4", gi === 0 && "pt-0")}>
+          <h4 className="text-base text-foreground"><span className="font-semibold">{g[0].title}</span>, {g[0].holder}</h4>
+          <ul className="mt-3 flex flex-col gap-3">
             {g.map(r => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm text-foreground"><span className="font-semibold">{fmt(r.date)}:</span> {r.reference}</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">{RESPONSE_LABEL[r.response]}</p>
@@ -313,7 +306,6 @@ export function EncumbranceClearing({ dealId, items }: { dealId: string; items: 
   const sorted = React.useMemo(() => [...items].sort((a, b) => a.priority - b.priority), [items])
   const initial = React.useMemo<ClearingState>(() => store[dealId] ?? { cleared: {}, todo: {} }, [dealId])
   const [state, setState] = React.useState<ClearingState>(initial)
-  const [view, setView] = React.useState("todo")
   const [responding, setResponding] = React.useState<ClearableEncumbrance | null>(null)
   const [letterFor_, setLetterFor] = React.useState<ClearableEncumbrance | null>(null)
   const [record, setRecord] = React.useState<HistoryRecord | null>(null)
@@ -329,41 +321,41 @@ export function EncumbranceClearing({ dealId, items }: { dealId: string; items: 
     }
     update({ ...state, cleared: { ...state.cleared, [keyOf(enc)]: rec } })
     setResponding(null)
-    setView("history")
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <Tabs value={view} onValueChange={v => setView(v as string)}>
-        <TabsList variant="line" className="mb-4 justify-start">
-          <TabsTrigger value="todo">To do</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
-        </TabsList>
+      <section aria-labelledby="enc-todo" className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 id="enc-todo" className="text-sm font-semibold text-foreground">To do</h3>
+          {open.length > 0 && <p className="text-xs text-muted-foreground">{open.length} {open.length === 1 ? "right needs" : "rights need"} a response, in priority order</p>}
+        </div>
+        {open.length === 0 ? (
+          <p className="py-2 text-sm text-muted-foreground">
+            {sorted.length === 0 ? "No encumbrances on file for this deal." : "All encumbrances are cleared."}
+          </p>
+        ) : (
+          <div className="flex flex-col divide-y divide-border">
+            {open.map((enc, i) => (
+              <TodoCard
+                key={keyOf(enc)}
+                enc={enc}
+                first={i === 0}
+                state={state.todo[keyOf(enc)] ?? {}}
+                onRespond={() => setResponding(enc)}
+                onLetter={() => setLetterFor(enc)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
-        <TabsContent value="todo">
-          {open.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {sorted.length === 0 ? "No encumbrances on file for this deal." : "All encumbrances are cleared. See the history for the records."}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <p className="text-sm text-muted-foreground">{open.length} {open.length === 1 ? "right needs" : "rights need"} a response before this deal can close. Clear them in priority order.</p>
-              {open.map((enc, i) => (
-                <TodoCard
-                  key={keyOf(enc)}
-                  enc={enc}
-                  index={i}
-                  state={state.todo[keyOf(enc)] ?? {}}
-                  onRespond={() => setResponding(enc)}
-                  onLetter={() => setLetterFor(enc)}
-                />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="history"><History records={history} onView={setRecord} /></TabsContent>
-      </Tabs>
+      {sorted.length > 0 && (
+        <section aria-labelledby="enc-history" className="flex flex-col gap-3 border-t border-border pt-4">
+          <h3 id="enc-history" className="text-sm font-semibold text-foreground">History</h3>
+          <History records={history} onView={setRecord} />
+        </section>
+      )}
 
       <ResponseDialog enc={responding} onClose={() => setResponding(null)} onSubmit={r => responding && submit(responding, r)} />
       <LetterDialog
