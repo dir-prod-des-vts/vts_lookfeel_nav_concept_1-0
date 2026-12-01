@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { ClearingPanel, clearablesFor, openItems, spaceScope, type Clearing } from "@/components/encumbrance-clearing"
 import type { Space } from "@/components/stacking-plan"
-import { Building2, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
+import { Building2, Check, Construction, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
 
 // Space detail flyout for the stacking plan. Modeled on the Preview flyout in the VTS app
 // (SpacePreview): header, key metrics, then lease, sublease, deal and option cards.
@@ -148,12 +148,14 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           {(clearables.length > 0 || otherOptions.length > 0) && (
             <Section icon={ShieldCheck} title="Options and rights">
               {clearables.length > 0 && (
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs text-muted-foreground">
-                    {openCount > 0
-                      ? `${openCount} ${openCount === 1 ? "right needs" : "rights need"} clearing before this space can be offered. This matches the encumbrances on the stacking plan.`
-                      : "All rights on this space are cleared."}
-                  </p>
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <Construction className="h-3.5 w-3.5 text-primary" />
+                    <h4 className="text-sm font-semibold text-foreground">Encumbrances</h4>
+                    <Badge className="gap-1">
+                      {openCount > 0 ? openCount : <><Check className="h-3 w-3" />Cleared</>}
+                    </Badge>
+                  </div>
                   <ClearingPanel scope={scope} items={clearables} clearing={clearing} compact />
                 </div>
               )}
