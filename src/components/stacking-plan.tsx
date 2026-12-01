@@ -1,6 +1,6 @@
 import React, { useState, forwardRef, useImperativeHandle } from "react"
 import { FLOORS_BY_ASSET as _FLOORS_BY_ASSET_EXT } from "@/lib/floors-by-asset"
-import { Settings2Icon, DownloadIcon, ChevronDownIcon, ConstructionIcon, HandshakeIcon, FileCheckIcon } from "lucide-react"
+import { Settings2Icon, DownloadIcon, ChevronDownIcon, ConstructionIcon, HandshakeIcon, FileCheckIcon, CheckIcon } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { AgentBtn } from "@/components/agent-btn"
 import { SpaceFlyout } from "@/components/space-flyout"
+import { ClearingPanel, clearablesFor, openItems, spaceScope, useClearing } from "@/components/encumbrance-clearing"
 
 // Expiration bucket colors — semantic, intentionally not theme tokens
 // vacant/available use theme-aware values; year buckets are fixed semantic colors
@@ -538,6 +539,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
   type HighlightState = { active: string; type: "encumbrances"; circles: Record<string, CircleInfo[]> }
   const [activeHighlight, setActiveHighlight] = useState<HighlightState | null>(null)
   const [openSpace, setOpenSpace] = useState<{ space: Space; floor: number } | null>(null)
+  const clearing = useClearing()
 
   function buildHighlight(space: Space): HighlightState {
     const circles: Record<string, CircleInfo[]> = {}
@@ -855,114 +857,45 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                             </span>
                           )}
 
-                          {/* Encumbrances badge — renewal option (in-place tenant) + third-party encumbrances */}
+                          {/* Encumbrances badge: rights to clear before the space can be offered. Cleared rights drop out of the count. */}
                           {show("Total Encumbrances") && (() => {
-                            const hasRenewal = space.leaseOptions?.includes("Renewal Option") && !!space.tenant
-                            const encs = space.encumbrances ?? []
-                            if (!hasRenewal && encs.length === 0) return null
-                            const totalCount = (hasRenewal ? 1 : 0) + encs.length
+                            const items = clearablesFor(space, floor.number, OPTION_DETAILS)
+                            if (items.length === 0) return null
+                            const scope = spaceScope(floor.number, space.suite)
+                            const open = openItems(scope, items)
                             return (
-                              <Popover onOpenChange={(open) => setActiveHighlight(open ? buildHighlight(space) : null)}>
+                              <Popover onOpenChange={(isOpen) => setActiveHighlight(isOpen ? buildHighlight(space) : null)}>
                                 <PopoverTrigger onClick={e => e.stopPropagation()} className={cn("cursor-pointer flex items-center gap-1 font-medium px-1.5 py-0.5 rounded whitespace-nowrap transition-all bg-primary hover:bg-primary/90 border border-primary text-primary-foreground", cfg.metaCls)}>
-                                  <ConstructionIcon className="size-3 shrink-0 text-primary-foreground" />
-                                  <span className="hidden sm:inline">{totalCount} {totalCount === 1 ? "Encumbrance" : "Encumbrances"}</span>
-                                  <span className="sm:hidden">{totalCount}</span>
+                                  {open.length > 0 ? <ConstructionIcon className="size-3 shrink-0 text-primary-foreground" /> : <CheckIcon className="size-3 shrink-0 text-primary-foreground" />}
+                                  <span className="hidden sm:inline">{open.length > 0 ? `${open.length} ${open.length === 1 ? "Encumbrance" : "Encumbrances"}` : "Cleared"}</span>
+                                  <span className="sm:hidden">{open.length > 0 ? open.length : "Cleared"}</span>
                                 </PopoverTrigger>
-                                <PopoverContent side="left" align="start" className="w-80 p-0 overflow-hidden">
+                                <PopoverContent side="left" align="start" className="w-80 p-0 overflow-hidden" onClick={e => e.stopPropagation()}>
                                   <div className="px-3 py-2.5 flex items-center gap-2 bg-muted/50 border-b border-border">
                                     <ConstructionIcon className="size-3.5 text-primary" />
                                     <span className="text-sm font-semibold text-foreground">Encumbrances</span>
                                     <span className="ml-auto text-xs text-muted-foreground">{space.suite} · {space.tenant ?? "Vacant"}</span>
                                   </div>
                                   <div className="max-h-[480px] overflow-y-auto">
-                                    {hasRenewal && (() => {
-                                      const details = OPTION_DETAILS["Renewal Option"]
-                                      return (
-                                        <div className="px-3 py-3">
-                                          <div className="flex items-start gap-2 mb-2">
-                                            <span className="mt-0.5 size-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 text-primary-foreground bg-primary">1</span>
-                                            <div className="flex-1 min-w-0">
-                                              <p className="text-sm font-semibold leading-tight text-foreground">Renewal Option</p>
-                                              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">Held by {space.tenant}</p>
-                                            </div>
-                                          </div>
-                                          {details && (
-                                            <div className="ml-6 flex flex-col gap-2">
-                                              <div className="flex items-center gap-3">
-                                                <Button variant="link" size="sm" className="px-0 h-auto text-xs text-primary">View in Abstract</Button>
-                                                <Button variant="link" size="sm" className="px-0 h-auto text-xs text-primary">View in Lease</Button>
-                                              </div>
-                                              <div className="rounded-md border border-border overflow-hidden">
-                                                {details.fields.map(({ label, value }, fi) => (
-                                                  <div key={label} className={cn("flex items-baseline gap-2 px-2.5 py-1.5", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
-                                                    <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-28 shrink-0">{label}</span>
-                                                    <span className="text-xs text-foreground font-medium">{value}</span>
-                                                  </div>
-                                                ))}
-                                              </div>
-                                              <div className="rounded-md bg-muted/50 border border-border px-2.5 py-2">
-                                                <p className="text-xs text-foreground leading-relaxed italic">&ldquo;{details.legalSnippet}&rdquo;</p>
-                                              </div>
-                                            </div>
-                                          )}
-                                        </div>
-                                      )
-                                    })()}
-                                    {encs.map((enc, i) => {
-                                      const details = OPTION_DETAILS[enc.optionType]
-                                      return (
-                                        <div key={i} className={cn("px-3 py-3", (i > 0 || hasRenewal) && "border-t border-border")}>
-                                          <div className="flex items-start gap-2 mb-2">
-                                            <span className="mt-0.5 size-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 text-primary-foreground bg-primary">{enc.priority}</span>
-                                            <div className="flex-1 min-w-0">
-                                              <p className="text-sm font-semibold leading-tight text-foreground">{enc.optionType}</p>
-                                              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">{enc.tenant} · Suite {enc.suite}</p>
-                                            </div>
-                                          </div>
-                                          <div className="ml-6 flex flex-col gap-2">
-                                            <div className="flex items-center gap-3">
-                                              <Button variant="link" size="sm" className="px-0 h-auto text-xs text-primary">View in Abstract</Button>
-                                              <Button variant="link" size="sm" className="px-0 h-auto text-xs text-primary">View in Lease</Button>
-                                            </div>
-                                            <div className="rounded-md border border-border overflow-hidden">
-                                              {enc.details.map(({ label, value }, fi) => (
-                                                <div key={label} className={cn("flex items-baseline gap-2 px-2.5 py-1.5", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
-                                                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-28 shrink-0">{label}</span>
-                                                  <span className="text-xs text-foreground font-medium">{value}</span>
-                                                </div>
-                                              ))}
-                                            </div>
-                                            {details && (
-                                              <div className="rounded-md bg-muted/50 border border-border px-2.5 py-2">
-                                                <p className="text-xs text-foreground leading-relaxed italic">&ldquo;{details.legalSnippet}&rdquo;</p>
-                                              </div>
-                                            )}
-                                          </div>
-                                        </div>
-                                      )
-                                    })}
+                                    <ClearingPanel scope={scope} items={items} clearing={clearing} compact inset />
                                   </div>
                                 </PopoverContent>
                               </Popover>
                             )
                           })()}
 
-                          {/* List Encumbrances — inline list of count · tenant · type */}
+                          {/* List Encumbrances — inline list of the rights still open */}
                           {show("List Encumbrances") && (() => {
-                            const hasRenewal = space.leaseOptions?.includes("Renewal Option") && !!space.tenant
-                            const encs = space.encumbrances ?? []
-                            if (!hasRenewal && encs.length === 0) return null
-                            const items: { label: string; type: string }[] = [
-                              ...(hasRenewal ? [{ label: space.tenant!, type: "Renewal Option" }] : []),
-                              ...encs.map((e) => ({ label: e.tenant, type: e.optionType })),
-                            ]
+                            const items = clearablesFor(space, floor.number, OPTION_DETAILS)
+                            const open = openItems(spaceScope(floor.number, space.suite), items)
+                            if (open.length === 0) return null
                             return (
                               <div className={cn("flex flex-col gap-0.5", cfg.metaCls)}>
-                                {items.map((item, i) => (
-                                  <div key={i} className="flex items-center gap-1 text-primary-foreground">
+                                {open.map((item, i) => (
+                                  <div key={`${item.holder}-${item.optionType}`} className="flex items-center gap-1 text-primary-foreground">
                                     <span className="size-3.5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 text-primary-foreground bg-primary">{i + 1}</span>
-                                    <span className="truncate">{item.label}</span>
-                                    <span className="text-primary-foreground/60 shrink-0">· {item.type}</span>
+                                    <span className="truncate">{item.holder}</span>
+                                    <span className="text-primary-foreground/60 shrink-0">· {item.optionType}</span>
                                   </div>
                                 ))}
                               </div>
@@ -985,6 +918,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
         space={openSpace?.space ?? null}
         floor={openSpace?.floor ?? null}
         optionDetails={OPTION_DETAILS}
+        clearing={clearing}
         onClose={() => setOpenSpace(null)}
         onOpenProfile={onSpaceClick && openSpace ? () => {
           const { space, floor } = openSpace
@@ -992,6 +926,8 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
           onSpaceClick({ suite: space.suite, floor: String(floor), sf: space.sf, status: space.tenant ? "Occupied" : "Vacant", tenant: space.tenant || undefined, rent: space.baseRent || undefined, expiry: space.lxd || undefined })
         } : undefined}
       />
+
+      {clearing.dialogs}
     </div>
   )
 })
