@@ -308,7 +308,7 @@ export function DealHealthPopover({
 
 // ─── Field row ────────────────────────────────────────────────────────────────
 
-function FieldRow({ icon: Icon, label, children }: { icon?: React.ElementType; label: string; children?: React.ReactNode }) {
+export function FieldRow({ icon: Icon, label, children }: { icon?: React.ElementType; label: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3 py-2.5 border-b border-border/50 last:border-0">
       <div className="w-4 shrink-0 mt-0.5">
@@ -1082,7 +1082,7 @@ function EncumbrancesTab({ deal }: { deal: Deal }) {
 
 // ─── Documents tab ────────────────────────────────────────────────────────────
 
-type DocItem = { name: string; type: string; date: string }
+export type DocItem = { name: string; type: string; date: string }
 
 function getDocuments(stage: StageValue): DocItem[] {
   const stageIdx = ALL_STAGES.indexOf(stage)
@@ -1127,7 +1127,11 @@ const DOC_TYPE_STYLE: Record<string, string> = {
 }
 
 function DocumentsTab({ stage }: { stage: StageValue }) {
-  const docs = getDocuments(stage)
+  return <DocumentList docs={getDocuments(stage)} />
+}
+
+/** Documents grouped by type, as shown in the Docs tab of the deal and lease profiles. */
+export function DocumentList({ docs }: { docs: DocItem[] }) {
   const byType = docs.reduce<Record<string, DocItem[]>>((acc, d) => {
     ;(acc[d.type] = acc[d.type] ?? []).push(d)
     return acc
