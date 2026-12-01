@@ -1,9 +1,11 @@
 import * as React from "react"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TenantAvatar } from "@/components/tenant-avatar"
+import { ClearingPanel, clearablesFor, openItems, spaceScope, type Clearing } from "@/components/encumbrance-clearing"
 import type { Space } from "@/components/stacking-plan"
 import { Building2, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
 
@@ -38,12 +40,13 @@ function Rows({ rows }: { rows: { label: string; value?: React.ReactNode }[] }) 
   )
 }
 
-type OptionInfo = { description: string; fields: { label: string; value: string }[] }
+type OptionInfo = { description: string; fields: { label: string; value: string }[]; legalSnippet: string }
 
-export function SpaceFlyout({ space, floor, optionDetails, onClose, onOpenProfile }: {
+export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, onOpenProfile }: {
   space: Space | null
   floor: number | null
   optionDetails: Record<string, OptionInfo>
+  clearing: Clearing
   onClose: () => void
   onOpenProfile?: () => void
 }) {
@@ -56,6 +59,11 @@ export function SpaceFlyout({ space, floor, optionDetails, onClose, onOpenProfil
   if (!s || !shown) return null
 
   const occupied = Boolean(s.tenant)
+  // Rights that need clearing are the same list the stacking plan popover shows. The renewal moves there from the options list.
+  const clearables = clearablesFor(s, shown.floor, optionDetails)
+  const scope = spaceScope(shown.floor, s.suite)
+  const openCount = openItems(scope, clearables).length
+  const otherOptions = (s.leaseOptions ?? []).filter(o => o !== "Renewal Option" || !s.tenant)
   const tenantLabel = s.dba && s.dba !== s.tenant ? `${s.tenant}, ${s.dba}` : s.tenant
 
   const kpis = occupied
@@ -137,44 +145,43 @@ export function SpaceFlyout({ space, floor, optionDetails, onClose, onOpenProfil
             </Section>
           )}
 
-          {s.leaseOptions && s.leaseOptions.length > 0 && (
+          {(clearables.length > 0 || otherOptions.length > 0) && (
             <Section icon={ShieldCheck} title="Options and rights">
-              <Accordion className="flex flex-col">
-                {s.leaseOptions.map(opt => {
-                  const detail = optionDetails[opt]
-                  return (
-                    <AccordionItem key={opt} value={opt} className="border-b border-border/60 last:border-b-0">
-                      <AccordionTrigger>{opt}</AccordionTrigger>
-                      <AccordionContent>
-                        {detail ? (
-                          <div className="flex flex-col gap-3">
-                            <p className="text-sm text-muted-foreground">{detail.description}</p>
-                            <Rows rows={detail.fields} />
-                          </div>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">No abstract details yet.</p>
-                        )}
-                      </AccordionContent>
-                    </AccordionItem>
-                  )
-                })}
-              </Accordion>
-            </Section>
-          )}
-
-          {s.encumbrances && s.encumbrances.length > 0 && (
-            <Section icon={ShieldCheck} title="Rights held by other tenants">
-              <ul className="flex flex-col divide-y divide-border/60">
-                {s.encumbrances.map(e => (
-                  <li key={`${e.tenant}-${e.optionType}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{e.tenant}</p>
-                      <p className="truncate text-xs text-muted-foreground">{e.optionType}, from suite {e.suite}</p>
-                    </div>
-                    <Badge variant="outline" className="shrink-0">Priority {e.priority}</Badge>
-                  </li>
-                ))}
-              </ul>
+              {clearables.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <p className="text-xs text-muted-foreground">
+                    {openCount > 0
+                      ? `${openCount} ${openCount === 1 ? "right needs" : "rights need"} clearing before this space can be offered. This matches the encumbrances on the stacking plan.`
+                      : "All rights on this space are cleared."}
+                  </p>
+                  <ClearingPanel scope={scope} items={clearables} clearing={clearing} compact />
+                </div>
+              )}
+              {otherOptions.length > 0 && (
+                <div className={cn("flex flex-col gap-1", clearables.length > 0 && "border-t border-border/60 pt-3")}>
+                  <p className="text-xs font-medium text-muted-foreground">Other options in {s.tenant}'s lease</p>
+                  <Accordion className="flex flex-col">
+                    {otherOptions.map(opt => {
+                      const detail = optionDetails[opt]
+                      return (
+                        <AccordionItem key={opt} value={opt} className="border-b border-border/60 last:border-b-0">
+                          <AccordionTrigger>{opt}</AccordionTrigger>
+                          <AccordionContent>
+                            {detail ? (
+                              <div className="flex flex-col gap-3">
+                                <p className="text-sm text-muted-foreground">{detail.description}</p>
+                                <Rows rows={detail.fields} />
+                              </div>
+                            ) : (
+                              <p className="text-sm text-muted-foreground">No abstract details yet.</p>
+                            )}
+                          </AccordionContent>
+                        </AccordionItem>
+                      )
+                    })}
+                  </Accordion>
+                </div>
+              )}
             </Section>
           )}
 

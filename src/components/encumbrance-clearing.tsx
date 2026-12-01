@@ -5,10 +5,12 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Download, FileText, Send } from "lucide-react"
 
-// Encumbrance clearing for the deal profile: a to do list of rights that still need a response,
-// a way to submit each response or generate a notice letter, and a history of cleared rights.
+// Encumbrance clearing, shared by the deal profile, the stacking plan popovers and the space flyout:
+// rights that still need a response, a way to submit each response or generate a notice letter,
+// and a history of cleared rights. State is kept per scope (a deal or a space).
 
 export type ClearableEncumbrance = {
   optionType: string
@@ -19,6 +21,9 @@ export type ClearableEncumbrance = {
   priority: number
   expiry?: string
   notes?: string
+  /** Optional detail rows and legal text, used instead of the default space rows and note. */
+  details?: { label: string; value: string }[]
+  snippet?: string
 }
 
 type Response = "declined" | "waived" | "exercised" | "lapsed"
@@ -54,6 +59,52 @@ interface TodoState { noticeSentOn?: string }
 interface ClearingState { cleared: Record<string, HistoryRecord>; todo: Record<string, TodoState> }
 
 const store: Record<string, ClearingState> = {}
+const EMPTY: ClearingState = { cleared: {}, todo: {} }
+let version = 0
+const listeners = new Set<() => void>()
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+function write(scope: string, next: ClearingState) { store[scope] = next; version++; listeners.forEach(l => l()) }
+
+/** Re-renders the caller whenever any clearing state changes. */
+export function useClearingVersion() { return React.useSyncExternalStore(subscribe, () => version) }
+export const spaceScope = (floor: number, suite: string) => `space:${floor}:${suite}`
+export const clearingState = (scope: string) => store[scope] ?? EMPTY
+export const openItems = (scope: string, items: ClearableEncumbrance[]) => items.filter(e => !clearingState(scope).cleared[keyOf(e)])
+export const historyFor = (scope: string, items: ClearableEncumbrance[]): HistoryRecord[] => [...Object.values(clearingState(scope).cleared), ...seedHistory(items)]
+
+function recordResponse(scope: string, enc: ClearableEncumbrance, r: { response: Response; date: string; notes: string; document?: string }) {
+  const rec: HistoryRecord = {
+    id: `c-${scope}-${keyOf(enc)}`, key: `${enc.optionType}|${enc.holder}`, title: enc.optionType, holder: enc.holder,
+    date: r.date, reference: scope.startsWith("space:") ? `${enc.suite} availability` : `${enc.suite} deal`,
+    response: r.response, notes: r.notes || undefined, document: r.document, clearedBy: "You",
+  }
+  const cur = clearingState(scope)
+  write(scope, { ...cur, cleared: { ...cur.cleared, [keyOf(enc)]: rec } })
+}
+function markNoticeSent(scope: string, enc: ClearableEncumbrance) {
+  const cur = clearingState(scope)
+  write(scope, { ...cur, todo: { ...cur.todo, [keyOf(enc)]: { noticeSentOn: TODAY } } })
+}
+
+type OptionInfo = { description: string; fields: { label: string; value: string }[]; legalSnippet: string }
+
+/** The rights over a space that need clearing: the renewal held by the in-place tenant, then rights held by others. */
+export function clearablesFor(
+  space: { suite: string; sf: number; tenant?: string; leaseOptions?: string[]; encumbrances?: { tenant: string; optionType: string; details: { label: string; value: string }[] }[] },
+  floor: number,
+  optionDetails: Record<string, OptionInfo>,
+): ClearableEncumbrance[] {
+  const base = { suite: `Suite ${space.suite}`, floor: `Floor ${floor}`, sf: space.sf }
+  const items: ClearableEncumbrance[] = []
+  if (space.tenant && space.leaseOptions?.includes("Renewal Option")) {
+    const d = optionDetails["Renewal Option"]
+    items.push({ ...base, optionType: "Renewal Option", holder: space.tenant, priority: 1, expiry: d?.fields.find(f => f.label === "Notice Deadline")?.value, details: d?.fields, snippet: d?.legalSnippet })
+  }
+  for (const e of space.encumbrances ?? []) {
+    items.push({ ...base, optionType: e.optionType, holder: e.tenant, priority: items.length + 1, details: e.details, snippet: optionDetails[e.optionType]?.legalSnippet })
+  }
+  return items
+}
 
 const keyOf = (e: ClearableEncumbrance) => `${e.optionType}|${e.holder}|${e.suite}`
 const NEEDS_NOTICE = new Set(["ROFO", "ROFR", "Expansion Option"])
@@ -213,57 +264,60 @@ function RecordDialog({ rec, onClose }: { rec: HistoryRecord | null; onClose: ()
 
 // ─── To do ────────────────────────────────────────────────────────────────────
 
-function TodoCard({ enc, first, state, onRespond, onLetter }: {
+function TodoCard({ enc, first, state, compact = false, onRespond, onLetter }: {
   enc: ClearableEncumbrance
   first: boolean
   state: TodoState
+  compact?: boolean
   onRespond: () => void
   onLetter: () => void
 }) {
-  const rows = [
+  const rows = enc.details ?? [
     { label: "Space", value: `${enc.suite} · ${enc.sf.toLocaleString()} sf` },
     { label: "Floor", value: enc.floor },
     ...(enc.expiry ? [{ label: "Expires", value: enc.expiry }] : []),
     { label: "Priority", value: `${enc.priority}${enc.priority === 1 ? "st" : enc.priority === 2 ? "nd" : "rd"} right` },
   ]
+  const text = enc.snippet ?? enc.notes
+  const sm = compact
   return (
-    <div className={cn("py-4", first && "pt-0")}>
-      <div className="mb-3 flex items-start gap-3">
-        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-bold text-primary-foreground">{enc.priority}</span>
+    <div className={cn(sm ? "py-3" : "py-4", first && "pt-0")}>
+      <div className={cn("flex items-start", sm ? "mb-2 gap-2" : "mb-3 gap-3")}>
+        <span className={cn("mt-0.5 flex shrink-0 items-center justify-center rounded-full font-bold text-primary-foreground", sm ? "size-4 bg-primary text-[10px]" : "size-6 bg-destructive text-xs")}>{enc.priority}</span>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold leading-tight text-foreground">{enc.optionType}</p>
-          <p className="mt-0.5 text-sm text-muted-foreground">{enc.holder} · {enc.suite}</p>
+          <p className={cn("font-semibold leading-tight text-foreground", sm ? "text-sm" : "text-base")}>{enc.optionType}</p>
+          <p className={cn("mt-0.5 text-muted-foreground", sm ? "text-xs leading-tight" : "text-sm")}>{enc.holder} · {enc.suite}</p>
         </div>
       </div>
-      <div className="ml-9 flex flex-col gap-3">
-        <div className="flex items-center gap-4">
-          <Button variant="link" size="sm" className="h-auto px-0 text-sm text-primary">View in abstract</Button>
-          <Button variant="link" size="sm" className="h-auto px-0 text-sm text-primary">View in lease</Button>
+      <div className={cn("flex flex-col", sm ? "ml-6 gap-2" : "ml-9 gap-3")}>
+        <div className={cn("flex items-center", sm ? "gap-3" : "gap-4")}>
+          <Button variant="link" size="sm" className={cn("h-auto px-0 text-primary", sm ? "text-xs" : "text-sm")}>View in abstract</Button>
+          <Button variant="link" size="sm" className={cn("h-auto px-0 text-primary", sm ? "text-xs" : "text-sm")}>View in lease</Button>
         </div>
         <div className="overflow-hidden rounded-md border border-border">
           {rows.map(({ label, value }, fi) => (
-            <div key={label} className={cn("flex items-baseline gap-3 px-3 py-2", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
-              <span className="w-20 shrink-0 whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-              <span className="text-sm font-medium text-foreground">{value}</span>
+            <div key={label} className={cn("flex items-baseline", sm ? "gap-2 px-2.5 py-1.5" : "gap-3 px-3 py-2", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
+              <span className={cn("shrink-0 whitespace-nowrap font-semibold uppercase tracking-wide text-muted-foreground", sm ? "w-28 text-[10px]" : "w-20 text-xs")}>{label}</span>
+              <span className={cn("font-medium text-foreground", sm ? "text-xs" : "text-sm")}>{value}</span>
             </div>
           ))}
         </div>
-        {enc.notes && (
-          <div className="rounded-md border border-border bg-muted/50 px-3 py-2.5">
-            <p className="text-sm italic leading-relaxed text-foreground">&ldquo;{enc.notes}&rdquo;</p>
+        {text && (
+          <div className={cn("rounded-md border border-border bg-muted/50", sm ? "px-2.5 py-2" : "px-3 py-2.5")}>
+            <p className={cn("italic leading-relaxed text-foreground", sm ? "text-xs" : "text-sm")}>&ldquo;{text}&rdquo;</p>
           </div>
         )}
         {state.noticeSentOn && (
-          <div className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2.5">
+          <div className={cn("flex items-center gap-2 rounded-md border border-border bg-muted/50", sm ? "px-2.5 py-2" : "px-3 py-2.5")}>
             <Send className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <p className="text-sm text-foreground">Notice sent {fmt(state.noticeSentOn)}</p>
+            <p className={cn("text-foreground", sm ? "text-xs" : "text-sm")}>Notice sent {fmt(state.noticeSentOn)}</p>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={onRespond}>Submit response</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size={sm ? "sm" : "default"} className={sm ? "h-7 text-xs" : undefined} onClick={onRespond}>Submit response</Button>
           {NEEDS_NOTICE.has(enc.optionType) && (
-            <Button variant="ghost" className="gap-1.5" onClick={onLetter}>
-              <FileText className="h-4 w-4" />{state.noticeSentOn ? "View notice letter" : "Generate notice letter"}
+            <Button variant="ghost" size={sm ? "sm" : "default"} className={cn("gap-1.5", sm && "h-7 text-xs")} onClick={onLetter}>
+              <FileText className={sm ? "h-3.5 w-3.5" : "h-4 w-4"} />{state.noticeSentOn ? "View notice letter" : "Generate notice letter"}
             </Button>
           )}
         </div>
@@ -274,27 +328,27 @@ function TodoCard({ enc, first, state, onRespond, onLetter }: {
 
 // ─── History ──────────────────────────────────────────────────────────────────
 
-function History({ records, onView }: { records: HistoryRecord[]; onView: (r: HistoryRecord) => void }) {
+function History({ records, onView, compact = false }: { records: HistoryRecord[]; onView: (r: HistoryRecord) => void; compact?: boolean }) {
   const groups = React.useMemo(() => {
     const map = new Map<string, HistoryRecord[]>()
     for (const r of [...records].sort((a, b) => b.date.localeCompare(a.date))) map.set(r.key, [...(map.get(r.key) ?? []), r])
     return Array.from(map.values())
   }, [records])
 
-  if (groups.length === 0) return <p className="py-4 text-sm text-muted-foreground">No cleared encumbrances yet.</p>
+  if (groups.length === 0) return <p className={cn("py-2 text-muted-foreground", compact ? "text-xs" : "text-sm")}>No cleared encumbrances yet.</p>
   return (
     <div className="flex flex-col divide-y divide-border">
       {groups.map((g, gi) => (
-        <section key={g[0].key} className={cn("py-4", gi === 0 && "pt-0")}>
-          <h4 className="text-base text-foreground"><span className="font-semibold">{g[0].title}</span>, {g[0].holder}</h4>
-          <ul className="mt-3 flex flex-col gap-3">
+        <section key={g[0].key} className={cn(compact ? "py-3" : "py-4", gi === 0 && "pt-0")}>
+          <h4 className={cn("text-foreground", compact ? "text-sm" : "text-base")}><span className="font-semibold">{g[0].title}</span>, {g[0].holder}</h4>
+          <ul className={cn("flex flex-col", compact ? "mt-2 gap-2" : "mt-3 gap-3")}>
             {g.map(r => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm text-foreground"><span className="font-semibold">{fmt(r.date)}:</span> {r.reference}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{RESPONSE_LABEL[r.response]}</p>
+                  <p className={cn("text-foreground", compact ? "text-xs" : "text-sm")}><span className="font-semibold">{fmt(r.date)}:</span> {r.reference}</p>
+                  <p className={cn("mt-0.5 text-muted-foreground", compact ? "text-xs" : "text-sm")}>{RESPONSE_LABEL[r.response]}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => onView(r)}>View record</Button>
+                <Button variant="outline" size="sm" className={compact ? "h-7 text-xs" : undefined} onClick={() => onView(r)}>View record</Button>
               </li>
             ))}
           </ul>
@@ -304,67 +358,105 @@ function History({ records, onView }: { records: HistoryRecord[]; onView: (r: Hi
   )
 }
 
-// ─── Tab ──────────────────────────────────────────────────────────────────────
+// ─── Shared actions and panel ─────────────────────────────────────────────────
 
-export function EncumbranceClearing({ dealId, items }: { dealId: string; items: ClearableEncumbrance[] }) {
-  const sorted = React.useMemo(() => [...items].sort((a, b) => a.priority - b.priority), [items])
-  const initial = React.useMemo<ClearingState>(() => store[dealId] ?? { cleared: {}, todo: {} }, [dealId])
-  const [state, setState] = React.useState<ClearingState>(initial)
-  const [responding, setResponding] = React.useState<ClearableEncumbrance | null>(null)
-  const [letterFor_, setLetterFor] = React.useState<ClearableEncumbrance | null>(null)
+/** Owns the response, letter and record dialogs. Call it once high in the tree so the dialogs outlive popovers. */
+export function useClearing() {
+  useClearingVersion()
+  const [responding, setResponding] = React.useState<{ scope: string; enc: ClearableEncumbrance } | null>(null)
+  const [lettering, setLettering] = React.useState<{ scope: string; enc: ClearableEncumbrance } | null>(null)
   const [record, setRecord] = React.useState<HistoryRecord | null>(null)
-
-  const update = (next: ClearingState) => { store[dealId] = next; setState(next) }
-  const history = React.useMemo(() => [...Object.values(state.cleared), ...seedHistory(sorted)], [state.cleared, sorted])
-  const open = sorted.filter(e => !state.cleared[keyOf(e)])
-
-  const submit = (enc: ClearableEncumbrance, r: { response: Response; date: string; notes: string; document?: string }) => {
-    const rec: HistoryRecord = {
-      id: `c-${keyOf(enc)}`, key: `${enc.optionType}|${enc.holder}`, title: enc.optionType, holder: enc.holder,
-      date: r.date, reference: `${enc.suite} deal`, response: r.response, notes: r.notes || undefined, document: r.document, clearedBy: "You",
-    }
-    update({ ...state, cleared: { ...state.cleared, [keyOf(enc)]: rec } })
-    setResponding(null)
+  const dialogs = (
+    <>
+      <ResponseDialog
+        enc={responding?.enc ?? null}
+        onClose={() => setResponding(null)}
+        onSubmit={r => { if (responding) recordResponse(responding.scope, responding.enc, r); setResponding(null) }}
+      />
+      <LetterDialog
+        enc={lettering?.enc ?? null}
+        onClose={() => setLettering(null)}
+        onSent={() => { if (lettering) markNoticeSent(lettering.scope, lettering.enc); setLettering(null) }}
+      />
+      <RecordDialog rec={record} onClose={() => setRecord(null)} />
+    </>
+  )
+  return {
+    requestResponse: (scope: string, enc: ClearableEncumbrance) => setResponding({ scope, enc }),
+    requestLetter: (scope: string, enc: ClearableEncumbrance) => setLettering({ scope, enc }),
+    viewRecord: (r: HistoryRecord) => setRecord(r),
+    dialogs,
   }
+}
+export type Clearing = ReturnType<typeof useClearing>
+
+/** Open rights with their actions, then the history of cleared rights. */
+export function ClearingPanel({ scope, items, clearing, compact = false, inset = false, emptyMessage }: {
+  scope: string
+  items: ClearableEncumbrance[]
+  clearing: Clearing
+  compact?: boolean
+  inset?: boolean
+  emptyMessage?: string
+}) {
+  useClearingVersion()
+  const sorted = React.useMemo(() => [...items].sort((a, b) => a.priority - b.priority), [items])
+  const state = clearingState(scope)
+  const open = openItems(scope, sorted)
+  const history = historyFor(scope, sorted)
+  const [historyOpen, setHistoryOpen] = React.useState(false)
+  const pad = inset ? "px-3" : ""
+
+  const list = open.length === 0 ? (
+    <p className={cn("py-2 text-muted-foreground", compact ? "text-xs" : "text-sm", pad)}>
+      {emptyMessage ?? (sorted.length === 0 ? "No encumbrances on file." : "All encumbrances are cleared.")}
+    </p>
+  ) : (
+    <div className={cn("flex flex-col divide-y divide-border", pad)}>
+      {open.map((enc, i) => (
+        <TodoCard
+          key={keyOf(enc)}
+          enc={enc}
+          first={i === 0}
+          compact={compact}
+          state={state.todo[keyOf(enc)] ?? {}}
+          onRespond={() => clearing.requestResponse(scope, enc)}
+          onLetter={() => clearing.requestLetter(scope, enc)}
+        />
+      ))}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Open encumbrances" className="flex flex-col gap-3">
-        {open.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">
-            {sorted.length === 0 ? "No encumbrances on file for this deal." : "All encumbrances are cleared."}
-          </p>
-        ) : (
-          <div className="flex flex-col divide-y divide-border">
-            {open.map((enc, i) => (
-              <TodoCard
-                key={keyOf(enc)}
-                enc={enc}
-                first={i === 0}
-                state={state.todo[keyOf(enc)] ?? {}}
-                onRespond={() => setResponding(enc)}
-                onLetter={() => setLetterFor(enc)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {sorted.length > 0 && (
-        <section aria-labelledby="enc-history" className="flex flex-col gap-3 border-t border-border pt-4">
-          <h3 id="enc-history" className="text-sm font-semibold text-foreground">History</h3>
-          <History records={history} onView={setRecord} />
+      <section aria-label="Open encumbrances">{list}</section>
+      {sorted.length > 0 && (compact ? (
+        <section aria-label="History" className={cn("border-t border-border pt-3", pad, inset && "pb-3")}>
+          <Button variant="ghost" size="sm" className="h-7 px-0 text-xs text-primary hover:bg-transparent" onClick={() => setHistoryOpen(v => !v)}>
+            {historyOpen ? "Hide history" : `Show history (${history.length})`}
+          </Button>
+          <Collapsible open={historyOpen}>
+            <CollapsibleContent><div className="pt-2"><History records={history} onView={clearing.viewRecord} compact /></div></CollapsibleContent>
+          </Collapsible>
         </section>
-      )}
-
-      <ResponseDialog enc={responding} onClose={() => setResponding(null)} onSubmit={r => responding && submit(responding, r)} />
-      <LetterDialog
-        enc={letterFor_}
-        onClose={() => setLetterFor(null)}
-        onSent={() => { if (letterFor_) update({ ...state, todo: { ...state.todo, [keyOf(letterFor_)]: { noticeSentOn: TODAY } } }); setLetterFor(null) }}
-      />
-      <RecordDialog rec={record} onClose={() => setRecord(null)} />
+      ) : (
+        <section aria-labelledby={`hist-${scope}`} className="flex flex-col gap-3 border-t border-border pt-4">
+          <h3 id={`hist-${scope}`} className="text-sm font-semibold text-foreground">History</h3>
+          <History records={history} onView={clearing.viewRecord} />
+        </section>
+      ))}
     </div>
   )
 }
 
+// ─── Deal profile tab ─────────────────────────────────────────────────────────
+
+export function EncumbranceClearing({ dealId, items }: { dealId: string; items: ClearableEncumbrance[] }) {
+  const clearing = useClearing()
+  return (
+    <>
+      <ClearingPanel scope={dealId} items={items} clearing={clearing} emptyMessage={items.length === 0 ? "No encumbrances on file for this deal." : "All encumbrances are cleared."} />
+      {clearing.dialogs}
+    </>
+  )
+}
