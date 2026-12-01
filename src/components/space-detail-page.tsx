@@ -1,8 +1,9 @@
 import * as React from "react"
-import { cn, cardBase } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { FileText, Calendar, Ruler, DollarSign, Clock, Tag, Building2, ChevronDown } from "lucide-react"
+import { ChevronDown } from "lucide-react"
+import { SpaceProfile } from "@/components/space-profile"
 
 export interface SpaceRef {
   suite: string
@@ -65,37 +66,5 @@ interface SpaceDetailPageProps {
 }
 
 export function SpaceDetailPage({ space }: SpaceDetailPageProps) {
-  const items = [
-    { icon: Ruler,      label: "Size",        value: `${space.sf.toLocaleString()} sf` },
-    { icon: Building2,  label: "Floor",       value: space.floor },
-    { icon: Tag,        label: "Suite",       value: space.suite },
-    ...(space.rent    ? [{ icon: DollarSign, label: "Asking rent",   value: `$${space.rent.toFixed(2)}/sf` }] : []),
-    ...(space.expiry  ? [{ icon: Calendar,   label: "Expiry",        value: space.expiry }] : []),
-    ...(space.tenant  ? [{ icon: Clock,      label: "Tenant",        value: space.tenant }] : []),
-    ...(space.condition ? [{ icon: FileText, label: "Condition",     value: space.condition }] : []),
-  ]
-
-  return (
-    <div className="flex flex-col gap-4 flex-1">
-<div className={cn(cardBase, "!p-0 overflow-hidden flex flex-wrap divide-x divide-border/60")}>
-        {items.map(({ icon: Icon, label, value }) => (
-          <div key={label} className="flex-1 min-w-[140px] px-5 py-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <Icon className="h-3 w-3 text-muted-foreground" />
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{label}</p>
-            </div>
-            <p className="text-sm font-medium text-foreground">{value}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className={cn(cardBase, "flex flex-col items-center justify-center text-center flex-1 min-h-[320px]")}>
-        <div className="w-12 h-12 rounded-2xl bg-secondary flex items-center justify-center mb-4">
-          <Building2 className="h-5 w-5 text-primary opacity-60" />
-        </div>
-        <p className="text-base font-medium text-foreground mb-1">Space detail</p>
-        <p className="text-sm text-muted-foreground max-w-xs">Full leasing history, documents, tours, and marketing details coming soon.</p>
-      </div>
-    </div>
-  )
+  return <SpaceProfile spaceRef={space} className="flex-1" />
 }
