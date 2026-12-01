@@ -22,6 +22,7 @@ import { TENANT_LOGO } from "@/components/tenant-avatar"
 import { TENANT_DOMAIN } from "@/lib/tenant-data"
 import { KpiBar } from "@/components/kpi-bar"
 import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
+import { EncumbranceClearing } from "@/components/encumbrance-clearing"
 
 export function TenantLogoImage({ name }: { name: string }) {
   const domain = TENANT_DOMAIN[name]
@@ -1076,51 +1077,7 @@ const DEAL_ENCUMBRANCES: Record<string, EncumbranceItem[]> = {
 
 
 function EncumbrancesTab({ deal }: { deal: Deal }) {
-  const items = DEAL_ENCUMBRANCES[deal.id] ?? []
-
-  if (!items.length) {
-    return <p className="text-sm text-muted-foreground py-8 text-center">No encumbrances on file for this deal.</p>
-  }
-
-  return (
-    <div className="flex flex-col divide-y divide-border">
-      {items.map((enc, i) => (
-        <div key={i} className={cn("py-4", i === 0 ? "pt-0" : "")}>
-          <div className="flex items-start gap-3 mb-3">
-            <span className="mt-0.5 size-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-primary-foreground bg-destructive">{enc.priority}</span>
-            <div className="flex-1 min-w-0">
-              <p className="text-base font-semibold leading-tight text-foreground">{enc.optionType}</p>
-              <p className="text-sm text-muted-foreground mt-0.5">{enc.holder} · {enc.suite}</p>
-            </div>
-          </div>
-          <div className="ml-9 flex flex-col gap-3">
-            <div className="flex items-center gap-4">
-              <Button variant="link" size="sm" className="px-0 h-auto text-sm text-primary">View in abstract</Button>
-              <Button variant="link" size="sm" className="px-0 h-auto text-sm text-primary">View in lease</Button>
-            </div>
-            <div className="rounded-md border border-border overflow-hidden">
-              {[
-                { label: "Space", value: `${enc.suite} · ${enc.sf.toLocaleString()} sf` },
-                { label: "Floor", value: enc.floor },
-                ...(enc.expiry ? [{ label: "Expires", value: enc.expiry }] : []),
-                { label: "Priority", value: `${enc.priority}${enc.priority === 1 ? "st" : enc.priority === 2 ? "nd" : "rd"} right` },
-              ].map(({ label, value }, fi) => (
-                <div key={label} className={cn("flex items-baseline gap-3 px-3 py-2", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-20 shrink-0">{label}</span>
-                  <span className="text-sm text-foreground font-medium">{value}</span>
-                </div>
-              ))}
-            </div>
-            {enc.notes && (
-              <div className="rounded-md bg-muted/50 border border-border px-3 py-2.5">
-                <p className="text-sm text-foreground leading-relaxed italic">&ldquo;{enc.notes}&rdquo;</p>
-              </div>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
+  return <EncumbranceClearing dealId={deal.id} items={DEAL_ENCUMBRANCES[deal.id] ?? []} />
 }
 
 // ─── Documents tab ────────────────────────────────────────────────────────────
