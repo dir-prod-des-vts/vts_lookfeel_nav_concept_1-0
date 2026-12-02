@@ -12,6 +12,7 @@ import { type ColumnDef } from "@tanstack/react-table"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { cn, cardBase, sidebarBtn } from "@/lib/utils"
+import { KpiBar, type Kpi } from "@/components/kpi-bar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -357,8 +358,6 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
   const actions = allActions.filter(a => !done.has(a.id))
   const mostUrgent = allRisks.find(r => r.severity === "critical") ?? allRisks[0]
   const lastTouch = [...loggedEntries, ...emails].find(e => e.kind === "email")
-  const primaryContact = contacts.find(c => c.title === "Head of leasing") ?? contacts.find(c => c.group === "tenant")
-  const brokerContact = contacts.find(c => c.group === "broker")
   const touchpoints = contacts.filter(c => c.group !== "internal").reduce((a, c) => a + c.touchpoints, 0)
   const nextTask = openTasks.slice().sort((x, y) => x.due.localeCompare(y.due))[0]
   const knowItems = React.useMemo<KnowItem[]>(() => {
@@ -406,6 +405,8 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
     <div className="flex flex-1 flex-col gap-4">
       <FamilyStrip family={family} selection={selection} scopeLeases={scopeLeases} place={place} onSelect={onSelect} onShowAllAssets={onShowAllAssets} />
 
+      {leases.length > 0 && <KpiBar kpis={tenantKpis(signals, place, leases)} />}
+
       <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:flex-1">
       <div ref={middleRef} className={cn(cardBase, "@container lg:grow-5 lg:basis-0 min-w-0 w-full scroll-mt-4")}>
         <Tabs value={tab} onValueChange={v => setTab(v as string)} className="w-full">
@@ -420,20 +421,15 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
 
           <TabsContent value="insights"><PanelErrorBoundary label="Insights" resetKey={selection}>
             <div className="flex flex-col gap-4">
+              <CriticalDatesCard insights={signals.insights} onJump={jumpToLease} />
+              <ChangesCard changes={changeFeed} onOpen={openChange} />
+              <SignalsCard risks={allRisks} opportunities={signals.opportunities} onJump={jumpTo} />
               <BriefCard
-                signals={signals} place={place} leases={leases}
                 headline={mostUrgent?.summary ?? (mostUrgent ? `${mostUrgent.title}: ${mostUrgent.detail}.` : undefined)}
                 know={knowItems}
                 actionCount={actions.length}
                 actions={<ActionsSection actions={actions} completed={allActions.length - actions.length} onRun={runAction} onDismiss={id => setDone(prev => new Set(prev).add(id))} />}
               />
-              <div className="flex flex-col gap-4">
-                <PipelineCard deals={deals} onOpen={openDeals} />
-                <RelationshipCard lastTouch={lastTouch} nextTask={nextTask} primary={primaryContact} broker={brokerContact} touchpoints={touchpoints} onOpen={() => setTab("contacts")} />
-              </div>
-              <CriticalDatesCard insights={signals.insights} onJump={jumpToLease} />
-              <ChangesCard changes={changeFeed} onOpen={openChange} />
-              <SignalsCard risks={allRisks} opportunities={signals.opportunities} onJump={jumpTo} />
             </div>
           </PanelErrorBoundary></TabsContent>
 
@@ -653,29 +649,31 @@ type KnowItem = { icon: React.ElementType; title: string; text: string; tone?: "
 
 const BRIEF_TOGGLE_ITEM = "h-7 px-3 text-xs rounded-md text-sidebar-foreground/70 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
 
-function BriefCard({ signals, place, leases, actions, headline, know = [], actionCount = 0, className }: {
-  signals: ReturnType<typeof tenantSignals>
-  place: Place
-  leases: Lease[]
+/** Lease KPIs for the selected tenant and place, shown across the top of the profile. */
+function tenantKpis(signals: ReturnType<typeof tenantSignals>, place: Place, leases: Lease[]): Kpi[] {
+  const e = signals.exposure
+  const sf = leases.reduce((a, l) => a + l.sf, 0)
+  const rent = leases.reduce((a, l) => a + l.annualRent, 0)
+  const assetCount = new Set(leases.map(l => l.asset)).size
+  const kpis: Kpi[] = leases.length ? [
+    { label: "Leased", value: `${fmtCompact(sf)} sf`, subtitle: `${assetCount} ${assetCount === 1 ? "asset" : "assets"}` },
+    { label: "Annual rent", value: `$${fmtCompact(rent)}`, subtitle: `${leases.length} ${leases.length === 1 ? "lease" : "leases"}` },
+  ] : []
+  if (e) {
+    kpis.push({ label: "Share of rent", value: `${(e.rentShare * 100).toFixed(1)}%`, subtitle: e.rank > 0 && e.rank <= 10 ? `#${e.rank} in ${place.share}` : `of ${place.share} rent` })
+    if (e.rolling24Sf > 0) kpis.push({ label: "Expiring in 24 months", value: `${fmtCompact(e.rolling24Sf)} sf`, subtitle: `${Math.round(e.rolling24Share * 100)}% of their space`, trend: e.rolling24Share >= 0.25 ? "down" : undefined })
+  }
+  return kpis
+}
+
+function BriefCard({ actions, headline, know = [], actionCount = 0, className }: {
   actions?: React.ReactNode
   headline?: string
   know?: KnowItem[]
   actionCount?: number
   className?: string
 }) {
-  const [view, setView] = React.useState<"analysis" | "know">("analysis")
-  const e = signals.exposure
-  const sf = leases.reduce((a, l) => a + l.sf, 0)
-  const rent = leases.reduce((a, l) => a + l.annualRent, 0)
-  const assetCount = new Set(leases.map(l => l.asset)).size
-  const kpis: { label: string; value: string; sub: string; tone?: "alert" }[] = leases.length ? [
-    { label: "Leased", value: `${fmtCompact(sf)} sf`, sub: `${assetCount} ${assetCount === 1 ? "asset" : "assets"}` },
-    { label: "Annual rent", value: `$${fmtCompact(rent)}`, sub: `${leases.length} ${leases.length === 1 ? "lease" : "leases"}` },
-  ] : []
-  if (e) {
-    kpis.push({ label: "Share of rent", value: `${(e.rentShare * 100).toFixed(1)}%`, sub: e.rank > 0 && e.rank <= 10 ? `#${e.rank} in ${place.share}` : `of ${place.share} rent` })
-    if (e.rolling24Sf > 0) kpis.push({ label: "Expiring in 24 months", value: `${fmtCompact(e.rolling24Sf)} sf`, sub: `${Math.round(e.rolling24Share * 100)}% of their space`, tone: e.rolling24Share >= 0.25 ? "alert" : undefined })
-  }
+  const [view, setView] = React.useState<"analysis" | "know">(know.length > 0 ? "know" : "analysis")
   return (
     <section className={cn("rounded-xl p-4 flex flex-col gap-4 bg-sidebar-accent", className)}>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -689,8 +687,8 @@ function BriefCard({ signals, place, leases, actions, headline, know = [], actio
             onValueChange={v => { if (v === "analysis" || v === "know") setView(v) }}
             className="rounded-lg bg-sidebar-foreground/10 p-0.5 gap-0"
           >
-            <ToggleGroupItem value="analysis" size="sm" className={BRIEF_TOGGLE_ITEM}>Analysis</ToggleGroupItem>
             <ToggleGroupItem value="know" size="sm" className={BRIEF_TOGGLE_ITEM}>Need to know</ToggleGroupItem>
+            <ToggleGroupItem value="analysis" size="sm" className={BRIEF_TOGGLE_ITEM}>Actions</ToggleGroupItem>
           </ToggleGroup>
         )}
       </div>
@@ -723,12 +721,6 @@ function BriefCard({ signals, place, leases, actions, headline, know = [], actio
         <div className="rounded-lg px-3 py-2 flex items-center gap-2 bg-sidebar-foreground/10">
           <Sparkle className="h-4 w-4 shrink-0 text-sidebar-primary" />
           <p className="text-sm leading-snug text-sidebar-foreground/80"><span className="font-medium text-sidebar-primary">Most urgent:</span> {headline}</p>
-        </div>
-      )}
-
-      {view === "analysis" && kpis.length > 0 && (
-        <div className={cn("grid grid-cols-2 gap-2", kpis.length >= 3 && "sm:grid-cols-4", kpis.length === 3 && "sm:grid-cols-3")}>
-          {kpis.map(k => <AgentKpi key={k.label} {...k} />)}
         </div>
       )}
 
@@ -886,8 +878,6 @@ function CompanyCard({ name, logo, parent, company }: { name: string; logo: stri
   )
 }
 
-const PIPELINE_STAGES = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out"]
-
 export function InsightCardHeader({ icon, title, sub, badge, action }: {
   icon: React.ElementType
   title: string
@@ -907,77 +897,6 @@ export function InsightCardHeader({ icon, title, sub, badge, action }: {
       </div>
       <div className="shrink-0">{action}</div>
     </div>
-  )
-}
-
-function PipelineCard({ deals, onOpen }: { deals: Deal[]; onOpen: () => void }) {
-  const sf = deals.reduce((a, d) => a + d.sf, 0)
-  const flagged = deals.filter(d => d.status === "at-risk" || d.status === "stalled").length
-  return (
-    <section className={cn(subCard, "@container flex flex-col gap-4")}>
-      <InsightCardHeader
-        icon={Handshake}
-        title="Deal pipeline"
-        sub={deals.length ? `${deals.length} active, ${fmtCompact(sf)} sf${flagged ? `, ${flagged} need attention` : ""}` : "No active deals"}
-        action={
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onOpen} disabled={!deals.length}>
-            View deals
-          </Button>
-        }
-      />
-      {deals.length > 0 && (
-        <div className="grid grid-cols-3 gap-x-2 gap-y-3 @md:grid-cols-6">
-          {PIPELINE_STAGES.map(st => {
-            const n = deals.filter(d => d.stage === st).length
-            return (
-              <div key={st} className="flex flex-col items-center gap-1 min-w-0">
-                <span className={cn("text-sm font-semibold tabular-nums", n ? "text-foreground" : "text-muted-foreground")}>{n}</span>
-                <span className={cn("h-1.5 w-full rounded-full", n ? "bg-primary" : "bg-muted")} />
-                <span className="text-xs text-muted-foreground text-center">{st}</span>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </section>
-  )
-}
-
-function RelationshipCard({ lastTouch, nextTask, primary, broker, touchpoints, onOpen }: {
-  lastTouch?: FeedEntry
-  nextTask?: TenantTask
-  primary?: Contact
-  broker?: Contact
-  touchpoints: number
-  onOpen: () => void
-}) {
-  const rows = [
-    { label: "Last touch", value: lastTouch?.email ? lastTouch.email.subject : "No recent emails", hint: lastTouch ? `${lastTouch.email?.direction === "sent" ? "Sent to" : "From"} ${lastTouch.email?.direction === "sent" ? lastTouch.email.counterpart : lastTouch.name}, ${lastTouch.timestamp}` : undefined },
-    { label: "Next follow-up", value: nextTask ? nextTask.title : "Nothing scheduled", hint: nextTask ? `${nextTask.owner}, due ${fmtShort(nextTask.due)}` : undefined },
-    { label: "Key contacts", value: primary ? primary.name : "No tenant contact", hint: broker ? `Rep: ${broker.name}, ${broker.company}` : undefined },
-  ]
-  return (
-    <section className={cn(subCard, "@container flex flex-col gap-4")}>
-      <InsightCardHeader
-        icon={Users}
-        title="Relationship"
-        sub={`${touchpoints} touchpoints`}
-        action={
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onOpen}>
-            View contacts
-          </Button>
-        }
-      />
-      <dl className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
-        {rows.map(r => (
-          <div key={r.label} className="min-w-0 rounded-lg bg-muted/40 p-3">
-            <dt className="text-xs text-muted-foreground">{r.label}</dt>
-            <dd className="text-sm font-medium text-foreground line-clamp-2">{r.value}</dd>
-            {r.hint && <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{r.hint}</p>}
-          </div>
-        ))}
-      </dl>
-    </section>
   )
 }
 
