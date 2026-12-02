@@ -768,6 +768,29 @@ const _initNavClosed = new URLSearchParams(
   window.location.hash.replace(/^[^?]*/, "").slice(1)
 ).get("nav") === "collapsed"
 
+// Scroll handling for page changes. A new page opens at the top; the browser back and forward buttons
+// return to where you were. Positions are kept per URL, ignoring the nav open or closed setting.
+const scrollByRoute: Record<string, number> = {}
+const routeKey = (hash: string) => hash.replace(/([?&])nav=[^&]*&?/, "$1").replace(/[?&]$/, "")
+// A page is the route plus what it is showing (a deal, tenant or budget). Switching tabs on a page keeps the scroll.
+const pageKeyOf = (hash: string) => {
+  const [path, query = ""] = hash.split("?")
+  const params = new URLSearchParams(query)
+  return [path, ...["deal", "tenant", "budget", "edit", "agent"].map(k => params.get(k) ?? "")].join("|")
+}
+function scrollMainTo(top: number) {
+  const main = document.querySelector("main")
+  if (!main) return
+  let tries = 0
+  // The new page may not be tall enough yet, so keep trying for a few frames.
+  const step = () => {
+    main.scrollTo({ top })
+    if (Math.abs(main.scrollTop - top) > 2 && tries++ < 30) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+let lastPageKey = pageKeyOf(window.location.hash)
+
 export default function App() {
   const [navCollapsed, setNavCollapsed] = React.useState(_initNavClosed)
   function parseHash() {
@@ -855,12 +878,28 @@ export default function App() {
     if (window.location.hash !== `#${base}`) {
       programmaticNav.current = true
       window.location.hash = base
+      const nextPageKey = pageKeyOf(`#${base}`)
+      if (nextPageKey !== lastPageKey) {
+        lastPageKey = nextPageKey
+        scrollMainTo(0)
+      }
     }
   }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, selectedTenant, selectedBudget, addingBudget, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
 
   React.useEffect(() => {
+    const onScroll = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.tagName === "MAIN") scrollByRoute[routeKey(window.location.hash)] = (e.target as HTMLElement).scrollTop
+    }
+    document.addEventListener("scroll", onScroll, true)
+    return () => document.removeEventListener("scroll", onScroll, true)
+  }, [])
+
+  React.useEffect(() => {
     const onHashChange = () => {
       if (programmaticNav.current) { programmaticNav.current = false; return }
+      // Back, forward or a pasted link: return to where this page was left, or the top.
+      lastPageKey = pageKeyOf(window.location.hash)
+      scrollMainTo(scrollByRoute[routeKey(window.location.hash)] ?? 0)
       const { page, asset, dealId, tenant, budget, edit, agentId, comp, nav, pvView, pvSort, pvDisplay, ovView, tab: hashTab, pane: hashPane } = parseHash()
       if (nav === "collapsed") setNavCollapsed(true)
       else if (nav === "expanded") setNavCollapsed(false)
