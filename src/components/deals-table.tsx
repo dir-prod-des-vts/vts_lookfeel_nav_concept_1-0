@@ -105,7 +105,7 @@ function UpdateCell({ deal, extra, onPost }: { deal: Deal; extra: Entry[]; onPos
           <>
             <span className="flex w-full items-baseline justify-between gap-2">
               <span className="truncate text-xs font-semibold text-foreground">{shown.name}</span>
-              <span className="shrink-0 text-[10px] text-muted-foreground">{shown.timestamp}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{shown.timestamp}</span>
             </span>
             <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">{shown.message}</span>
           </>
@@ -120,7 +120,7 @@ function UpdateCell({ deal, extra, onPost }: { deal: Deal; extra: Entry[]; onPos
             <li key={`${e.timestamp}-${i}`} className="flex flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">{e.name}</span>
-                <span className="text-[10px] text-muted-foreground">{e.timestamp}</span>
+                <span className="text-xs text-muted-foreground">{e.timestamp}</span>
               </span>
               <span className="text-xs leading-snug text-muted-foreground">{e.message}</span>
             </li>
@@ -293,62 +293,6 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         },
       },
       {
-        id: "contact",
-        accessorFn: d => d.contact ?? "",
-        header: textHeader("Contact"),
-        cell: ({ row }) => {
-          const d = row.original
-          if (!d.contact) return <Dash />
-          const m = dealMeta(d)
-          return (
-            <Tooltip>
-              <TooltipTrigger render={<span className="block max-w-[140px] truncate text-sm text-foreground/80" />}>{d.contact}</TooltipTrigger>
-              <TooltipContent className="flex flex-col gap-0.5">
-                <span className="font-medium">{d.contact}</span>
-                <span>{m.email}</span>
-                <span>{m.phone}</span>
-              </TooltipContent>
-            </Tooltip>
-          )
-        },
-      },
-      {
-        id: "dealType",
-        accessorFn: d => d.dealType,
-        header: textHeader("Deal type"),
-        cell: ({ row }) => <span className="text-sm text-foreground/80">{row.original.dealType}</span>,
-      },
-      {
-        id: "asset",
-        accessorFn: d => d.asset.toLowerCase(),
-        header: textHeader("Asset"),
-        cell: ({ row }) => <span className="block max-w-[150px] truncate text-sm text-foreground/80">{row.original.asset}</span>,
-      },
-      {
-        id: "floor",
-        accessorFn: d => d.floor,
-        header: textHeader("Floor"),
-        cell: ({ row }) => (row.original.floor ? <span className="text-sm text-muted-foreground">{row.original.floor}</span> : <Dash />),
-      },
-      {
-        id: "space",
-        accessorFn: d => d.space,
-        header: textHeader("Space"),
-        cell: ({ row }) => (row.original.space ? <span className="block max-w-[110px] truncate text-sm text-muted-foreground">{row.original.space}</span> : <Dash />),
-      },
-      {
-        id: "seekingSf",
-        accessorFn: d => dealMeta(d).seekingSf,
-        header: numHeader("Seeking area"),
-        cell: ({ row }) => <NumCell>{fmtSf(dealMeta(row.original).seekingSf)}</NumCell>,
-      },
-      {
-        id: "sf",
-        accessorFn: d => d.sf,
-        header: numHeader("Total area"),
-        cell: ({ row }) => <NumCell><span className="font-medium text-foreground">{fmtSf(row.original.sf)}</span></NumCell>,
-      },
-      {
         id: "stage",
         accessorFn: d => stageIndex(d.stage),
         header: textHeader("Stage"),
@@ -368,7 +312,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           }
           return (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 w-full min-w-[110px] justify-between gap-1.5 font-normal" />}>
+              <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 w-full min-w-28 justify-between gap-1.5 font-normal" />}>
                 <span className="truncate">{d.stage}</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </DropdownMenuTrigger>
@@ -422,7 +366,63 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         accessorFn: d => d.lastUpdated,
         header: textHeader("Latest update"),
         size: 200,
-        cell: ({ row }) => <div className="w-[180px] max-w-[180px]"><UpdateCell deal={row.original} extra={comments[row.original.id] ?? []} onPost={postComment} /></div>,
+        cell: ({ row }) => <div className="w-44 max-w-44"><UpdateCell deal={row.original} extra={comments[row.original.id] ?? []} onPost={postComment} /></div>,
+      },
+      {
+        id: "contact",
+        accessorFn: d => d.contact ?? "",
+        header: textHeader("Contact"),
+        cell: ({ row }) => {
+          const d = row.original
+          if (!d.contact) return <Dash />
+          const m = dealMeta(d)
+          return (
+            <Tooltip>
+              <TooltipTrigger render={<span className="block max-w-36 truncate text-sm text-foreground/80" />}>{d.contact}</TooltipTrigger>
+              <TooltipContent className="flex flex-col gap-0.5">
+                <span className="font-medium">{d.contact}</span>
+                <span>{m.email}</span>
+                <span>{m.phone}</span>
+              </TooltipContent>
+            </Tooltip>
+          )
+        },
+      },
+      {
+        id: "dealType",
+        accessorFn: d => d.dealType,
+        header: textHeader("Deal type"),
+        cell: ({ row }) => <span className="text-sm text-foreground/80">{row.original.dealType}</span>,
+      },
+      {
+        id: "asset",
+        accessorFn: d => d.asset.toLowerCase(),
+        header: textHeader("Asset"),
+        cell: ({ row }) => <span className="block max-w-36 truncate text-sm text-foreground/80">{row.original.asset}</span>,
+      },
+      {
+        id: "floor",
+        accessorFn: d => d.floor,
+        header: textHeader("Floor"),
+        cell: ({ row }) => (row.original.floor ? <span className="text-sm text-muted-foreground">{row.original.floor}</span> : <Dash />),
+      },
+      {
+        id: "space",
+        accessorFn: d => d.space,
+        header: textHeader("Space"),
+        cell: ({ row }) => (row.original.space ? <span className="block max-w-28 truncate text-sm text-muted-foreground">{row.original.space}</span> : <Dash />),
+      },
+      {
+        id: "seekingSf",
+        accessorFn: d => dealMeta(d).seekingSf,
+        header: numHeader("Seeking area"),
+        cell: ({ row }) => <NumCell>{fmtSf(dealMeta(row.original).seekingSf)}</NumCell>,
+      },
+      {
+        id: "sf",
+        accessorFn: d => d.sf,
+        header: numHeader("Total area"),
+        cell: ({ row }) => <NumCell><span className="font-medium text-foreground">{fmtSf(row.original.sf)}</span></NumCell>,
       },
       {
         id: "encumbrances",
@@ -446,7 +446,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           return (
             <div className="text-right tabular-nums">
               <div className="text-sm font-medium text-foreground">{usd(d.ner)}</div>
-              <div className={cn("text-[10px] font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff >= 0 ? "+" : ""}{pct}% vs {usd(d.budgetNer)}</div>
+              <div className={cn("text-xs font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff >= 0 ? "+" : ""}{pct}% vs {usd(d.budgetNer)}</div>
             </div>
           )
         },

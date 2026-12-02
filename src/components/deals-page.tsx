@@ -9,15 +9,16 @@ import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filte
 import {
   Sparkle, Settings2, GripVertical, Eye, EyeOff,
   ChevronLeft, ChevronRight, AlertTriangle, Clock,
-  CheckCircle2, ChevronDown, HeartPulse, Dot, X, Plus,
+  ChevronDown, HeartPulse, Dot, X, Plus,
   Download, FileType2, FileSpreadsheet,
 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { getDealHealth, DealHealthPopover } from "@/components/deal-profile"
 import { KpiBar } from "@/components/kpi-bar"
-import { DealsTable, STAGES, daysSince, fmtSf } from "@/components/deals-table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { DealsTable, STAGES, daysSince } from "@/components/deals-table"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
-import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
+import { assetStats, dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
 
 const CardCtx = React.createContext(cardBase)
 
@@ -225,12 +226,6 @@ export const DEALS: Deal[] = [
   { id:"d207",tenant:"Zappos.com LLC",       dealType:"Expansion", asset:"Transamerica Pyramid",   floor:"Fl. 19",     space:"Suite 1900", sf:8000,   stage:"Proposal",  status:"active",   ner:63.00, budgetNer:64.00,  lastUpdated:"2026-08-03", term:60,  contact:"Tess Nguyen" },
 ]
 
-const STATUS_CONFIG: Record<Status, { label: string; icon: React.ElementType; cls: string }> = {
-  active:   { label: "Active",    icon: CheckCircle2, cls: "text-success bg-success/10" },
-  stalled:  { label: "Critical",   icon: Clock,        cls: "text-warning bg-warning/10" },
-  "at-risk":{ label: "At Risk",   icon: AlertTriangle,cls: "text-destructive bg-destructive/10" },
-  executed: { label: "Executed",  icon: CheckCircle2, cls: "text-success bg-success/10" },
-}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -300,7 +295,6 @@ const CARD_DEFS: { id: string; label: string }[] = [
   { id: "attention", label: "Need attention" },
   { id: "ner",       label: "NER vs budget"  },
   { id: "agents",    label: "VTS agents"     },
-  { id: "pipeline",  label: "Deal pipeline"  },
 ]
 
 export function CardManager({
@@ -370,61 +364,45 @@ export function CardManager({
   )
 }
 
-// ── Pipeline viz ──────────────────────────────────────────────────────────────
+// ── Stage tabs ────────────────────────────────────────────────────────────────
 
-function PipelineViz({ deals }: { deals: Deal[] }) {
-  const byStageCounts = STAGES.map(s => ({
-    stage: s,
-    count: deals.filter(d => d.stage === s).length,
-    sf: deals.filter(d => d.stage === s).reduce((a, d) => a + d.sf, 0),
-    atRisk:  deals.filter(d => d.stage === s && getDealHealth(d.id, d.stage as any).score === "at-risk").length,
-    stalled: deals.filter(d => d.stage === s && getDealHealth(d.id, d.stage as any).score === "caution").length,
-  }))
-  const maxCount = Math.max(...byStageCounts.map(s => s.count), 1)
-  const card = React.useContext(CardCtx)
+/** Annual net effective rent in dollars. Falls back to the budget rate while a deal has no rent yet. */
+function dealValue(d: Deal) { return (d.ner > 0 ? d.ner : d.budgetNer) * d.sf }
 
+function fmtValue(n: number) {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `$${Math.round(n / 1_000)}k`
+  return `$${Math.round(n)}`
+}
+
+const ALL_STAGES = "all"
+const MULTI_STAGES = "multiple"
+
+/** Clicking a tab picks one stage. Several tabs show as selected only when the Stage filter above has several values. */
+function StageTabs({ deals, selected, onSelect }: { deals: Deal[]; selected: string[]; onSelect: (stage: string | null) => void }) {
+  const on = (id: string) => (id === ALL_STAGES ? selected.length === 0 : selected.includes(id))
+  const value = selected.length === 0 ? ALL_STAGES : selected.length === 1 ? selected[0] : MULTI_STAGES
+  const tabs = [
+    { id: ALL_STAGES, label: "All stages", list: deals },
+    ...STAGES.map(st => ({ id: st as string, label: st, list: deals.filter(d => d.stage === st) })),
+  ]
   return (
-    <div className={cn(card, "flex flex-col")}>
-      <div className="flex items-start justify-between mb-1">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Deal pipeline</p>
-          <h2 className="text-xl font-semibold text-foreground">
-            {deals.filter(d => d.stage !== "Executed").length} active deals
-            <span className="text-muted-foreground font-normal text-base ml-2">· {fmtSf(deals.filter(d => d.stage !== "Executed").reduce((a, d) => a + d.sf, 0))} in pipeline</span>
-          </h2>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
-          <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-destructive/70" />At risk</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-warning/70" />Critical</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-success/80" />Active</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-full bg-primary/80" />Executed</span>
-        </div>
-      </div>
-      <div className="flex items-end gap-2 flex-1 min-h-[100px] mt-5">
-        {byStageCounts.map(({ stage, count, sf, atRisk, stalled }) => {
-          const active = count - atRisk - stalled
-          const isExecuted = stage === "Executed"
-          return (
-            <React.Fragment key={stage}>
-              {isExecuted && <div className="w-px self-stretch bg-border/50 mx-1" />}
-              <div className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                <div className="text-xs font-medium text-muted-foreground tabular-nums">{count > 0 ? count : ""}</div>
-                <div className={cn("w-full relative px-1.5", pctClass(Math.max(count / maxCount * 100, count > 0 ? 4 : 1), "h"))}>
-                  <div className="w-full h-full rounded-t-md overflow-hidden flex flex-col-reverse">
-                    {active  > 0 && <div className={cn("w-full", isExecuted ? "bg-primary" : "bg-success", pctClass((active / count) * 100, "h"))} />}
-                    {stalled > 0 && <div className={cn("w-full bg-warning/70", pctClass((stalled / count) * 100, "h"))} />}
-                    {atRisk  > 0 && <div className={cn("w-full bg-destructive/70", pctClass((atRisk / count) * 100, "h"))} />}
-                    {count === 0 && <div className="w-full h-1 bg-border rounded" />}
-                  </div>
-                </div>
-                <div className="text-xs text-center leading-tight font-medium text-muted-foreground">{stage}</div>
-                {sf > 0 && <div className="text-[10px] text-muted-foreground/70">{fmtSf(sf)}</div>}
-              </div>
-            </React.Fragment>
-          )
-        })}
-      </div>
-    </div>
+    <Tabs value={value} onValueChange={v => onSelect(v === ALL_STAGES ? null : String(v))} className="mb-4">
+      <TabsList aria-label="Filter deals by stage" className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-lg border bg-muted/40 p-0 group-data-horizontal/tabs:h-auto">
+        {tabs.map(t => (
+          <TabsTrigger
+            key={t.id}
+            value={t.id}
+            data-on={on(t.id)}
+            className="h-auto min-w-32 flex-col items-start gap-0 rounded-none border-0 border-l border-t-2 border-border px-5 py-3 text-left first:rounded-l-lg first:border-l-0 last:rounded-r-lg hover:bg-muted data-[on=true]:border-t-primary data-[on=true]:bg-card data-[on=true]:hover:bg-card data-active:bg-card data-active:shadow-none"
+          >
+            <span className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{t.label}</span>
+            <span className="text-xl font-medium text-foreground">{fmtValue(t.list.reduce((a, d) => a + dealValue(d), 0))}</span>
+            <span className="mt-1 text-xs font-medium text-muted-foreground">{t.list.length} {t.list.length === 1 ? "deal" : "deals"}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 
@@ -653,41 +631,20 @@ function AiInsightCard({ deals }: { deals: Deal[] }) {
 
 // ── KPI summary ───────────────────────────────────────────────────────────────
 
-function KpiSummary({ deals }: { deals: Deal[] }) {
-  const active = deals.filter(d => d.stage !== "Executed")
-  const totalSf = active.reduce((a, d) => a + d.sf, 0)
-  const withNer = active.filter(d => d.ner > 0 && d.budgetNer > 0)
-  const avgNer = withNer.length ? withNer.reduce((a, d) => a + d.ner, 0) / withNer.length : 0
-  const avgBudgetNer = withNer.length ? withNer.reduce((a, d) => a + d.budgetNer, 0) / withNer.length : 0
-  const nerVsBudgetPct = avgBudgetNer > 0 ? Math.round(((avgNer - avgBudgetNer) / avgBudgetNer) * 100) : 0
-  const atRisk = active.filter(d => getDealHealth(d.id, d.stage as any).score === "at-risk").length
-  const caution = active.filter(d => getDealHealth(d.id, d.stage as any).score === "caution").length
-  const executed = deals.filter(d => d.stage === "Executed").length
+function fmtBig(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K`
+  return String(Math.round(n))
+}
 
+function KpiSummary({ deals }: { deals: Deal[] }) {
+  const stats = assetStats(deals.map(d => d.asset))
   return (
     <KpiBar kpis={[
-      { label: "Active deals",   value: String(active.length),   subtitle: `${executed} executed this month` },
-      { label: "Pipeline SF",    value: fmtSf(totalSf),          subtitle: "across active pipeline" },
-      {
-        label: "Avg NER / sf",
-        value: `$${avgNer.toFixed(0)}`,
-        trend: nerVsBudgetPct >= 0 ? "up" : "down",
-        subtitleNode: (
-          <span className={cn("text-xs font-medium", nerVsBudgetPct >= 0 ? "text-success" : "text-destructive")}>
-            {nerVsBudgetPct >= 0 ? "+" : ""}{nerVsBudgetPct}% vs budget
-          </span>
-        ),
-      },
-      {
-        label: "Need attention",
-        value: `${atRisk + caution} deals`,
-        subtitleNode: (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-destructive/20", STATUS_CONFIG["at-risk"].cls)}>{atRisk} At Risk</span>
-            <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-warning/20", STATUS_CONFIG["stalled"].cls)}>{caution} Critical</span>
-          </div>
-        ),
-      },
+      { label: "Bldgs",     value: String(stats.buildings) },
+      { label: "Size",      value: fmtBig(stats.size) },
+      { label: "Avail. sf", value: fmtBig(stats.available) },
+      { label: "Vacancy",   value: `${stats.vacancy.toFixed(2)}%` },
     ]} />
   )
 }
@@ -752,14 +709,14 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
   const [visibleCards, setVisibleCards] = React.useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem("deals:visibleCards")
-      return saved ? new Set(JSON.parse(saved)) : new Set(["attention", "ner", "agents"])
-    } catch { return new Set(["attention", "ner", "agents"]) }
+      return saved ? new Set(JSON.parse(saved)) : new Set<string>()
+    } catch { return new Set<string>() }
   })
   const [cardOrder, setCardOrder] = React.useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("deals:cardOrder")
-      return saved ? JSON.parse(saved) : ["attention", "ner", "agents", "pipeline"]
-    } catch { return ["attention", "ner", "agents", "pipeline"] }
+      return saved ? (JSON.parse(saved) as string[]).filter(id => id !== "pipeline") : ["attention", "ner", "agents"]
+    } catch { return ["attention", "ner", "agents"] }
   })
   function toggleCard(id: string) {
     setVisibleCards(prev => {
@@ -799,10 +756,10 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
     if (addProposal) onAddProposal?.(next)
   }
 
-  const filtered = React.useMemo(() => {
+  const applyFilters = React.useCallback((skip?: string) => {
     let r = [...scopedDeals]
     for (const [key, values] of Object.entries(activeFilters)) {
-      if (!values.length) continue
+      if (!values.length || key === skip) continue
       if (key === "health") {
         r = r.filter(d => values.includes(getDealHealth(d.id, d.stage as never).score))
       } else if (key === "inactivity") {
@@ -817,6 +774,9 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
     }
     return r
   }, [activeFilters, scopedDeals])
+  const filtered = React.useMemo(() => applyFilters(), [applyFilters])
+  const stageTabDeals = React.useMemo(() => applyFilters("stage"), [applyFilters])
+  const selectedStages = activeFilters.stage ?? []
 
   return (
     <>
@@ -867,7 +827,6 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
           attention: <ActionQueue key="attention" deals={filtered} onDealClick={(d, tab) => onDealClick?.(d, tab)} />,
           ner:       <NerBoard   key="ner"       deals={filtered} onDealClick={d => onDealClick?.(d, undefined)} />,
           agents:    <AiInsightCard key="agents" deals={filtered} />,
-          pipeline:  <PipelineViz  key="pipeline" deals={filtered} />,
         }
         const cols = active.length
         return (
@@ -883,7 +842,8 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
       })()}
 
       {/* Deals table */}
-      <div className={cn(card, "min-w-0")}>
+      <div className={cn(card, "min-w-0 overflow-hidden")}>
+        <StageTabs deals={stageTabDeals} selected={selectedStages} onSelect={st => setActiveFilters(prev => (st ? { ...prev, stage: [st] } : clearFilterKey(prev, "stage")))} />
         <DealsTable deals={filtered} onDealClick={onDealClick} onEdit={d => setForm({ mode: "edit", deal: d })} />
       </div>
     </div>

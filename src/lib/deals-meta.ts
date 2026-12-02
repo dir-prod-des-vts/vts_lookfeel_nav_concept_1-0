@@ -1,3 +1,4 @@
+import { ASSET_KPIS } from "@/lib/asset-kpis"
 import type { Deal } from "@/components/deals-page"
 
 // Extra deal attributes used by the deals list filters, contact tooltip, proposal cell and terms row.
@@ -105,4 +106,31 @@ export function dealTerms(deal: Deal) {
     variance: deal.budgetNer > 0 && deal.ner > 0 ? ((deal.ner - deal.budgetNer) / deal.budgetNer) * 100 : null,
     term: deal.term ? `${deal.term} months` : "Not set",
   }
+}
+
+// Asset ids by name, for the shared per-asset numbers.
+const ASSET_IDS: Record<string, string> = {
+  "VTS Tower Headquarters": "vts-tower", "One Financial Plaza": "one-financial", "Empire State Building": "empire-state",
+  "Salesforce Tower": "salesforce", "Willis Tower": "willis", "30 Hudson Yards": "hudson-yards", "One World Trade Center": "one-wtc",
+  "Transamerica Pyramid": "transamerica", "One Peachtree Center": "peachtree", "Two Union Square": "union-square", "200 Berkeley Street": "200-berkeley",
+}
+
+function parseRsf(v: string) {
+  const n = parseFloat(v)
+  return /M/i.test(v) ? n * 1_000_000 : /K/i.test(v) ? n * 1_000 : n
+}
+
+/** Buildings, rentable size, available sf and vacancy for a set of assets, from the same numbers the overview pages show. */
+export function assetStats(assetNames: string[]) {
+  const names = [...new Set(assetNames)]
+  let size = 0
+  let available = 0
+  for (const name of names) {
+    const k = ASSET_KPIS[ASSET_IDS[name] ?? ""]
+    if (!k) continue
+    const rsf = parseRsf(k.rsf)
+    size += rsf
+    available += rsf * (1 - k.occupancy / 100)
+  }
+  return { buildings: names.length, size, available, vacancy: size > 0 ? (available / size) * 100 : 0 }
 }
