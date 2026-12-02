@@ -409,14 +409,7 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
         <TenantClickContext.Provider value={onTenantClick}>
         <TenantCommentsContext.Provider value={commentsValue}>
         <DataTable
-          columns={COLUMNS}
-          data={rows}
-          initialSorting={[{ id: "revenuePsfMo", desc: true }]}
-          enableColumnFilters={false}
-          enableColumnPinning
-          pageSize={15}
-          pageSizeOptions={[15, 30, 50]}
-          emptyMessage="No tenants match these filters."
+          data={{ columns: COLUMNS, rows, initialSorting: [{ id: "revenuePsfMo", desc: true }], pageSize: 15, pageSizeOptions: [15, 30, 50], emptyMessage: "No tenants match these filters.", features: { columnFilters: false, columnPinning: true } }}
         />
         </TenantCommentsContext.Provider>
         </TenantClickContext.Provider>

@@ -388,13 +388,13 @@ function StageTabs({ deals, selected, onSelect }: { deals: Deal[]; selected: str
   ]
   return (
     <Tabs value={value} onValueChange={v => onSelect(v === ALL_STAGES ? null : String(v))} className="mb-4">
-      <TabsList aria-label="Filter deals by stage" className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-lg border bg-muted/40 p-0 group-data-horizontal/tabs:h-auto">
+      <TabsList aria-label="Filter deals by stage" className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-t-lg rounded-b-none border-x border-t bg-muted/40 p-0 group-data-horizontal/tabs:h-auto">
         {tabs.map(t => (
           <TabsTrigger
             key={t.id}
             value={t.id}
             data-on={on(t.id)}
-            className="h-auto min-w-32 flex-col items-start gap-0 rounded-none border-0 border-l border-t-2 border-border px-5 py-3 text-left first:rounded-l-lg first:border-l-0 last:rounded-r-lg hover:bg-muted data-[on=true]:border-t-primary data-[on=true]:bg-card data-[on=true]:hover:bg-card data-active:bg-card data-active:shadow-none"
+            className="h-auto min-w-32 flex-col items-start gap-0 rounded-none border-0 border-b border-l border-t-2 border-border px-5 py-3 text-left first:rounded-tl-lg first:border-l-0 last:rounded-tr-lg hover:bg-muted data-[on=true]:border-b-card data-[on=true]:border-t-primary data-[on=true]:bg-card data-[on=true]:hover:bg-card data-active:bg-card data-active:shadow-none"
           >
             <span className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{t.label}</span>
             <span className="text-xl font-medium text-foreground">{fmtValue(t.list.reduce((a, d) => a + dealValue(d), 0))}</span>

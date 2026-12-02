@@ -325,13 +325,7 @@ export function DealMonitorCard({ deals, className }: {
       kpis={monitorKpis}
     >
       <DataTable
-        columns={columns}
-        data={all}
-        initialSorting={[{ id: "overBy", desc: true }]}
-        enablePagination={all.length > PAGE}
-        pageSize={PAGE}
-        pageSizeOptions={[5, 10, 25]}
-        enableExpanding
+        data={{ columns, rows: all, initialSorting: [{ id: "overBy", desc: true }], pageSize: PAGE, pageSizeOptions: [5, 10, 25], emptyMessage: "Nothing is past the peer mark this week.", features: { pagination: all.length > PAGE, expanding: true, globalFilter: false, columnVisibility: false, columnFilters: false } }}
         getRowCanExpand={() => true}
         renderSubComponent={({ row }) => {
           const r = row.original
@@ -353,10 +347,6 @@ export function DealMonitorCard({ deals, className }: {
             </div>
           )
         }}
-        enableGlobalFilter={false}
-        enableColumnVisibility={false}
-        enableColumnFilters={false}
-        emptyMessage="Nothing is past the peer mark this week."
       />
 
       <Dialog open={!!draftFor} onOpenChange={open => { if (!open) setDraftFor(null) }}>
@@ -610,19 +600,9 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
       {group === "stale" && (
         <>
           <DataTable
+            data={{ columns: staleColumns, rows: staleOpen, getRowId: r => r.id, initialSorting: [{ id: "idleDays", desc: true }], pageSize: PAGE, pageSizeOptions: [5, 10, 25], emptyMessage: "Nothing left to clean up.", features: { rowSelection: true, globalFilter: false, columnVisibility: false, columnFilters: false, pagination: staleOpen.length > PAGE } }}
             key={`${kept.length}-${closed.length}`}
-            columns={staleColumns}
-            data={staleOpen}
-            initialSorting={[{ id: "idleDays", desc: true }]}
-            enableRowSelection
-            onRowSelectionChange={rows => setSelected(rows.map(r => r.original))}
-            enableGlobalFilter={false}
-            enableColumnVisibility={false}
-            enableColumnFilters={false}
-            enablePagination={staleOpen.length > PAGE}
-            pageSize={PAGE}
-            pageSizeOptions={[5, 10, 25]}
-            emptyMessage="Nothing left to clean up."
+            onRowSelectionChange={(_ids, rows) => setSelected(rows.map(r => r.original))}
           />
         </>
       )}
@@ -630,13 +610,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
       {group === "duplicates" && (
         <>
           <DataTable
-            columns={dupeColumns}
-            data={dupes}
-            enableGlobalFilter={false}
-            enableColumnVisibility={false}
-            enableColumnFilters={false}
-            enablePagination={false}
-            emptyMessage="No likely duplicates."
+            data={{ columns: dupeColumns, rows: dupes, emptyMessage: "No likely duplicates.", features: { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false } }}
           />
           {dupes.length > 0 && <p className="text-xs text-muted-foreground">The deal you don't keep closes as Duplicate Deal through mass edit.</p>}
         </>
@@ -645,13 +619,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
       {group === "leases" && (
         <>
           <DataTable
-            columns={leaseColumns}
-            data={expired}
-            enableGlobalFilter={false}
-            enableColumnVisibility={false}
-            enableColumnFilters={false}
-            enablePagination={false}
-            emptyMessage="No expired leases still marked active."
+            data={{ columns: leaseColumns, rows: expired, emptyMessage: "No expired leases still marked active.", features: { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false } }}
           />
           {expired.length > 0 && <p className="text-xs text-muted-foreground">Marking a status opens the lease so you can change it there.</p>}
         </>

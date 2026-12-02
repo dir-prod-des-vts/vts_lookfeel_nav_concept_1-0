@@ -1,8 +1,12 @@
-import * as React from "react"
+"use no memo";
+// TanStack Table keeps the same table, column and row objects while their state changes, so the
+// React Compiler would cache these components and leave inputs and labels stale.
+
 import {
   flexRender,
   getCoreRowModel,
   getExpandedRowModel,
+  getFacetedMinMaxValues,
   getFacetedRowModel,
   getFacetedUniqueValues,
   getFilteredRowModel,
@@ -11,208 +15,492 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
-  type ColumnFiltersState,
-  type ColumnOrderState,
-  type ExpandedState,
-  type GroupingState,
+  type ColumnPinningState,
+  type FilterFnOption,
   type Row,
-  type RowPinningState,
-  type RowSelectionState,
   type SortingState,
-  type VisibilityState,
-} from "@tanstack/react-table"
-import { ChevronDown, ChevronRight, Pin, PinOff } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+  type Table as TableInstance,
+} from "@tanstack/react-table";
+import { columnClasses, pinnedEdge } from "./column-sizing";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  defaultFilterFn,
+  type DataTableColumnMeta,
+} from "./data-table-column-filter";
+import { DataTableEmptyState } from "./data-table-empty-state";
+import { DataTableErrorState } from "./data-table-error-state";
+import { DataTableHeader } from "./data-table-header";
+import { DataTableLoadingState } from "./data-table-loading-state";
+import { DataTablePagination } from "./data-table-pagination";
+import { DataTableToolbar } from "./data-table-toolbar";
+import { FIXED_LEFT_COLUMN_IDS } from "./types";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { DataTableToolbar } from "./data-table-toolbar"
-import { DataTablePagination } from "./data-table-pagination"
-import { DataTableEmptyState } from "./data-table-empty-state"
-import { DataTableLoadingState } from "./data-table-loading-state"
-import { FIXED_LEFT_COLUMN_IDS } from "./types"
-import type { DataTableProps } from "./types"
+  useDataTableState,
+  type DataTableState,
+} from "./use-data-table-state";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import * as React from "react";
 
-function getPinStyles(
-  isPinned: false | "left" | "right",
-  left: number,
-  right: number
-): React.CSSProperties | undefined {
-  if (!isPinned) return undefined
-  return isPinned === "left" ? { left } : { right }
+const MESSAGES = {
+  selectAll: "Select all",
+  selectRow: "Select row",
+  collapseRow: "Collapse row",
+  expandRow: "Expand row",
+  noFilter: "No filter for this column",
+  expandColumn: "Expand",
+  groupCount: (count: number) => `(${count})`,
+  resizeColumn: "Resize column",
+  scrollRegion: "Table",
+};
+
+// Padding for a tree row's expand cell by depth: 0.5rem, then 1.25rem more per level.
+const INDENT = ["ps-2", "ps-7", "ps-12", "ps-17", "ps-22", "ps-27"];
+const DEFAULT_FEATURES: DataTableFeatures = {};
+const DEFAULT_SORTING: SortingState = [];
+const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 50];
+const FIXED_LEFT: readonly string[] = FIXED_LEFT_COLUMN_IDS;
+
+/** Warnings already shown this session, so each one appears once. */
+const warned = new Set<string>();
+
+/**
+ * Development only. A server-driven table only has the loaded page, so a select or multi-select
+ * filter with no `meta.options` would offer just that page's values. Names those columns.
+ */
+function useMissingOptionsWarning<TData>(columns: ColumnDef<TData, unknown>[], active: boolean) {
+  const missing = import.meta.env.DEV && active ? columnsMissingOptions(columns) : "";
+  React.useEffect(() => {
+    if (!missing || warned.has(missing)) return;
+    warned.add(missing);
+    console.warn(
+      `[DataTable] Server-driven table: select filters on ${missing} have no meta.options, so ` +
+        "they offer only the values on the loaded page. Pass every value in meta.options.",
+    );
+  }, [missing]);
 }
 
-type CellKey = string // `${rowId}:${colId}`
+function columnsMissingOptions<TData>(columns: ColumnDef<TData, unknown>[]) {
+  return columns
+    .filter((column) => {
+      const meta = column.meta as DataTableColumnMeta | undefined;
+      const select = meta?.filter === "select" || meta?.filter === "multiSelect";
+      return select && !meta?.options && column.enableColumnFilter !== false;
+    })
+    .map((column) => {
+      const meta = column.meta as DataTableColumnMeta | undefined;
+      const id = "accessorKey" in column ? String(column.accessorKey) : column.id;
+      return `"${meta?.label ?? id}"`;
+    })
+    .join(", ");
+}
 
-export function DataTable<TData>({
-  columns,
-  data,
-  loading = false,
-  error,
-  enableRowSelection = false,
-  enableMultiRowSelection = true,
-  enableColumnVisibility = true,
-  enableGlobalFilter = true,
-  enablePagination = true,
-  enableSorting = true,
-  enableColumnFilters = true,
-  enableExpanding = false,
-  enableColumnResizing = false,
-  enableColumnPinning = false,
-  enableColumnOrdering = false,
-  enableRowPinning = false,
-  enableGrouping = false,
-  enableFaceting = false,
-  enableCellSelection = false,
-  initialSorting = [],
-  initialColumnVisibility = {},
-  pageSize: initialPageSize = 10,
-  pageSizeOptions = [10, 20, 30, 50],
-  onRowSelectionChange,
-  onRowClick,
-  isRowClickable,
-  getRowLabel,
-  getRowCanExpand,
-  renderSubComponent,
-  emptyMessage,
-  toolbar,
-}: DataTableProps<TData>) {
-  const [sorting, setSorting] = React.useState<SortingState>(initialSorting)
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(initialColumnVisibility)
-  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
-  const [globalFilter, setGlobalFilter] = React.useState("")
-  const [expanded, setExpanded] = React.useState<ExpandedState>({})
-  const [columnOrder, setColumnOrder] = React.useState<ColumnOrderState>([])
-  const [grouping, setGrouping] = React.useState<GroupingState>([])
-  const [rowPinning, setRowPinning] = React.useState<RowPinningState>({ top: [], bottom: [] })
-  const [selectedCells, setSelectedCells] = React.useState<Set<CellKey>>(new Set())
-  const [lastSelectedCell, setLastSelectedCell] = React.useState<{ rowIdx: number; colIdx: number } | null>(null)
+/**
+ * Left-pinned columns draw before everything else, so a column pinned left would push the
+ * selection and expand columns aside and leave them to scroll away. While any column is pinned
+ * left, pin those two first. Ids the table doesn't have are ignored by TanStack.
+ *
+ * With nothing else pinned left the pinning is returned as it was given, so an app can still pin
+ * the selection column on its own.
+ */
+function pinFixedLeft(pinning: ColumnPinningState): ColumnPinningState {
+  const others = (pinning.left ?? []).filter((id) => !FIXED_LEFT.includes(id));
+  if (!others.length) return pinning;
+  return { ...pinning, left: [...FIXED_LEFT, ...others] };
+}
 
-  const selectionColumn: ColumnDef<TData, unknown> = {
+// These take primitives, not the TanStack table/row objects: those keep their identity while their
+// state changes, so a memoised component keyed on them would never re-render.
+function SelectCheckbox({
+  checked,
+  disabled,
+  onCheckedChange,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <Checkbox
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={(value) => onCheckedChange(!!value)}
+      aria-label={label}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
+
+function ExpandButton({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-6"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      aria-label={expanded ? MESSAGES.collapseRow : MESSAGES.expandRow}
+    >
+      {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+    </Button>
+  );
+}
+
+function createSelectionColumn<TData>(acrossPages: boolean): ColumnDef<TData, unknown> {
+  return {
     id: "__select__",
     header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+      <SelectCheckbox
+        checked={acrossPages ? table.getIsAllRowsSelected() : table.getIsAllPageRowsSelected()}
+        onCheckedChange={(value) =>
+          acrossPages ? table.toggleAllRowsSelected(value) : table.toggleAllPageRowsSelected(value)
+        }
+        label={MESSAGES.selectAll}
       />
     ),
     cell: ({ row }) => (
-      <Checkbox
+      <SelectCheckbox
         checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-        onClick={(e) => e.stopPropagation()}
+        disabled={!row.getCanSelect()}
+        onCheckedChange={(value) => row.toggleSelected(value)}
+        label={MESSAGES.selectRow}
       />
     ),
     enableSorting: false,
     enableHiding: false,
+    // Pinned along with the first left-pinned column (see `pinFixedLeft`), never on its own.
+    enablePinning: false,
     size: 36,
-  }
+  };
+}
 
-  const expandColumn: ColumnDef<TData, unknown> = {
+function createExpandColumn<TData>(): ColumnDef<TData, unknown> {
+  return {
     id: "__expand__",
-    header: () => null,
+    header: () => <span className="sr-only">{MESSAGES.expandColumn}</span>,
     cell: ({ row }) =>
       row.getCanExpand() ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-6"
-          onClick={(e) => {
-            e.stopPropagation()
-            row.toggleExpanded()
-          }}
-          aria-label={row.getIsExpanded() ? "Collapse row" : "Expand row"}
-        >
-          {row.getIsExpanded() ? (
-            <ChevronDown className="size-3.5" />
-          ) : (
-            <ChevronRight className="size-3.5" />
-          )}
-        </Button>
+        <ExpandButton expanded={row.getIsExpanded()} onToggle={() => row.toggleExpanded()} />
       ) : null,
     enableSorting: false,
     enableHiding: false,
+    // Pinned along with the first left-pinned column (see `pinFixedLeft`), never on its own.
+    enablePinning: false,
     size: 36,
+  };
+}
+
+/** `meta.colSpan` on a column: how many columns this column's cell spans in a given row. */
+type ColSpanMeta<TData> = { colSpan?: (row: Row<TData>) => number };
+
+/**
+ * For one row: the span of each cell that spans more than one column, and the cells those spans
+ * cover, which aren't rendered. A span is clamped to whole columns, and stops at the end of its
+ * pin group (left-pinned, scrolling or right-pinned), so a sticky cell never covers columns that
+ * scroll.
+ */
+function rowSpans<TData>(row: Row<TData>) {
+  const spans = new Map<string, number>();
+  const covered = new Set<string>();
+  const groups = [
+    row.getLeftVisibleCells(),
+    row.getCenterVisibleCells(),
+    row.getRightVisibleCells(),
+  ];
+  for (const group of groups) {
+    for (let i = 0; i < group.length; i++) {
+      const cell = group[i]!;
+      if (covered.has(cell.id)) continue;
+      const wanted = (cell.column.columnDef.meta as ColSpanMeta<TData> | undefined)?.colSpan?.(row);
+      const span = Number.isFinite(wanted) ? Math.min(Math.floor(wanted!), group.length - i) : 1;
+      if (span < 2) continue;
+      spans.set(cell.id, span);
+      for (let j = 1; j < span; j++) covered.add(group[i + j]!.id);
+    }
   }
+  return { spans, covered };
+}
+
+type CellKey = string; // `${rowId}:${colId}`
+
+// Everything an app needs to type a table is re-exported here, so it imports from one place.
+// Helper files in this folder are `.tsx` on purpose: `blocks/*` in package.json maps `.tsx` only,
+// so a `.ts` file couldn't be imported by package path, from here or from an app.
+export type { ColumnDef, Row, SortingState, TableInstance };
+export type { DataTableState } from "./use-data-table-state";
+export {
+  DataTableColumnFilter,
+  dateRangeFilterFn,
+  multiSelectFilterFn,
+  type DataTableColumnMeta,
+  type DataTableFilterType,
+} from "./data-table-column-filter";
+
+/** Optional table capabilities. Everything defaults to off except search, column menu, sorting, filters and pagination. */
+export interface DataTableFeatures {
+  // Row features
+  rowSelection?: boolean;
+  multiRowSelection?: boolean;
+  /** Header checkbox selects every row across all pages, not just the current page. */
+  selectAcrossPages?: boolean;
+  /** Rows with sub-rows (see `getSubRows`) and detail panels can be expanded. */
+  expanding?: boolean;
+  rowPinning?: boolean;
+  grouping?: boolean;
+  // Column features
+  columnVisibility?: boolean;
+  columnPinning?: boolean;
+  columnOrdering?: boolean;
+  columnResizing?: boolean;
+  columnFilters?: boolean;
+  // Table features
+  globalFilter?: boolean;
+  pagination?: boolean;
+  sorting?: boolean;
+  /** Sort by several columns at once: shift-click an Asc or Desc item in the header menu. */
+  multiSort?: boolean;
+  faceting?: boolean;
+  cellSelection?: boolean;
+}
+
+/** Turn these on when your server, not the browser, does the work. */
+export interface DataTableManual {
+  pagination?: boolean;
+  sorting?: boolean;
+  filtering?: boolean;
+}
+
+/** View-model for the table: what to show, and how. */
+export interface DataTableData<TData> {
+  columns: ColumnDef<TData, unknown>[];
+  rows: TData[];
+  /** Shown instead of the rows when set. */
+  error?: string;
+  /** Overrides the default empty-state title. */
+  emptyMessage?: string;
+  features?: DataTableFeatures;
+  /**
+   * A stable id for each row. Selection and pinned rows are keyed by it, so set it whenever rows
+   * can reorder or reload. Without it, rows are keyed by their position in `rows`.
+   */
+  getRowId?: (row: TData, index: number) => string;
+  /** Child rows, for tree data. Needs `features.expanding` to show the expand button. */
+  getSubRows?: (row: TData, index: number) => TData[] | undefined;
+  /** Which rows can be selected. Rows that return false get a disabled checkbox. */
+  canSelectRow?: (row: TData) => boolean;
+
+  /** Parts of the table's state you own. Each one you pass is controlled by you. */
+  state?: Partial<DataTableState>;
+  /** Where the table's own state starts. */
+  initialState?: Partial<DataTableState>;
+  /** Shorthand for `initialState.sorting`. */
+  initialSorting?: SortingState;
+
+  pageSize?: number;
+  pageSizeOptions?: number[];
+  /** Let your server sort, filter or page the rows. The table then shows `rows` as given. */
+  manual?: DataTableManual;
+  /** Total pages, when `manual.pagination` is on and you don't pass `rowCount`. */
+  pageCount?: number;
+  /** Total rows across all pages, when `manual.pagination` is on. */
+  rowCount?: number;
+
+  /** Overrides how the global search matches. Defaults to "includes text". */
+  globalFilterFn?: FilterFnOption<TData>;
+  /** Go back to page 1 when sorting or filters change. On unless you turn it off. */
+  autoResetPageIndex?: boolean;
+  /** Text direction, so column resizing drags the right way in right-to-left layouts. */
+  direction?: "ltr" | "rtl";
+
+  /**
+   * New rows are on their way (a refetch, a page or filter change). The current rows stay, dimmed,
+   * instead of being swapped for the skeleton.
+   */
+  refreshing?: boolean;
+  /**
+   * How long the search box and the text and range filters wait after the last keystroke before
+   * applying. Defaults to 300ms when `manual.filtering` is on, so a server isn't asked on every
+   * key, and 0 otherwise. Enter and Clear always apply at once.
+   */
+  filterDebounceMs?: number;
+}
+
+export interface DataTableProps<TData> {
+  data: DataTableData<TData>;
+  /** Called with the full state after every change, including the parts you control. */
+  onStateChange?: (state: DataTableState) => void;
+  /**
+   * Called when the selection changes, with the ids of every selected row (from `getRowId`) and
+   * the row objects of those that are loaded. On a server-driven table rows chosen on other pages
+   * appear in `ids` only, so act on `ids`.
+   */
+  onRowSelectionChange?: (ids: string[], loadedRows: Row<TData>[]) => void;
+  /** Rows are expandable only when `features.expanding` is on and this returns true. */
+  getRowCanExpand?: (row: Row<TData>) => boolean;
+  renderSubComponent?: (props: { row: Row<TData> }) => React.ReactNode;
+  /** Slot rendered in the toolbar, after the built-in controls. */
+  toolbar?: (table: TableInstance<TData>) => React.ReactNode;
+  /** Prototype addition. Makes rows open something on click or Enter. Clicks on buttons and links inside the row are ignored. */
+  onRowClick?: (row: TData) => void;
+  /** Prototype addition. Limits which rows are clickable when `onRowClick` is set. Defaults to all rows. */
+  isRowClickable?: (row: TData) => boolean;
+  /** Prototype addition. Accessible name for a clickable row, e.g. "Open Amazon deal at Willis Tower". */
+  getRowLabel?: (row: TData) => string;
+}
+
+export function DataTable<TData>({
+  data: view,
+  onStateChange,
+  onRowSelectionChange,
+  getRowCanExpand,
+  renderSubComponent,
+  toolbar,
+  onRowClick,
+  isRowClickable,
+  getRowLabel,
+}: DataTableProps<TData>) {
+  const {
+    columns,
+    rows: data,
+    error,
+    emptyMessage,
+    features = DEFAULT_FEATURES,
+    getRowId,
+    getSubRows,
+    canSelectRow,
+    state: controlledState,
+    initialState,
+    initialSorting = DEFAULT_SORTING,
+    pageSize: defaultPageSize = 10,
+    pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+    manual,
+    pageCount,
+    rowCount,
+    globalFilterFn = "includesString",
+    autoResetPageIndex,
+    direction,
+    refreshing = false,
+    filterDebounceMs = manual?.filtering ? 300 : 0,
+  } = view;
+  const {
+    rowSelection: enableRowSelection = false,
+    multiRowSelection: enableMultiRowSelection = true,
+    selectAcrossPages = false,
+    columnVisibility: enableColumnVisibility = true,
+    globalFilter: enableGlobalFilter = true,
+    pagination: enablePagination = true,
+    sorting: enableSorting = true,
+    multiSort: enableMultiSort = false,
+    columnFilters: enableColumnFilters = true,
+    expanding: enableExpanding = false,
+    columnResizing: enableColumnResizing = false,
+    columnPinning: enableColumnPinning = false,
+    columnOrdering: enableColumnOrdering = false,
+    rowPinning: enableRowPinning = false,
+    grouping: enableGrouping = false,
+    faceting: enableFaceting = false,
+    cellSelection: enableCellSelection = false,
+  } = features;
+
+  useMissingOptionsWarning(
+    columns,
+    enableColumnFilters && !!(manual?.filtering || manual?.pagination),
+  );
+
+  const pageSize = initialState?.pagination?.pageSize ?? defaultPageSize;
+  const { state, setters } = useDataTableState({
+    initial: { sorting: initialSorting, ...initialState },
+    pageSize,
+    controlled: controlledState,
+    onStateChange,
+    autoResetPage: autoResetPageIndex,
+  });
+  const [selectedCells, setSelectedCells] = React.useState<Set<CellKey>>(new Set());
+  // Where a shift-click range starts. Held by id, not position, so it still points at the same
+  // cell after rows are pinned, sorted or paged.
+  const [anchorCell, setAnchorCell] = React.useState<{ rowId: string; columnId: string } | null>(
+    null,
+  );
 
   const allColumns = React.useMemo<ColumnDef<TData, unknown>[]>(() => {
-    const cols: ColumnDef<TData, unknown>[] = []
-    if (enableRowSelection) cols.push(selectionColumn)
-    if (enableExpanding) cols.push(expandColumn)
-    return [...cols, ...columns]
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns, enableRowSelection, enableExpanding])
+    const cols: ColumnDef<TData, unknown>[] = [];
+    if (enableRowSelection) cols.push(createSelectionColumn<TData>(selectAcrossPages));
+    if (enableExpanding) cols.push(createExpandColumn<TData>());
+    // A column that asks for a filter type gets the matching filter function unless it sets one.
+    const withFilters = columns.map((column) => {
+      const type = (column.meta as DataTableColumnMeta | undefined)?.filter;
+      const filterFn = defaultFilterFn(type);
+      return filterFn && !column.filterFn ? ({ ...column, filterFn } as ColumnDef<TData, unknown>) : column;
+    });
+    return [...cols, ...withFilters];
+  }, [columns, enableRowSelection, enableExpanding, selectAcrossPages]);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // A new pinning object every render would make TanStack rebuild the headers and every row's cells.
+  const columnPinning = React.useMemo(
+    () => pinFixedLeft(state.columnPinning),
+    [state.columnPinning],
+  );
+
+  // This component opts out of the React Compiler ("use no memo"), which is what the rule asks for.
+  // oxlint-disable-next-line react/incompatible-library
   const table = useReactTable<TData>({
     data,
-    columns: allColumns as ColumnDef<TData, any>[],
-    state: {
-      sorting,
-      columnFilters,
-      columnVisibility,
-      rowSelection,
-      globalFilter,
-      expanded,
-      columnOrder,
-      grouping,
-      rowPinning,
-    },
-    enableRowSelection,
+    columns: allColumns,
+    state: { ...state, columnPinning },
+    getRowId,
+    getSubRows,
+    enableRowPinning,
+    enableRowSelection: canSelectRow ? (row) => canSelectRow(row.original) : enableRowSelection,
     enableMultiRowSelection,
     enableSorting,
+    enableMultiSort,
     enableColumnFilters,
     enableColumnResizing,
     enableColumnPinning,
     enableGrouping,
+    enableExpanding,
+    // Off, `column.getCanHide()` is false everywhere, so no "Hide" item shows in a header menu.
+    enableHiding: enableColumnVisibility,
     columnResizeMode: enableColumnResizing ? "onChange" : undefined,
+    columnResizeDirection: direction,
     getRowCanExpand: getRowCanExpand as ((row: Row<TData>) => boolean) | undefined,
-    onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
-    onColumnVisibilityChange: setColumnVisibility,
+    manualPagination: manual?.pagination,
+    manualSorting: manual?.sorting,
+    manualFiltering: manual?.filtering,
+    pageCount,
+    rowCount,
+    // The state hook resets the page on sort, filter and grouping changes. TanStack's own reset also
+    // fires whenever `rows` is a new array, which an app mapping API data each render always passes.
+    autoResetPageIndex: false,
+    globalFilterFn,
+    onSortingChange: setters.sorting,
+    onColumnFiltersChange: setters.columnFilters,
+    onGlobalFilterChange: setters.globalFilter,
+    onColumnVisibilityChange: setters.columnVisibility,
+    onColumnOrderChange: setters.columnOrder,
+    onColumnPinningChange: setters.columnPinning,
+    onColumnSizingChange: setters.columnSizing,
+    onExpandedChange: setters.expanded,
+    onGroupingChange: setters.grouping,
+    onRowPinningChange: setters.rowPinning,
+    onPaginationChange: setters.pagination,
     onRowSelectionChange: (updater) => {
-      setRowSelection(updater)
+      const next = typeof updater === "function" ? updater(state.rowSelection) : updater;
+      setters.rowSelection(next);
       if (onRowSelectionChange) {
-        const next =
-          typeof updater === "function" ? updater(rowSelection) : updater
-        const selectedRows = Object.keys(next)
-          .filter((k) => next[k])
-          .map((k) => table.getRowModel().rowsById[k])
-          .filter(Boolean) as Row<TData>[]
-        onRowSelectionChange(selectedRows)
+        const ids = Object.keys(next).filter((id) => next[id]);
+        // Only loaded rows have a row object: on a server table, rows chosen on other pages don't.
+        const { rowsById } = table.getCoreRowModel();
+        const loaded = ids.map((id) => rowsById[id]).filter((row): row is Row<TData> => !!row);
+        onRowSelectionChange(ids, loaded);
       }
     },
-    onGlobalFilterChange: setGlobalFilter,
-    onExpandedChange: setExpanded,
-    onColumnOrderChange: (updater) => {
-      setColumnOrder((old) => {
-        const next = typeof updater === "function" ? updater(old) : updater
-        const fixed = next.filter((id) => (FIXED_LEFT_COLUMN_IDS as readonly string[]).includes(id))
-        const rest = next.filter((id) => !(FIXED_LEFT_COLUMN_IDS as readonly string[]).includes(id))
-        return [...fixed, ...rest]
-      })
-    },
-    onGroupingChange: setGrouping,
-    onRowPinningChange: setRowPinning,
-    globalFilterFn: "includesString",
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -223,195 +511,186 @@ export function DataTable<TData>({
       ? {
           getFacetedRowModel: getFacetedRowModel(),
           getFacetedUniqueValues: getFacetedUniqueValues(),
+          getFacetedMinMaxValues: getFacetedMinMaxValues(),
         }
       : {}),
-    initialState: {
-      pagination: { pageSize: initialPageSize },
-    },
-  })
+  });
 
-  const isFiltered =
-    table.getState().columnFilters.length > 0 || !!globalFilter
+  // If the rows shrink (a refetch, a deleted row), the current page can end up past the last one.
+  const totalPages = table.getPageCount();
+  const pageIndex = state.pagination.pageIndex;
+  React.useEffect(() => {
+    if (enablePagination && totalPages > 0 && pageIndex > totalPages - 1) {
+      table.setPageIndex(totalPages - 1);
+    }
+  }, [enablePagination, totalPages, pageIndex, table]);
+
+  const isFiltered = state.columnFilters.length > 0 || !!state.globalFilter;
+
+  const topRows = enableRowPinning ? (table.getTopRows() as Row<TData>[]) : ([] as Row<TData>[]);
+  const bottomRows = enableRowPinning
+    ? (table.getBottomRows() as Row<TData>[])
+    : ([] as Row<TData>[]);
+  const centerRows = enableRowPinning
+    ? (table.getCenterRows() as Row<TData>[])
+    : (table.getRowModel().rows as Row<TData>[]);
+  // Rows in the order they're drawn. Cell selection numbers rows by this order, not by
+  // `getRowModel()`, which keeps a pinned row at its unpinned position.
+  const displayRows = [...topRows, ...centerRows, ...bottomRows];
 
   // Cell selection helpers
-  function handleCellClick(
-    e: React.MouseEvent,
-    rowIdx: number,
-    colIdx: number,
-    cellKey: CellKey
-  ) {
-    if (!enableCellSelection) return
-    if (e.shiftKey && lastSelectedCell) {
-      // Range selection
-      const minRow = Math.min(lastSelectedCell.rowIdx, rowIdx)
-      const maxRow = Math.max(lastSelectedCell.rowIdx, rowIdx)
-      const minCol = Math.min(lastSelectedCell.colIdx, colIdx)
-      const maxCol = Math.max(lastSelectedCell.colIdx, colIdx)
-      const rows = table.getRowModel().rows
-      const newSelected = new Set<CellKey>()
+  function handleCellClick(e: React.MouseEvent, rowIdx: number, colIdx: number, cellKey: CellKey) {
+    if (!enableCellSelection) return;
+    const clicked = displayRows[rowIdx];
+    const anchorRow = anchorCell ? displayRows.findIndex((r) => r.id === anchorCell.rowId) : -1;
+    const anchorCol =
+      anchorCell && clicked
+        ? clicked.getVisibleCells().findIndex((c) => c.column.id === anchorCell.columnId)
+        : -1;
+    // A range needs its start still on screen; otherwise the click starts a new one.
+    if (e.shiftKey && anchorRow !== -1 && anchorCol !== -1) {
+      const minRow = Math.min(anchorRow, rowIdx);
+      const maxRow = Math.max(anchorRow, rowIdx);
+      const minCol = Math.min(anchorCol, colIdx);
+      const maxCol = Math.max(anchorCol, colIdx);
+      const newSelected = new Set<CellKey>();
       for (let r = minRow; r <= maxRow; r++) {
-        const row = rows[r]
-        if (!row) continue
-        const cells = row.getVisibleCells()
+        const row = displayRows[r];
+        if (!row) continue;
+        const cells = row.getVisibleCells();
         for (let c = minCol; c <= maxCol; c++) {
-          const cell = cells[c]
-          if (cell) newSelected.add(`${row.id}:${cell.column.id}`)
+          const cell = cells[c];
+          if (cell) newSelected.add(`${row.id}:${cell.column.id}`);
         }
       }
-      setSelectedCells(newSelected)
-    } else {
-      setSelectedCells(new Set([cellKey]))
-      setLastSelectedCell({ rowIdx, colIdx })
+      setSelectedCells(newSelected);
+      return;
     }
+    setSelectedCells(new Set([cellKey]));
+    const column = clicked?.getVisibleCells()[colIdx]?.column;
+    if (clicked && column) setAnchorCell({ rowId: clicked.id, columnId: column.id });
   }
 
   // Row render helpers for pinning
-  function renderRows(rows: Row<TData>[], extraClass?: string) {
+  /** `offset` is the number of rows drawn before these, so cell selection counts across groups. */
+  function renderRows(rows: Row<TData>[], offset: number, extraClass?: string) {
     return rows.map((row, i) => {
-      const clickable = Boolean(onRowClick) && (isRowClickable?.(row.original) ?? true)
+      const rowIdx = offset + i;
+      const { spans, covered } = rowSpans(row);
+      const visibleCells = row.getVisibleCells();
+      const clickable = Boolean(onRowClick) && (isRowClickable?.(row.original) ?? true);
       const open = (e: React.SyntheticEvent) => {
-        if ((e.target as HTMLElement).closest("button, a, input, [role=checkbox], [role=menuitem]")) return
-        onRowClick?.(row.original)
-      }
+        if ((e.target as HTMLElement).closest("button, a, input, [role=checkbox], [role=menuitem]"))
+          return;
+        onRowClick?.(row.original);
+      };
       return (
-      <React.Fragment key={row.id}>
-        <TableRow
-          data-state={row.getIsSelected() ? "selected" : undefined}
-          tabIndex={clickable ? 0 : undefined}
-          aria-label={clickable ? getRowLabel?.(row.original) : undefined}
-          onClick={clickable ? open : undefined}
-          onKeyDown={clickable ? e => { if (e.key === "Enter") open(e) } : undefined}
-          className={cn(
-            "transition-colors",
-            i > 0 || extraClass ? "border-t border-border/40" : "border-0",
-            row.getIsSelected() && "bg-primary/5",
-            clickable && "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
-            extraClass,
-          )}
-        >
-          {row.getVisibleCells().map((cell, cIdx) => {
-            const pinned = cell.column.getIsPinned()
-            const pinStyle = getPinStyles(
-              pinned,
-              cell.column.getStart("left"),
-              cell.column.getAfter("right")
-            )
-            const cellKey: CellKey = `${row.id}:${cell.column.id}`
-            const isCellSelected = enableCellSelection && selectedCells.has(cellKey)
+        <React.Fragment key={row.id}>
+          <TableRow
+            data-state={row.getIsSelected() ? "selected" : undefined}
+            tabIndex={clickable ? 0 : undefined}
+            aria-label={clickable ? getRowLabel?.(row.original) : undefined}
+            onClick={clickable ? open : undefined}
+            onKeyDown={
+              clickable
+                ? (e) => {
+                    if (e.key === "Enter") open(e);
+                  }
+                : undefined
+            }
+            className={cn(
+              "transition-colors",
+              i > 0 || extraClass ? "border-t border-border/40" : "border-0",
+              row.getIsSelected() && "bg-primary/5",
+              clickable &&
+                "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
+              extraClass,
+            )}
+          >
+            {visibleCells.map((cell, cIdx) => {
+              // Covered by a spanning cell to its left. `cIdx` still counts it, so cell selection
+              // keeps matching cells to their columns.
+              if (covered.has(cell.id)) return null;
+              const pinned = cell.column.getIsPinned();
+              const cellKey: CellKey = `${row.id}:${cell.column.id}`;
+              const isCellSelected = enableCellSelection && selectedCells.has(cellKey);
 
-            // Cell spanning via column meta
-            const colSpan = (cell.column.columnDef.meta as { colSpan?: (row: Row<TData>) => number } | undefined)?.colSpan?.(row)
+              const colSpan = spans.get(cell.id);
 
-            return (
-              <TableCell
-                key={cell.id}
-                colSpan={colSpan}
-                style={{
-                  ...((enableColumnResizing || !!pinned) ? { width: cell.column.getSize() } : {}),
-                  ...pinStyle,
-                }}
-                onClick={(e) => handleCellClick(e, i, cIdx, cellKey)}
-                className={cn(
-                  "px-3 py-2.5 text-sm",
-                  cell.column.id === "__select__" && "px-2",
-                  cell.column.id === "__expand__" && "px-2",
-                  pinned && "sticky z-10 bg-card",
-                  pinned === "left" && "shadow-[inset_-2px_0_0_0_var(--border)]",
-                  pinned === "right" && "shadow-[inset_2px_0_0_0_var(--border)]",
-                  isCellSelected && "bg-primary/10",
-                  enableCellSelection && "cursor-pointer select-none",
-                  // Grouped rows
-                  cell.getIsGrouped() && "font-medium",
-                  cell.getIsAggregated() && "text-muted-foreground text-xs",
-                  cell.getIsPlaceholder() && "opacity-0",
-                )}
-              >
-                {cell.getIsGrouped() ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto gap-1 px-0 py-0 font-medium hover:bg-transparent"
-                    onClick={(e) => { e.stopPropagation(); row.toggleExpanded() }}
-                  >
-                    {row.getIsExpanded() ? (
-                      <ChevronDown className="size-3.5" />
-                    ) : (
-                      <ChevronRight className="size-3.5" />
-                    )}
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      ({row.subRows.length})
-                    </span>
-                  </Button>
-                ) : cell.getIsAggregated() ? (
-                  flexRender(
-                    cell.column.columnDef.aggregatedCell ?? cell.column.columnDef.cell,
-                    cell.getContext()
-                  )
-                ) : cell.getIsPlaceholder() ? null : (
-                  flexRender(cell.column.columnDef.cell, cell.getContext())
-                )}
-              </TableCell>
-            )
-          })}
-          {enableRowPinning && (
-            <TableCell className="px-2 py-2.5 w-9">
-              {row.getIsPinned() ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-6 text-muted-foreground"
-                  onClick={() => row.pin(false)}
-                  aria-label="Unpin row"
+              return (
+                <TableCell
+                  key={cell.id}
+                  colSpan={colSpan}
+                  onClick={(e) => handleCellClick(e, rowIdx, cIdx, cellKey)}
+                  className={cn(
+                    "px-3 py-2.5 text-sm",
+                    cell.column.id === "__select__" && "px-2",
+                    cell.column.id === "__expand__" && [
+                      "pe-2",
+                      INDENT[Math.min(row.depth, INDENT.length - 1)],
+                    ],
+                    columnClasses(table, cell.column, enableColumnResizing, { width: !colSpan }),
+                    pinned && "sticky z-10 bg-card",
+                    // A spanning cell is checked against every column it covers.
+                    pinnedEdge(
+                      visibleCells.slice(cIdx, cIdx + (colSpan ?? 1)).map((c) => c.column),
+                    ),
+                    isCellSelected && "bg-primary/10",
+                    enableCellSelection && "cursor-pointer select-none",
+                    // Grouped rows
+                    cell.getIsGrouped() && "font-medium",
+                    row.getIsGrouped() && cell.getIsAggregated() && "text-muted-foreground text-xs",
+                    cell.getIsPlaceholder() && "opacity-0",
+                  )}
                 >
-                  <PinOff className="size-3.5" />
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-6 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                  onClick={() => row.pin("top")}
-                  aria-label="Pin row to top"
-                >
-                  <Pin className="size-3.5" />
-                </Button>
-              )}
-            </TableCell>
-          )}
-        </TableRow>
-        {row.getIsExpanded() && renderSubComponent && !row.getIsGrouped() && (
-          <TableRow className="border-t border-border/40 bg-muted/30 hover:bg-muted/30">
-            <TableCell
-              colSpan={row.getVisibleCells().length + (enableRowPinning ? 1 : 0)}
-              className="px-6 py-3"
-            >
-              {renderSubComponent({ row })}
-            </TableCell>
+                  {cell.getIsGrouped() ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto gap-1 px-0 py-0 font-medium hover:bg-transparent"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        row.toggleExpanded();
+                      }}
+                    >
+                      {row.getIsExpanded() ? (
+                        <ChevronDown className="size-3.5" />
+                      ) : (
+                        <ChevronRight className="size-3.5" />
+                      )}
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      <span className="text-muted-foreground ms-1 text-xs">
+                        {MESSAGES.groupCount(row.subRows.length)}
+                      </span>
+                    </Button>
+                  ) : row.getIsGrouped() && cell.getIsAggregated() ? (
+                    flexRender(
+                      cell.column.columnDef.aggregatedCell ?? cell.column.columnDef.cell,
+                      cell.getContext(),
+                    )
+                  ) : cell.getIsPlaceholder() ? null : (
+                    flexRender(cell.column.columnDef.cell, cell.getContext())
+                  )}
+                </TableCell>
+              );
+            })}
           </TableRow>
-        )}
-      </React.Fragment>
-      )
-    })
+          {row.getIsExpanded() && renderSubComponent && !row.getIsGrouped() && (
+            <TableRow className="border-border/40 bg-muted/30 hover:bg-muted/30 border-t">
+              <TableCell colSpan={row.getVisibleCells().length} className="px-6 py-3">
+                {renderSubComponent({ row })}
+              </TableCell>
+            </TableRow>
+          )}
+        </React.Fragment>
+      );
+    });
   }
 
-  const rightPinnedTotalSize = React.useMemo(() => {
-    if (!enableColumnPinning) return 0
-    const ids = table.getState().columnPinning.right ?? []
-    return ids.reduce((sum, id) => sum + (table.getColumn(id)?.getSize() ?? 0), 0)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enableColumnPinning, table.getState().columnPinning.right])
-
-  const topRows = enableRowPinning ? (table.getTopRows() as Row<TData>[]) : ([] as Row<TData>[])
-  const bottomRows = enableRowPinning ? (table.getBottomRows() as Row<TData>[]) : ([] as Row<TData>[])
-  const centerRows = enableRowPinning
-    ? (table.getCenterRows() as Row<TData>[])
-    : (table.getRowModel().rows as Row<TData>[])
-
-  const totalColSpan = allColumns.length + (enableRowPinning ? 1 : 0)
+  const totalColSpan = allColumns.length;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-slot="data-table" className="flex flex-col gap-3">
       {(enableGlobalFilter || enableColumnVisibility || toolbar) && (
         <DataTableToolbar
           table={table}
@@ -419,234 +698,99 @@ export function DataTable<TData>({
           enableColumnVisibility={enableColumnVisibility}
           enableColumnPinning={enableColumnPinning}
           enableColumnOrdering={enableColumnOrdering}
+          searchDebounceMs={filterDebounceMs}
         >
           {toolbar?.(table as import("@tanstack/react-table").Table<TData>)}
         </DataTableToolbar>
       )}
 
-      <div className="rounded-lg border border-border overflow-clip bg-card">
-        <div className="overflow-x-auto">
-          <Table style={{
-            ...(enableColumnResizing ? { width: table.getTotalSize() + (enableRowPinning ? 36 : 0) } : {}),
-            ...(rightPinnedTotalSize > 0 ? { marginRight: -rightPinnedTotalSize } : {}),
-          }}>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <React.Fragment key={headerGroup.id}>
-                  <TableRow className="border-b border-border/60 hover:bg-transparent bg-muted/40">
-                    {headerGroup.headers.map((header) => {
-                      const pinned = header.column.getIsPinned()
-                      const pinStyle = getPinStyles(
-                        pinned,
-                        header.column.getStart("left"),
-                        header.column.getAfter("right")
-                      )
-                      return (
-                        <TableHead
-                          key={header.id}
-                          colSpan={header.colSpan}
-                          style={{
-                            ...((enableColumnResizing || !!pinned) ? { width: header.getSize() } : {}),
-                            ...pinStyle,
-                          }}
-                          className={cn(
-                            "relative h-10 px-3 text-xs font-medium text-muted-foreground",
-                            header.column.id === "__select__" && "w-9 px-2",
-                            header.column.id === "__expand__" && "w-9 px-2",
-                            pinned && "sticky z-10 bg-pinned-header",
-                            pinned === "left" && "shadow-[inset_-2px_0_0_0_var(--border)]",
-                            pinned === "right" && "shadow-[inset_2px_0_0_0_var(--border)]",
-                          )}
-                        >
-                          {header.isPlaceholder
-                            ? null
-                            : flexRender(
-                                header.column.columnDef.header,
-                                header.getContext()
-                              )}
-                          {enableColumnResizing && header.column.getCanResize() && (
-                            <div
-                              onMouseDown={header.getResizeHandler()}
-                              onTouchStart={header.getResizeHandler()}
-                              onClick={(e) => e.stopPropagation()}
-                              className={cn(
-                                "absolute right-0 top-0 h-full w-4 cursor-col-resize select-none touch-none flex items-center justify-center group/resizer",
-                              )}
-                            >
-                              <div className={cn(
-                                "w-px h-4/5 bg-border opacity-0 group-hover/resizer:opacity-100 transition-opacity",
-                                header.column.getIsResizing() && "opacity-100 bg-primary w-0.5"
-                              )} />
-                            </div>
-                          )}
-                        </TableHead>
-                      )
-                    })}
-                    {enableRowPinning && <TableHead className="w-9" />}
-                  </TableRow>
-                  {/* Per-column filter row */}
-                  {enableColumnFilters && (
-                    <TableRow className="border-b border-border/40 hover:bg-transparent">
-                      {headerGroup.headers.map((header) => {
-                        const canFilter = header.column.getCanFilter()
-                        const facets = (() => {
-                          if (!enableFaceting) return undefined
-                          try {
-                            const f = header.column.getFacetedUniqueValues?.()
-                            return f instanceof Map ? f : undefined
-                          } catch {
-                            return undefined
-                          }
-                        })()
-                        const filterPinned = header.column.getIsPinned()
-                        const filterPinStyle = filterPinned
-                          ? {
-                              width: header.column.getSize(),
-                              [filterPinned === "left" ? "left" : "right"]:
-                                filterPinned === "left"
-                                  ? header.column.getStart("left")
-                                  : header.column.getAfter("right"),
-                            }
-                          : {}
-                        return (
-                          <TableHead
-                            key={`filter-${header.id}`}
-                            style={filterPinStyle}
-                            className={cn(
-                              "px-2 py-1 h-9",
-                              filterPinned && "sticky z-10 bg-pinned-header",
-                              filterPinned === "left" && "shadow-[inset_-2px_0_0_0_var(--border)]",
-                              filterPinned === "right" && "shadow-[inset_2px_0_0_0_var(--border)]",
-                            )}
-                          >
-                            {canFilter && !header.isPlaceholder && (
-                              header.column.id === "__select__" || header.column.id === "__expand__" ? null :
-                              <ColumnFilter column={header.column} facets={facets} />
-                            )}
-                          </TableHead>
-                        )
-                      })}
-                      {enableRowPinning && <TableHead className="w-9" />}
+      <div className="border-border bg-card overflow-clip rounded-lg border">
+        <Table
+          className={cn(
+            // Fill the card when few columns are shown; grow past it when the columns are wider.
+            enableColumnResizing && "w-max min-w-full",
+          )}
+          // A table wider than the card scrolls sideways, and keyboard users need to focus it to
+          // scroll. The card clips anything outside it, so the focus ring sits inside.
+          containerProps={{
+            tabIndex: 0,
+            role: "region",
+            "aria-label": MESSAGES.scrollRegion,
+            className:
+              "focus-visible:ring-ring/50 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          }}
+        >
+          <DataTableHeader
+            table={table}
+            enableColumnResizing={enableColumnResizing}
+            enableColumnFilters={enableColumnFilters}
+            enableFaceting={enableFaceting}
+            filterDebounceMs={filterDebounceMs}
+          />
+          <TableBody
+            aria-busy={refreshing || undefined}
+            className={cn("transition-opacity", refreshing && "opacity-50")}
+          >
+            {error ? (
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableCell colSpan={totalColSpan} className="p-0">
+                  <DataTableErrorState message={error} />
+                </TableCell>
+              </TableRow>
+            ) : centerRows.length === 0 && topRows.length === 0 ? (
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableCell colSpan={totalColSpan} className="p-0">
+                  <DataTableEmptyState message={emptyMessage} isFiltered={isFiltered} />
+                </TableCell>
+              </TableRow>
+            ) : (
+              <>
+                {topRows.length > 0 && (
+                  <>
+                    {renderRows(topRows, 0, "bg-primary/5 sticky top-0 z-1")}
+                    <TableRow className="border-border/60 border-t hover:bg-transparent">
+                      <TableCell colSpan={totalColSpan} className="h-0 p-0 py-0" />
                     </TableRow>
-                  )}
-                </React.Fragment>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow className="hover:bg-transparent border-0">
-                  <TableCell colSpan={totalColSpan} className="p-0">
-                    <DataTableLoadingState
-                      columns={totalColSpan}
-                      rows={initialPageSize > 8 ? 8 : initialPageSize}
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : error ? (
-                <TableRow className="hover:bg-transparent border-0">
-                  <TableCell
-                    colSpan={totalColSpan}
-                    className="py-16 text-center text-sm text-destructive"
-                  >
-                    {error}
-                  </TableCell>
-                </TableRow>
-              ) : centerRows.length === 0 && topRows.length === 0 ? (
-                <TableRow className="hover:bg-transparent border-0">
-                  <TableCell colSpan={totalColSpan} className="p-0">
-                    <DataTableEmptyState
-                      message={emptyMessage}
-                      isFiltered={isFiltered}
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                <>
-                  {topRows.length > 0 && (
-                    <>
-                      {renderRows(topRows, "bg-primary/5 sticky top-0 z-[1]")}
-                      <TableRow className="border-t border-border/60 hover:bg-transparent">
-                        <TableCell colSpan={totalColSpan} className="py-0 h-0 p-0" />
-                      </TableRow>
-                    </>
-                  )}
-                  {renderRows(centerRows)}
-                  {bottomRows.length > 0 && (
-                    <>
-                      <TableRow className="border-t border-border/60 hover:bg-transparent">
-                        <TableCell colSpan={totalColSpan} className="py-0 h-0 p-0" />
-                      </TableRow>
-                      {renderRows(bottomRows, "bg-muted/40 sticky bottom-0 z-[1]")}
-                    </>
-                  )}
-                </>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                  </>
+                )}
+                {renderRows(centerRows, topRows.length)}
+                {bottomRows.length > 0 && (
+                  <>
+                    <TableRow className="border-border/60 border-t hover:bg-transparent">
+                      <TableCell colSpan={totalColSpan} className="h-0 p-0 py-0" />
+                    </TableRow>
+                    {renderRows(
+                      bottomRows,
+                      topRows.length + centerRows.length,
+                      "bg-muted/40 sticky bottom-0 z-1",
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </TableBody>
+        </Table>
       </div>
 
-      {enablePagination && (
-        <DataTablePagination table={table} pageSizeOptions={pageSizeOptions} />
-      )}
+      {enablePagination && <DataTablePagination table={table} pageSizeOptions={pageSizeOptions} />}
     </div>
-  )
+  );
 }
 
-// Per-column filter input with optional facet hints
-function ColumnFilter<TData>({
-  column,
-  facets,
-}: {
-  column: import("@tanstack/react-table").Column<TData, unknown>
-  facets?: Map<unknown, number>
-}) {
-  const value = (column.getFilterValue() as string) ?? ""
-  const sortedFacets = React.useMemo(() => {
-    if (!facets || facets.size === 0) return []
-    return Array.from(facets.entries())
-      .sort((a, b) => (b[1] as number) - (a[1] as number))
-      .slice(0, 8)
-  }, [facets])
+interface DataTableSkeletonProps {
+  columns?: number;
+  rows?: number;
+}
 
-  const totalCount = React.useMemo(() => {
-    if (!facets) return 0
-    return Array.from(facets.values()).reduce((sum, n) => sum + (n as number), 0)
-  }, [facets])
-
-  if (facets && facets.size <= 10 && facets.size > 0) {
-    // Show a select-style filter for low-cardinality columns
-    return (
-      <Select
-        value={value || "__all__"}
-        onValueChange={(val) => column.setFilterValue(val === "__all__" ? undefined : val)}
-      >
-        <SelectTrigger className="h-7 w-full text-xs" aria-label={`Filter by ${column.id}`}>
-          <SelectValue>
-            {!value ? "All" : value}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__all__">
-            All {totalCount > 0 ? `(${totalCount})` : ""}
-          </SelectItem>
-          {sortedFacets.map(([v, count]) => (
-            <SelectItem key={String(v)} value={String(v)}>
-              {String(v)} ({count})
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    )
-  }
-
+function DataTableSkeleton({ columns, rows }: DataTableSkeletonProps) {
   return (
-    <Input
-      placeholder="Search"
-      value={value}
-      onChange={(e) => column.setFilterValue(e.target.value || undefined)}
-      className="h-7 text-xs"
-      aria-label={`Filter by ${column.id}`}
-    />
-  )
+    <div
+      data-slot="data-table-skeleton"
+      className="border-border bg-card overflow-clip rounded-lg border"
+    >
+      <DataTableLoadingState columns={columns} rows={rows} />
+    </div>
+  );
 }
+
+DataTable.Skeleton = DataTableSkeleton;

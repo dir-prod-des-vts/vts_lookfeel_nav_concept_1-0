@@ -19,7 +19,7 @@ import { dealTypeLabel } from "@/lib/tenant-intelligence"
 
 // Same tokens the tenant profile uses for inner cards and tables.
 const subCard = "rounded-xl border border-border bg-card p-4"
-const TABLE_PROPS = { enableColumnFilters: false, enableGlobalFilter: false, enableColumnVisibility: false, enablePagination: false } as const
+const TABLE_FEATURES = { columnFilters: false, globalFilter: false, columnVisibility: false, pagination: false } as const
 
 function colHeader<T>(title: string, right = false): ColumnDef<T>["header"] {
   return ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className={right ? "justify-end" : undefined} />
@@ -180,7 +180,9 @@ function RentTab({ d }: { d: BudgetDetail }) {
       <section className={cn(subCard, "flex flex-col gap-3")}>
         <InsightCardHeader icon={Wallet} title="Base rent" sub={`${d.baseRents.length} ${d.baseRents.length === 1 ? "period" : "periods"}, ${money(d.totals.baseRent)} over the term`} action={null} />
         <div className="hidden @xl:block">
-          <DataTable columns={columns} data={d.baseRents} {...TABLE_PROPS} />
+          <DataTable
+            data={{ columns, rows: d.baseRents, features: TABLE_FEATURES }}
+          />
         </div>
         <ul className="flex flex-col gap-2 @xl:hidden">
           {d.baseRents.map(r => (
@@ -346,7 +348,9 @@ function CashFlowTab({ d }: { d: BudgetDetail }) {
         { label: "NER", value: psf(d.ner), hint: "Per sf per year" },
       ]} />
       <div className="hidden @xl:block">
-        <DataTable columns={columns} data={d.years} {...TABLE_PROPS} />
+        <DataTable
+          data={{ columns, rows: d.years, features: TABLE_FEATURES }}
+        />
       </div>
       <ul className="flex flex-col gap-2 @xl:hidden">
         {d.years.map(y => (

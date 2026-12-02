@@ -1,16 +1,22 @@
-import * as React from "react"
-import type { Table } from "@tanstack/react-table"
-import { DataTableFilters } from "./data-table-filters"
-import { DataTableColumnVisibility } from "./data-table-column-visibility"
+"use no memo";
+// TanStack Table keeps the same table, column and row objects while their state changes, so the
+// React Compiler would cache these components and leave inputs and labels stale.
+
+import type { Table } from "@tanstack/react-table";
+import { DataTableColumnVisibility } from "./data-table-column-visibility";
+import { DataTableFilters } from "./data-table-filters";
+import * as React from "react";
 
 interface DataTableToolbarProps<TData> {
-  table: Table<TData>
-  enableGlobalFilter?: boolean
-  enableColumnVisibility?: boolean
-  enableColumnPinning?: boolean
-  enableColumnOrdering?: boolean
-  searchPlaceholder?: string
-  children?: React.ReactNode
+  table: Table<TData>;
+  enableGlobalFilter?: boolean;
+  enableColumnVisibility?: boolean;
+  enableColumnPinning?: boolean;
+  enableColumnOrdering?: boolean;
+  searchPlaceholder?: string;
+  /** Passed to the search box; see `DataTableFilters`. */
+  searchDebounceMs?: number;
+  children?: React.ReactNode;
 }
 
 export function DataTableToolbar<TData>({
@@ -20,13 +26,21 @@ export function DataTableToolbar<TData>({
   enableColumnPinning = false,
   enableColumnOrdering = false,
   searchPlaceholder,
+  searchDebounceMs,
   children,
 }: DataTableToolbarProps<TData>) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
+    <div
+      data-slot="data-table-toolbar"
+      className="flex flex-wrap items-center justify-between gap-2"
+    >
       <div className="flex flex-wrap items-center gap-2">
         {enableGlobalFilter && (
-          <DataTableFilters table={table} placeholder={searchPlaceholder} />
+          <DataTableFilters
+            table={table}
+            placeholder={searchPlaceholder}
+            debounceMs={searchDebounceMs}
+          />
         )}
         {children}
       </div>
@@ -40,5 +54,5 @@ export function DataTableToolbar<TData>({
         )}
       </div>
     </div>
-  )
+  );
 }

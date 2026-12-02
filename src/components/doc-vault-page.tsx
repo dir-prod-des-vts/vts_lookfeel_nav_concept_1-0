@@ -307,16 +307,10 @@ export function DocVaultPage({ className }: { className?: string }) {
           </ToggleGroup>
         </div>
         <DataTable
+          data={{ columns: scope === "tenant" ? tenantColumns : buildingColumns, rows, initialSorting: [{ id: "uploaded", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No documents match these filters.", features: { columnFilters: false } }}
           key={scope}
-          columns={scope === "tenant" ? tenantColumns : buildingColumns}
-          data={rows}
-          initialSorting={[{ id: "uploaded", desc: true }]}
-          enableColumnFilters={false}
           onRowClick={setViewing}
           getRowLabel={d => `Open ${d.filename}`}
-          pageSize={10}
-          pageSizeOptions={[10, 25, 50]}
-          emptyMessage="No documents match these filters."
         />
       </div>
 

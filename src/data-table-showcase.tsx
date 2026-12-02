@@ -251,13 +251,7 @@ function LoadingExample() {
         </Button>
       </div>
       <DataTable
-        columns={BASIC_COLUMNS}
-        data={loading ? [] : DATA.slice(0, 5)}
-        loading={loading}
-        enablePagination={false}
-        enableGlobalFilter={false}
-        enableColumnVisibility={false}
-        enableColumnFilters={false}
+        data={{ columns: BASIC_COLUMNS, rows: loading ? [] : DATA.slice(0, 5), features: { pagination: false, globalFilter: false, columnVisibility: false, columnFilters: false } }}
       />
     </div>
   )
@@ -359,21 +353,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={COLUMNS}
-              data={DATA}
-              initialSorting={[{ id: "tenant", desc: false }]}
-              enableRowSelection
-              enableMultiRowSelection
-              enableExpanding
-              enableRowPinning
-              enablePagination
-              enableColumnResizing
-              enableColumnPinning
-              enableColumnOrdering
-              enableColumnFilters
-              enableFaceting
-              pageSize={10}
-              pageSizeOptions={[5, 10, 20, 50]}
+              data={{ columns: COLUMNS, rows: DATA, initialSorting: [{ id: "tenant", desc: false }], pageSize: 10, pageSizeOptions: [5, 10, 20, 50], features: { rowSelection: true, multiRowSelection: true, expanding: true, rowPinning: true, pagination: true, columnResizing: true, columnPinning: true, columnOrdering: true, columnFilters: true, faceting: true } }}
               getRowCanExpand={(row) => row.original.subtenants.length > 0}
               renderSubComponent={({ row }) => <SubtenantsPanel row={row} />}
             />
@@ -387,13 +367,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={BASIC_COLUMNS}
-              data={DATA.slice(0, 6)}
-              enablePagination={false}
-              enableGlobalFilter={false}
-              enableColumnVisibility={false}
-              enableSorting={false}
-              enableColumnFilters={false}
+              data={{ columns: BASIC_COLUMNS, rows: DATA.slice(0, 6), features: { pagination: false, globalFilter: false, columnVisibility: false, sorting: false, columnFilters: false } }}
             />
           </div>
         </Section>
@@ -405,14 +379,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={COLUMNS}
-              data={DATA}
-              initialSorting={[{ id: "tenant", desc: false }]}
-              enablePagination={false}
-              enableRowSelection={false}
-              enableColumnFilters
-              enableFaceting
-              enableColumnResizing
+              data={{ columns: COLUMNS, rows: DATA, initialSorting: [{ id: "tenant", desc: false }], features: { pagination: false, rowSelection: false, columnFilters: true, faceting: true, columnResizing: true } }}
             />
           </div>
         </Section>
@@ -424,15 +391,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={COLUMNS}
-              data={DATA}
-              initialSorting={[{ id: "tenant", desc: false }]}
-              enablePagination
-              pageSize={5}
-              pageSizeOptions={[5, 10, 20]}
-              enableRowSelection={false}
-              enableColumnFilters={false}
-              enableColumnResizing
+              data={{ columns: COLUMNS, rows: DATA, initialSorting: [{ id: "tenant", desc: false }], pageSize: 5, pageSizeOptions: [5, 10, 20], features: { pagination: true, rowSelection: false, columnFilters: false, columnResizing: true } }}
             />
           </div>
         </Section>
@@ -444,17 +403,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={COLUMNS}
-              data={DATA}
-              initialSorting={[{ id: "tenant", desc: false }]}
-              enableColumnPinning
-              enableColumnOrdering
-              enableColumnResizing
-              enableColumnVisibility
-              enablePagination
-              pageSize={8}
-              enableRowSelection={false}
-              enableColumnFilters={false}
+              data={{ columns: COLUMNS, rows: DATA, initialSorting: [{ id: "tenant", desc: false }], pageSize: 8, features: { columnPinning: true, columnOrdering: true, columnResizing: true, columnVisibility: true, pagination: true, rowSelection: false, columnFilters: false } }}
             />
           </div>
         </Section>
@@ -466,20 +415,10 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={COLUMNS}
-              data={DATA}
-              initialSorting={[{ id: "tenant", desc: false }]}
-              enableRowSelection
-              enableMultiRowSelection
-              enableExpanding
-              enableRowPinning
-              enablePagination
-              pageSize={8}
+              data={{ columns: COLUMNS, rows: DATA, initialSorting: [{ id: "tenant", desc: false }], pageSize: 8, features: { rowSelection: true, multiRowSelection: true, expanding: true, rowPinning: true, pagination: true, columnFilters: false, columnResizing: true } }}
               getRowCanExpand={(row) => row.original.subtenants.length > 0}
               renderSubComponent={({ row }) => <SubtenantsPanel row={row} />}
-              onRowSelectionChange={(rows) => console.log("Selected:", rows.map(r => r.original.id))}
-              enableColumnFilters={false}
-              enableColumnResizing
+              onRowSelectionChange={(_ids, rows) => ((rows) => console.log("Selected:", rows.map(r => r.original.id)))(rows)}
             />
           </div>
         </Section>
@@ -491,15 +430,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={GROUPING_COLUMNS}
-              data={DATA}
-              initialSorting={[{ id: "tenant", desc: false }]}
-              enableGrouping
-              enableExpanding
-              enablePagination
-              pageSize={12}
-              enableColumnFilters={false}
-              enableColumnResizing
+              data={{ columns: GROUPING_COLUMNS, rows: DATA, initialSorting: [{ id: "tenant", desc: false }], pageSize: 12, features: { grouping: true, expanding: true, pagination: true, columnFilters: false, columnResizing: true } }}
               getRowCanExpand={(row) => row.getIsGrouped()}
             />
           </div>
@@ -512,14 +443,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={BASIC_COLUMNS}
-              data={DATA.slice(0, 10)}
-              enableCellSelection
-              enablePagination={false}
-              enableColumnFilters={false}
-              enableGlobalFilter={false}
-              enableColumnVisibility={false}
-              enableColumnResizing
+              data={{ columns: BASIC_COLUMNS, rows: DATA.slice(0, 10), features: { cellSelection: true, pagination: false, columnFilters: false, globalFilter: false, columnVisibility: false, columnResizing: true } }}
             />
           </div>
         </Section>
@@ -541,13 +465,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={BASIC_COLUMNS}
-              data={[]}
-              enablePagination={false}
-              enableGlobalFilter={false}
-              enableColumnVisibility={false}
-              enableColumnFilters={false}
-              emptyMessage="No leases found"
+              data={{ columns: BASIC_COLUMNS, rows: [], emptyMessage: "No leases found", features: { pagination: false, globalFilter: false, columnVisibility: false, columnFilters: false } }}
             />
           </div>
         </Section>
@@ -559,11 +477,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={BASIC_COLUMNS}
-              data={DATA.slice(0, 5)}
-              enablePagination={false}
-              enableColumnVisibility={false}
-              enableColumnFilters={false}
+              data={{ columns: BASIC_COLUMNS, rows: DATA.slice(0, 5), features: { pagination: false, columnVisibility: false, columnFilters: false } }}
             />
           </div>
         </Section>
@@ -575,13 +489,7 @@ function App() {
         >
           <div className="rounded-lg bg-card p-4">
             <DataTable
-              columns={BASIC_COLUMNS}
-              data={[]}
-              error="Failed to load lease data. Please try again."
-              enablePagination={false}
-              enableGlobalFilter={false}
-              enableColumnVisibility={false}
-              enableColumnFilters={false}
+              data={{ columns: BASIC_COLUMNS, rows: [], error: "Failed to load lease data. Please try again.", features: { pagination: false, globalFilter: false, columnVisibility: false, columnFilters: false } }}
             />
           </div>
         </Section>
