@@ -1,30 +1,33 @@
-import { SearchX } from "lucide-react"
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "@/components/ui/empty"
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import { SearchX } from "lucide-react";
+
+const MESSAGES = {
+  noData: "No data",
+  noResults: "No results match your filters",
+  adjustFilters: "Try adjusting your search or clearing filters",
+};
 
 interface DataTableEmptyStateProps {
-  message?: string
-  isFiltered?: boolean
+  message?: string;
+  isFiltered?: boolean;
 }
 
-export function DataTableEmptyState({
-  message,
-  isFiltered,
-}: DataTableEmptyStateProps) {
+export function DataTableEmptyState({ message, isFiltered }: DataTableEmptyStateProps) {
   return (
     <Empty className="border-none py-16">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <SearchX />
         </EmptyMedia>
-        <EmptyTitle>
-          {message ?? (isFiltered ? "No results match your filters" : "No data")}
-        </EmptyTitle>
-        {isFiltered && (
-          <EmptyDescription>
-            Try adjusting your search or clearing filters
-          </EmptyDescription>
-        )}
+        <EmptyTitle>{message ?? (isFiltered ? MESSAGES.noResults : MESSAGES.noData)}</EmptyTitle>
+        {isFiltered && <EmptyDescription>{MESSAGES.adjustFilters}</EmptyDescription>}
       </EmptyHeader>
     </Empty>
-  )
+  );
 }

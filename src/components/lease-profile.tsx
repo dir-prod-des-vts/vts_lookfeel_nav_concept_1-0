@@ -146,7 +146,9 @@ const dealCols: ColumnDef<DealRow, unknown>[] = [
 
 function Table<T>({ columns, data, empty }: { columns: ColumnDef<T, unknown>[]; data: T[]; empty: string }) {
   return (
-    <DataTable columns={columns} data={data} enableGlobalFilter={false} enableColumnVisibility={false} enableColumnFilters={false} enablePagination={false} emptyMessage={empty} />
+    <DataTable
+      data={{ columns, rows: data, emptyMessage: empty, features: { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false } }}
+    />
   )
 }
 

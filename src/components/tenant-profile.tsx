@@ -1351,8 +1351,9 @@ function DealsTable({ deals, dead, onDealClick }: { deals: Deal[]; dead: ReturnT
   ], [])
   return (
     <DataTable
-      columns={columns} data={rows} initialSorting={[{ id: "stage", desc: true }]} enablePagination={rows.length > 10} {...TABLE_PROPS}
-      onRowClick={r => r.deal && onDealClick(r.deal)} isRowClickable={r => Boolean(r.deal)}
+      data={{ columns, rows, initialSorting: [{ id: "stage", desc: true }], features: { ...TABLE_FEATURES, pagination: rows.length > 10 } }}
+      onRowClick={r => r.deal && onDealClick(r.deal)}
+      isRowClickable={r => Boolean(r.deal)}
       getRowLabel={r => `Open ${r.deal?.tenant} deal at ${r.deal?.asset}`}
     />
   )
@@ -1463,8 +1464,9 @@ function RequirementsTable({ requirements, onDealClick }: { requirements: Tenant
   ], [])
   return (
     <DataTable
-      columns={columns} data={requirements} initialSorting={[{ id: "size", desc: true }]} enablePagination={requirements.length > 10} {...TABLE_PROPS}
-      onRowClick={r => onDealClick(r.deal)} getRowLabel={r => `Open ${r.deal.tenant} deal at ${r.deal.asset}`}
+      data={{ columns, rows: requirements, initialSorting: [{ id: "size", desc: true }], features: { ...TABLE_FEATURES, pagination: requirements.length > 10 } }}
+      onRowClick={r => onDealClick(r.deal)}
+      getRowLabel={r => `Open ${r.deal.tenant} deal at ${r.deal.asset}`}
     />
   )
 }
@@ -1712,7 +1714,7 @@ function occupancyKey(q: string) {
   return `${y}-${qq}`
 }
 
-const TABLE_PROPS = { enableColumnFilters: false, enableGlobalFilter: false, enableColumnVisibility: false } as const
+const TABLE_FEATURES = { columnFilters: false, globalFilter: false, columnVisibility: false } as const
 
 function StackCell({ avatar, title, sub, note }: { avatar?: string; title: string; sub: string; note?: string }) {
   return (
@@ -1785,8 +1787,9 @@ function LeasesTable({ leases, insights, showTenant, onOpenLease }: { leases: Le
   ], [showTenant, insightFor, dealFor])
   return (
     <DataTable
-      columns={columns} data={leases} initialSorting={[{ id: "expiration", desc: false }]} enablePagination={leases.length > 10} {...TABLE_PROPS}
-      onRowClick={onOpenLease} getRowLabel={l => `Open abstract for ${l.asset}, ${leaseUnit(l)}`}
+      data={{ columns, rows: leases, initialSorting: [{ id: "expiration", desc: false }], features: { ...TABLE_FEATURES, pagination: leases.length > 10 } }}
+      onRowClick={onOpenLease}
+      getRowLabel={l => `Open abstract for ${l.asset}, ${leaseUnit(l)}`}
     />
   )
 }

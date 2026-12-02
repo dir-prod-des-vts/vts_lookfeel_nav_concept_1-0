@@ -517,24 +517,14 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
   return (
     <>
       <DataTable
-        columns={columns}
-        data={rows}
-        initialSorting={[{ id: "lastUpdated", desc: true }]}
-        initialColumnVisibility={{
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "lastUpdated", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: { columnVisibility: {
           dealType: false, floor: false, seekingSf: false, nerMonth: false, baseYear: false,
           baseMonth: false, totalBase: false, grossYear: false, grossMonth: false, encumbrances: true,
-        }}
-        enableRowSelection
-        enableExpanding
-        enableColumnFilters={false}
-        enableColumnOrdering
+        } } }}
         getRowCanExpand={row => Boolean(row.original.term)}
         renderSubComponent={({ row }) => <TermsRow deal={row.original} />}
         onRowClick={d => onDealClick?.(d, undefined)}
         getRowLabel={d => `Open ${d.tenant} deal at ${d.asset}`}
-        pageSize={10}
-        pageSizeOptions={[10, 25, 50]}
-        emptyMessage="No deals match your filters."
         toolbar={table => {
           tableRef.current = table
           return <BulkBar table={table} onOpen={openDialog} />

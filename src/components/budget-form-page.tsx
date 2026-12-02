@@ -26,7 +26,7 @@ import {
 // Fields, labels and options follow the viewthespace budget form (deals/forms/budget-form and financials/terms-tab).
 
 const subCard = "rounded-xl border border-border bg-card p-4"
-const TABLE_PROPS = { enableColumnFilters: false, enableGlobalFilter: false, enableColumnVisibility: false } as const
+const TABLE_FEATURES = { columnFilters: false, globalFilter: false, columnVisibility: false } as const
 
 type Opt<T extends string = string> = { value: T; label: string }
 type RentPeriod = "rsf/year" | "rsf/month" | "year" | "month"
@@ -779,7 +779,9 @@ function NetCashFlowCard({ result, area }: { result: ReturnType<typeof calculate
               </BarChart>
             </ChartContainer>
           )
-          : <DataTable columns={columns} data={rows} enablePagination={rows.length > 12} pageSize={12} {...TABLE_PROPS} />}
+          : <DataTable
+            data={{ columns, rows, pageSize: 12, features: { ...TABLE_FEATURES, pagination: rows.length > 12 } }}
+          />}
     </section>
   )
 }
