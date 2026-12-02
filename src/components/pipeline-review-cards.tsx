@@ -365,7 +365,7 @@ export function DealMonitorCard({ deals, className }: {
             <DialogTitle>Draft update for {draftFor?.deal.tenant}</DialogTitle>
             <DialogDescription>Drafted from deal fields only. It posts as you, on the deal.</DialogDescription>
           </DialogHeader>
-          <Textarea value={draftText} onChange={e => setDraftText(e.target.value)} className="min-h-[140px] text-sm" />
+          <Textarea value={draftText} onChange={e => setDraftText(e.target.value)} className="min-h-36 text-sm" />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDraftFor(null)}>Cancel</Button>
             <Button onClick={() => { if (draftFor) setState(draftFor.deal.id, { kind: "posted" }); setDraftFor(null) }}>Post update</Button>
