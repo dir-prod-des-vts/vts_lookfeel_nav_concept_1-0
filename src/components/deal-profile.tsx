@@ -1255,7 +1255,7 @@ const DEAL_FEEDS: Record<string, FeedEntry[]> = {
 }
 
 const GENERIC_FEED: FeedEntry[] = [
-  { initials: "AI",  name: "Deal Health",   timestamp: "Today · 9:00 AM", message: "Deal is progressing normally. No action required at this time.", kind: "agent"  },
+  { initials: "AI",  name: "Deal Monitor",  timestamp: "Today · 9:00 AM", message: "Within the normal range for similar deals in this stage. Not in the pipeline review.", kind: "agent"  },
   { initials: "VTS", name: "VTS system",    timestamp: "Yesterday",       message: "Stage updated to current stage.", kind: "update" },
 ]
 

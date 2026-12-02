@@ -55,6 +55,7 @@ import { AGGREGATE_PREFIX, entityTenants, isParentTenant, tenantFamily } from "@
 import { PlanningPage } from "@/components/planning-page"
 import { DealTasksPage } from "@/components/deal-tasks-page"
 import { DocVaultPage } from "@/components/doc-vault-page"
+import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
@@ -117,7 +118,7 @@ import buildingImg from "@/assets/building.jpg"
 
 // ── Overview view switcher ─────────────────────────────────────────────────────
 
-type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "asset-valuation" | "leasing-strategy"
+type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "asset-valuation" | "leasing-strategy" | "deal-monitor" | "deal-hygiene"
 
 interface OverviewView {
   id: string
@@ -135,13 +136,24 @@ const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 2 | 3 }
   { id: "deal-actions",    label: "Deal actions",         span: 1 },
   { id: "critical-dates",  label: "Critical dates",       span: 2 },
   { id: "action-levers",   label: "Action levers",        span: 1 },
+  { id: "deal-monitor",    label: "Deal monitor",         span: 3 },
+  { id: "deal-hygiene",    label: "Deal hygiene",         span: 3 },
 ]
 
 const BUILT_IN_VIEWS: OverviewView[] = [
   { id: "view-full",      name: "Full overview",    cards: ["kpis","availability","financial","leasing","deal-actions","critical-dates","action-levers"], isDefault: true,  builtIn: true },
   { id: "view-leasing",   name: "Leasing focus",    cards: ["kpis","availability","leasing","deal-actions"],                                             isDefault: false, builtIn: true },
   { id: "view-financial", name: "Financial focus",  cards: ["kpis","financial","critical-dates","action-levers"],                                        isDefault: false, builtIn: true },
+  { id: "view-pipeline",  name: "Deal Agents",      cards: ["deal-monitor","deal-hygiene"],                                                              isDefault: false, builtIn: true },
 ]
+
+// Adds built-in views that a saved list predates, right after the last saved built-in
+function withMissingBuiltIns(saved: OverviewView[], builtIns: OverviewView[]): OverviewView[] {
+  const missing = builtIns.filter(b => !saved.some(v => v.id === b.id))
+  if (missing.length === 0) return saved
+  const last = saved.map(v => Boolean(v.builtIn)).lastIndexOf(true)
+  return [...saved.slice(0, last + 1), ...missing, ...saved.slice(last + 1)]
+}
 
 function AssetValuationCard({ deals, dates, assetId, className, onNavigate }: {
   deals: DealsPageDeal[]
@@ -376,10 +388,10 @@ function LeasingStrategyCard({ deals, dates, className, onNavigate }: {
 
 function migrateViews(saved: OverviewView[]): OverviewView[] {
   // Keep built-in views in sync with BUILT_IN_VIEWS definition (handles new cards added to built-ins)
-  return saved.map(v => {
+  return withMissingBuiltIns(saved.map(v => {
     const builtIn = BUILT_IN_VIEWS.find(b => b.id === v.id)
     return builtIn ? { ...builtIn, isDefault: v.isDefault } : v
-  })
+  }), BUILT_IN_VIEWS)
 }
 
 function initialViewId(storageViewsKey: string, _storageActiveKey: string, builtIns: OverviewView[], migrate: (v: OverviewView[]) => OverviewView[] = x => x): string {
@@ -456,14 +468,17 @@ const BUILT_IN_PORTFOLIO_VIEWS: OverviewView[] = [
   { id: "pv-full",      name: "Full overview",     cards: ["availability","financial","leasing","deal-actions","critical-dates","action-levers"] as OverviewCardId[], isDefault: false, builtIn: true },
   { id: "pv-leasing",   name: "Leasing focus",     cards: ["availability","leasing","deal-actions"] as OverviewCardId[],                  isDefault: false, builtIn: true },
   { id: "pv-financial", name: "Financial focus",   cards: ["financial","critical-dates","action-levers"] as OverviewCardId[],             isDefault: false, builtIn: true },
+  { id: "pv-pipeline",  name: "Deal Agents",       cards: ["deal-monitor","deal-hygiene"] as OverviewCardId[],                            isDefault: false, builtIn: true },
 ]
+
+const migratePortfolioViews = (saved: OverviewView[]) => withMissingBuiltIns(saved.map(v => (v.id === "pv-pipeline" ? { ...v, name: "Deal Agents" } : v)), BUILT_IN_PORTFOLIO_VIEWS)
 
 function usePortfolioViews() {
   const [views, setViews] = React.useState<OverviewView[]>(() => {
-    try { const s = localStorage.getItem("portfolio:views"); return s ? JSON.parse(s) : BUILT_IN_PORTFOLIO_VIEWS } catch { return BUILT_IN_PORTFOLIO_VIEWS }
+    try { const s = localStorage.getItem("portfolio:views"); return s ? migratePortfolioViews(JSON.parse(s)) : BUILT_IN_PORTFOLIO_VIEWS } catch { return BUILT_IN_PORTFOLIO_VIEWS }
   })
-  const [activeViewId, setActiveViewId] = React.useState<string>(() => initialViewId("portfolio:views", "portfolio:activeViewId", BUILT_IN_PORTFOLIO_VIEWS))
-  const [liveCards, setLiveCards] = React.useState<OverviewCardId[]>(() => initialLiveCards("portfolio:views", "portfolio:activeViewId", BUILT_IN_PORTFOLIO_VIEWS))
+  const [activeViewId, setActiveViewId] = React.useState<string>(() => initialViewId("portfolio:views", "portfolio:activeViewId", BUILT_IN_PORTFOLIO_VIEWS, migratePortfolioViews))
+  const [liveCards, setLiveCards] = React.useState<OverviewCardId[]>(() => initialLiveCards("portfolio:views", "portfolio:activeViewId", BUILT_IN_PORTFOLIO_VIEWS, migratePortfolioViews))
 
   function persist(next: OverviewView[]) { setViews(next); localStorage.setItem("portfolio:views", JSON.stringify(next)) }
   function selectView(id: string) {
@@ -1194,6 +1209,8 @@ export default function App() {
           case "deal-actions":    return <DealActions key={id} deals={portfolioDeals} className={cls} />
           case "critical-dates":  return <CriticalDates key={id} dates={portfolioDates} className={cls} onViewAll={() => setCurrentPage("critical-dates")} onRowClick={tenant => { const l = findLease(tenant); if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus); setCurrentPage("leases") } }} />
           case "action-levers":   return <ActionLevers key={id} deals={portfolioDeals} criticalDates={portfolioDates} onNavigate={setCurrentPage} className={cls} />
+          case "deal-monitor":    return <DealMonitorCard key={`${id}-${selectedAssetId}`} className={cls} deals={portfolioDeals} />
+          case "deal-hygiene":    return <DealHygieneCard key={`${id}-${selectedAssetId}`} className={cls} deals={portfolioDeals} />
           default: return null
         }
       }
@@ -1316,27 +1333,29 @@ export default function App() {
             </div>
           </div>
 
-          <KpiBar kpis={[
-            { label: "Total RSF",          value: "18.3M sf", subtitle: "Rentable sq ft" },
-            { label: "Avg portfolio NER",  value: "$62/sf",  subtitle: "+4.2% vs budget",  trend: "up" as const },
-            { label: "Occupancy",          value: "91.4%",  subtitle: "+0.8% vs budget",  trend: "up" as const },
-            { label: "WALT", value: "3.8 yrs", subtitle: "Wtd. avg lease" },
-            {
-              label: "Need attention",
-              value: `${portfolioNeedAttention} deal${portfolioNeedAttention !== 1 ? "s" : ""}`,
-              subtitleNode: (
-                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                  {portfolioAtRisk.length > 0 && (
-                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-destructive/20 text-destructive bg-destructive/10">{portfolioAtRisk.length} At risk</span>
-                  )}
-                  {portfolioCaution.length > 0 && (
-                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-warning/20 text-warning bg-warning/10">{portfolioCaution.length} Critical</span>
-                  )}
-                  {portfolioNeedAttention === 0 && <span className="text-xs text-muted-foreground">None</span>}
-                </div>
-              ),
-            },
-          ]} />
+          {activePortfolioViewId !== "pv-pipeline" && (
+            <KpiBar kpis={[
+              { label: "Total RSF",          value: "18.3M sf", subtitle: "Rentable sq ft" },
+              { label: "Avg portfolio NER",  value: "$62/sf",  subtitle: "+4.2% vs budget",  trend: "up" as const },
+              { label: "Occupancy",          value: "91.4%",  subtitle: "+0.8% vs budget",  trend: "up" as const },
+              { label: "WALT", value: "3.8 yrs", subtitle: "Wtd. avg lease" },
+              {
+                label: "Need attention",
+                value: `${portfolioNeedAttention} deal${portfolioNeedAttention !== 1 ? "s" : ""}`,
+                subtitleNode: (
+                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                    {portfolioAtRisk.length > 0 && (
+                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-destructive/20 text-destructive bg-destructive/10">{portfolioAtRisk.length} At risk</span>
+                    )}
+                    {portfolioCaution.length > 0 && (
+                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-warning/20 text-warning bg-warning/10">{portfolioCaution.length} Critical</span>
+                    )}
+                    {portfolioNeedAttention === 0 && <span className="text-xs text-muted-foreground">None</span>}
+                  </div>
+                ),
+              },
+            ]} />
+          )}
 
           {/* View content */}
           {activePortfolioViewId === "pv-assets" && (
@@ -1762,6 +1781,8 @@ export default function App() {
               case "action-levers":   return <ActionLevers key={id} deals={overviewDeals} criticalDates={overviewDates} onNavigate={setCurrentPage} className={cls} />
               case "asset-valuation":  return <AssetValuationCard key={id} className={cls} deals={overviewDeals} dates={overviewDates} assetId={selectedAssetId} />
               case "leasing-strategy": return <LeasingStrategyCard key={id} className={cls} deals={overviewDeals} dates={overviewDates} />
+              case "deal-monitor":    return <DealMonitorCard key={`${id}-${selectedAssetId}`} className={cls} deals={overviewDeals} />
+              case "deal-hygiene":    return <DealHygieneCard key={`${id}-${selectedAssetId}`} className={cls} deals={overviewDeals} />
             }
           }
 

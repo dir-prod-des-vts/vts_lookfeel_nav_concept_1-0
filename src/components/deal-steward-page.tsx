@@ -19,7 +19,7 @@ import { Card } from "@/components/ui/card"
 import { LogoMenuContent } from "@/components/logo-menu-content"
 import {
   ArrowUp, PanelLeft, ChevronDown, MoreHorizontal,
-  FilePlus2, Mail, ExternalLink, Search, Mic, AudioLines,
+  FilePlus2, ExternalLink, Search, Mic, AudioLines,
   Plus, X, ArrowLeft, Play, ThumbsUp, Copy, RefreshCw,
   Clock, Activity,
 } from "lucide-react"
@@ -57,87 +57,80 @@ interface ActiveAgent {
 }
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
+// Aligned with the Deal Hygiene and Deal Monitor PRD (24 Nov 2026):
+// schedules only, a list in the app for the deal lead, read and draft only.
 
 interface AgentTypeDefaults {
-  trigger: string
   frequency: string
-  tone: string
-  rcpAssetMgr: boolean
-  rcpBroker: boolean
-  rcpTenantRep: boolean
-  rcpLawyer: boolean
-  rcpOwner: boolean
-  subject: string
+  listLength: "Standard" | "Short"
   chatPrompt: string
 }
 
 const AGENT_TYPES: (AgentType & { defaults: AgentTypeDefaults })[] = [
   {
-    id: "pipeline-velocity", name: "Pipeline velocity digest",
-    description: "Weekly summary of deal stage movement, velocity trends, and stall risks across your portfolio",
-    defaults: { trigger: "Scheduled", frequency: "Weekly", tone: "Concise", rcpAssetMgr: true, rcpBroker: false, rcpTenantRep: false, rcpLawyer: false, rcpOwner: false, subject: "Pipeline update · {Asset} | {Date}", chatPrompt: "Set up a weekly pipeline velocity digest for asset managers." },
+    id: "stall-watch", name: "Stall Watch",
+    description: "Live deals idle 14 to 180 days that have sat in stage longer than 3 in 4 similar deals · with a reason and a drafted comment",
+    defaults: { frequency: "Weekly", listLength: "Standard", chatPrompt: "Each week, show me the deals that need a push." },
   },
   {
-    id: "stall-alert", name: "Deal stall alert",
-    description: "Triggered when a deal has had no activity for N days · notifies broker and AM before momentum is lost",
-    defaults: { trigger: "On threshold", frequency: "Daily", tone: "Direct", rcpAssetMgr: true, rcpBroker: true, rcpTenantRep: false, rcpLawyer: false, rcpOwner: false, subject: "Deal stall alert · {Asset} | {Date}", chatPrompt: "Alert the asset manager and broker when a deal has no update for 7 days." },
+    id: "pipeline-drift", name: "Pipeline Drift",
+    description: "One headline when cycle time or stage aging moves outside its normal range · opens the deals behind it",
+    defaults: { frequency: "Weekly", listLength: "Standard", chatPrompt: "Tell me each week when deal cycle time starts slipping." },
   },
   {
-    id: "action-digest", name: "Action required digest",
-    description: "Consolidates all open action items by deal party · brokers, tenant reps, lawyers · sent before they fall through the cracks",
-    defaults: { trigger: "Scheduled", frequency: "Weekly", tone: "Concise", rcpAssetMgr: false, rcpBroker: true, rcpTenantRep: true, rcpLawyer: true, rcpOwner: false, subject: "Action items · {Agent name} | {Date}", chatPrompt: "Create a weekly action digest summarizing open items for each deal party." },
+    id: "broker-kpis", name: "Lead KPIs",
+    description: "Conversion, stage velocity and dead-deal rate by deal lead, in the pipeline review",
+    defaults: { frequency: "Weekly", listLength: "Standard", chatPrompt: "Add conversion and stage velocity by deal lead to my pipeline review." },
   },
   {
-    id: "milestone", name: "Milestone alert",
-    description: "Proactive alerts when lease expirations, option windows, or key deal milestones are approaching",
-    defaults: { trigger: "On threshold", frequency: "Daily", tone: "Formal", rcpAssetMgr: true, rcpBroker: false, rcpTenantRep: false, rcpLawyer: true, rcpOwner: true, subject: "Milestone alert · {Asset} | {Date}", chatPrompt: "Notify me when a lease milestone or expiration date is approaching." },
+    id: "stale-cleanup", name: "Clean-up list",
+    description: "Deal Hygiene · deals idle 180+ days, likely duplicates and expired leases still marked active · keep, close or merge",
+    defaults: { frequency: "Weekly", listLength: "Standard", chatPrompt: "Give me a weekly list of dead deals to clean up before my pipeline review." },
   },
 ]
 
 const ACTIVE_AGENTS: ActiveAgent[] = [
-  { id: "a1", name: "VTS Tower · AM weekly velocity",    schedule: "Mon · 9:00 AM",          status: "active", lastRun: "Today, 9:01 AM" },
-  { id: "a2", name: "Stall alert · 7-day threshold",     schedule: "Threshold · 7 days idle", status: "active", lastRun: "Yesterday, 2:14 PM" },
-  { id: "a3", name: "Broker action digest · Fridays",    schedule: "Fri · 4:00 PM",           status: "active", lastRun: "Aug 22, 4:01 PM" },
-  { id: "a4", name: "Lease expiration · 90-day notice",  schedule: "Threshold · 90 days out", status: "paused", lastRun: "Aug 15" },
+  { id: "a1", name: "Pipeline review · my team",       schedule: "Mon · 7:00 AM",  status: "active", lastRun: "Today, 7:00 AM" },
+  { id: "a2", name: "Clean-up list · VTS Tower",       schedule: "Sun · 9:00 PM",  status: "active", lastRun: "Yesterday, 9:00 PM" },
+  { id: "a3", name: "Idle 14+ days · my deals",        schedule: "Mon · 7:00 AM",  status: "active", lastRun: "Today, 7:00 AM" },
+  { id: "a4", name: "Pipeline Drift · all assets",     schedule: "Mon · 7:00 AM",  status: "paused", lastRun: "Nov 23" },
 ]
 
 const SESSIONS: AgentSession[] = [
   {
-    id: "s1", title: "VTS Tower · AM weekly velocity", time: "Today",
+    id: "s1", title: "Pipeline review · my team", time: "Today",
     messages: [
-      { id: "m1", role: "user",      timestamp: "8:55 AM", content: "Set up a weekly pipeline velocity digest for VTS Tower asset managers, every Monday at 9am. Include stall risks and stage movement." },
-      { id: "m2", role: "assistant", timestamp: "9:01 AM", content: "Monitor configured for VTS Tower. It runs every Monday at 9:00 AM and sends a pipeline velocity summary to your asset managers, including deal stage movement, velocity trends, and any deals at risk of stalling. Adjust the content sections and recipient list in the settings panel." },
+      { id: "m1", role: "user",      timestamp: "8:55 AM", content: "Each Monday morning, show me which of my team's deals need a push and why." },
+      { id: "m2", role: "assistant", timestamp: "9:01 AM", content: "Deal Monitor is on for your team's deals. Every Monday at 7:00 AM your time, the pipeline review lists live deals that have sat in stage longer than 3 in 4 similar deals, with the reason and a drafted comment for each. You post, edit, snooze or reject each draft. Nothing is posted for you." },
     ],
   },
   {
-    id: "s2", title: "Stall alert · 7-day threshold", time: "Yesterday",
+    id: "s2", title: "Clean-up list · VTS Tower", time: "Yesterday",
     messages: [
-      { id: "m1", role: "user",      timestamp: "2:10 PM", content: "Alert the asset manager and broker when any deal goes 7 days without an update. I want to catch stalls before they become problems." },
-      { id: "m2", role: "assistant", timestamp: "2:14 PM", content: "Stall alert configured with a 7-day idle threshold. It monitors all active deals and sends an alert to the assigned asset manager and broker as soon as a deal crosses the threshold. You can tune the threshold or add more recipients in the settings panel." },
+      { id: "m1", role: "user",      timestamp: "2:10 PM", content: "Find the dead deals at VTS Tower so I can clean them up before the pipeline review." },
+      { id: "m2", role: "assistant", timestamp: "2:14 PM", content: "Deal Hygiene is on for VTS Tower. Every Sunday night it builds a Clean-up list of deals idle 180+ days, likely duplicates and expired leases still marked active. You keep, close or merge each one through the deal mass edit. Nothing changes until you confirm." },
     ],
   },
   {
-    id: "s3", title: "Broker action digest · Fridays", time: "Aug 22",
+    id: "s3", title: "Idle 14+ days · my deals", time: "Nov 24",
     messages: [
-      { id: "m1", role: "user",      timestamp: "3:55 PM", content: "Create a Friday afternoon digest that consolidates all open action items for brokers and tenant reps. Send it at 4pm so they can act before the weekend." },
-      { id: "m2", role: "assistant", timestamp: "4:01 PM", content: "Action digest scheduled for every Friday at 4:00 PM. It consolidates open action items assigned to brokers, tenant reps, and lawyers across all active deals, and sends each party only their own items. Update the recipient list or content sections in the settings panel." },
+      { id: "m1", role: "user",      timestamp: "3:55 PM", content: "Every Monday at 7, flag my deals idle 14+ days." },
+      { id: "m2", role: "assistant", timestamp: "4:01 PM", content: "I drafted a custom rule: every Monday at 7:00 AM, list your deals with no activity for 14+ days. It is not running yet. Review the rule in the settings panel and approve it to turn it on. Note that a fixed idle rule flags far more deals than Stall Watch, which compares each deal with similar deals." },
     ],
   },
 ]
 
 function generateAgentResponse(text: string): string {
   const l = text.toLowerCase()
-  if (l.includes("stall") || l.includes("no update") || l.includes("inactive") || l.includes("idle"))
-    return "Stall alert configured. It monitors all active deals and triggers when no update is recorded for your chosen threshold, then notifies the assigned asset manager and broker. Set the idle threshold and recipients in the settings panel."
-  if (l.includes("velocity") || l.includes("pipeline") || l.includes("stage movement"))
-    return "Pipeline velocity digest configured. It summarizes deal stage movement, velocity trends, and stall risks across your portfolio, and sends to asset managers on your chosen schedule. Review the content sections in the settings panel."
-  if (l.includes("action") || l.includes("digest") || l.includes("broker") || l.includes("tenant rep"))
-    return "Action required digest configured. It consolidates open action items by deal party and sends each recipient only their own items on your chosen schedule. Add or remove recipients in the settings panel."
-  if (l.includes("milestone") || l.includes("expir") || l.includes("renewal") || l.includes("option") || l.includes("90 day") || l.includes("notice"))
-    return "Milestone alert configured. It will notify asset managers, lawyers, and owners when lease expirations, option windows, or other key milestones are approaching. Set the advance notice window and recipients in the settings panel."
-  if (l.includes("owner") || l.includes("portfolio") || l.includes("monthly"))
-    return "Portfolio update configured. It will summarize ownership-level deal metrics and send to owners on your chosen schedule. Adjust the scope and content in the settings panel."
-  return "Monitor configured. Adjust the schedule, trigger threshold, and recipients in the settings panel, then save and run it or let it fire on its schedule."
+  if (l.includes("clean") || l.includes("dead") || l.includes("duplicate") || l.includes("stale"))
+    return "Deal Hygiene drafted a weekly Clean-up list: deals idle 180+ days, likely duplicates and expired leases still marked active. You keep, close or merge each one. Review it in the settings panel and approve it to turn it on."
+  if (l.includes("days") || l.includes("idle") || l.includes("no update") || l.includes("inactive"))
+    return "I drafted a custom rule with your idle threshold. It is not running yet: review the rule in the settings panel and approve it. Stall Watch, which compares each deal with similar deals, usually gives a shorter and more accurate list."
+  if (l.includes("drift") || l.includes("cycle") || l.includes("slipping") || l.includes("velocity"))
+    return "Pipeline Drift drafted. It adds one headline to your pipeline review when cycle time or stage aging moves outside its normal range. Review it in the settings panel and approve it to turn it on."
+  if (l.includes("push") || l.includes("stall") || l.includes("stuck") || l.includes("monday"))
+    return "Stall Watch drafted for your deals. Each week it lists live deals that have sat in stage longer than 3 in 4 similar deals, with the reason and a drafted comment. Review it in the settings panel and approve it to turn it on."
+  return "Monitor drafted. Review the day, scope and list length in the settings panel, then approve it. It reads and drafts only. You make every change."
 }
 
 // ─── Left rail ────────────────────────────────────────────────────────────────
@@ -351,10 +344,10 @@ function MessageRow({ msg }: { msg: AgentMessage }) {
 }
 
 const EMPTY_SUGGESTIONS = [
-  "Set up a weekly pipeline velocity email for asset managers",
-  "Alert me when a deal has no update for 7 days",
-  "Create a broker action digest every Friday at 4pm",
-  "Add a monthly ownership portfolio update",
+  "Each week, show me which deals need a push",
+  "Find dead and duplicate deals to clean up",
+  "Tell me when deal cycle time starts slipping",
+  "Every Monday at 7, flag my deals idle 14+ days",
 ]
 
 function AgentChatPanel({
@@ -486,40 +479,25 @@ function AgentSettingsPanel({
   const typeId   = agentId.startsWith("type:") ? agentId.slice(5) : null
   const typeData = typeId ? AGENT_TYPES.find(t => t.id === typeId) : null
   const agent    = ACTIVE_AGENTS.find(a => a.id === agentId)
-  const d        = typeData?.defaults ?? { trigger: "Scheduled", frequency: "Weekly", tone: "Concise", rcpAssetMgr: true, rcpBroker: true, rcpTenantRep: true, rcpLawyer: true, rcpOwner: false, subject: "{Asset}: {Agent name} | {Date}", chatPrompt: "" }
+  const d: AgentTypeDefaults = typeData?.defaults ?? { frequency: "Weekly", listLength: "Standard", chatPrompt: "" }
+  const isCustomRule = agentId === "a3"
+  const isCleanup    = typeId === "stale-cleanup" || agentId === "a2"
 
   const [agentName, setAgentName]   = React.useState(isNew ? "" : (typeData?.name ?? agent?.name ?? ""))
-  const [scope, setScope]           = React.useState("All assets")
+  const [scope, setScope]           = React.useState("My team's deals")
   const [scopeValues, setScopeValues] = React.useState<string[]>([])
-  const [trigger, setTrigger]       = React.useState(d.trigger)
-  const [frequency, setFrequency]   = React.useState(d.frequency)
-  const [day, setDay]               = React.useState("Monday")
-  const [time, setTime]             = React.useState("9:00 AM")
-  const [stallDays, setStallDays]   = React.useState("7")
-  const [tone, setTone]             = React.useState(d.tone)
-  const [subject, setSubject]       = React.useState(d.subject)
+  const [day, setDay]               = React.useState(isCleanup ? "Sunday" : "Monday")
+  const [time, setTime]             = React.useState(isCleanup ? "9:00 PM" : "7:00 AM")
+  const [listLength, setListLength] = React.useState<string>(d.listLength)
+  const [emailSummary, setEmailSummary] = React.useState(false)
 
-  // Recipients
-  const [rcpAssetMgr, setRcpAssetMgr]   = React.useState(d.rcpAssetMgr)
-  const [rcpBroker, setRcpBroker]       = React.useState(d.rcpBroker)
-  const [rcpTenantRep, setRcpTenantRep] = React.useState(d.rcpTenantRep)
-  const [rcpLawyer, setRcpLawyer]       = React.useState(d.rcpLawyer)
-  const [rcpOwner, setRcpOwner]         = React.useState(d.rcpOwner)
+  // Deal Hygiene fix types
+  const [fixStale, setFixStale]     = React.useState(true)
+  const [fixDupes, setFixDupes]     = React.useState(true)
+  const [fixLeases, setFixLeases]   = React.useState(true)
 
-  // Content sections
-  const [incVelocity, setIncVelocity]     = React.useState(true)
-  const [incStall, setIncStall]           = React.useState(true)
-  const [incMilestone, setIncMilestone]   = React.useState(true)
-  const [incActions, setIncActions]       = React.useState(true)
-  const [incEconomic, setIncEconomic]     = React.useState(false)
-  const [incComp, setIncComp]             = React.useState(false)
-
-  const showSchedule  = trigger === "Scheduled" || trigger === "Both"
-  const showThreshold = trigger === "On threshold" || trigger === "Both"
-
-  const DAYS      = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-  const TIMES     = ["7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "12:00 PM", "4:00 PM", "5:00 PM"]
-  const FREQS     = ["Daily", "Weekly", "Bi-weekly", "Monthly"]
+  const DAYS  = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Sunday"]
+  const TIMES = ["6:00 AM", "7:00 AM", "8:00 AM", "9:00 AM", "9:00 PM"]
 
   return (
     <div className="flex flex-col h-full">
@@ -533,7 +511,7 @@ function AgentSettingsPanel({
             placeholder={isNew ? "Monitor name…" : undefined}
             className="text-sm font-medium border-transparent shadow-none bg-transparent focus-visible:border-input focus-visible:bg-card h-7 px-1.5 min-w-0 flex-1"
           />
-          {agent && (
+          {agent && !isCustomRule && (
             <Badge
               variant="secondary"
               className={cn(
@@ -544,17 +522,17 @@ function AgentSettingsPanel({
               {agent.status === "active" ? "Active" : "Paused"}
             </Badge>
           )}
-          {(isNew || typeData) && (
+          {(isNew || typeData || isCustomRule) && (
             <Badge variant="secondary" className="text-xs h-7 px-2.5 shrink-0 bg-muted text-muted-foreground">
-              Draft
+              {isCustomRule ? "Waiting for approval" : "Draft"}
             </Badge>
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7">
-            Save
+            {isNew || typeData || isCustomRule ? "Approve and turn on" : "Save"}
           </Button>
-          <Button size="sm" className="gap-1.5 text-xs h-7">
+          <Button size="sm" className="gap-1.5 text-xs h-7" onClick={() => { window.location.hash = "#/dashboard/vts-tower?ovView=view-pipeline" }}>
             <Play className="h-3.5 w-3.5" />
             Run now
           </Button>
@@ -569,33 +547,29 @@ function AgentSettingsPanel({
       <div className="flex-1 overflow-y-auto px-4 py-4">
       <Card className="flex flex-col gap-6 px-6 py-5">
 
+        {isCustomRule && (
+          <div className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3">
+            <p className="text-sm font-medium text-foreground">Custom rule drafted from chat</p>
+            <p className="text-sm text-muted-foreground">Every Monday at 7:00 AM, list my deals with no activity for 14+ days. It runs only after you approve it.</p>
+            <p className="text-xs text-muted-foreground">A fixed idle rule flags many more deals than Stall Watch. In a backtest, a 30-day rule flagged 75 deals per account a week and 98% of them did not move within six months.</p>
+          </div>
+        )}
+
         {/* Section: Scope */}
         <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">Scope</p>
+          <p className="text-base font-medium text-foreground">Which deals</p>
+          <p className="text-xs text-muted-foreground -mt-1">Only deals you can already see in VTS.</p>
           <ToggleGroup
             type="single"
             spacing={0}
             value={scope}
             onValueChange={v => { if (v && !Array.isArray(v)) { setScope(v); setScopeValues([]) } }}
           >
-            <ToggleGroupItem value="All assets" variant="outline">All assets</ToggleGroupItem>
-            <ToggleGroupItem value="Portfolio" variant="outline">Portfolio</ToggleGroupItem>
-            <ToggleGroupItem value="Asset" variant="outline">Asset</ToggleGroupItem>
+            <ToggleGroupItem value="My deals" variant="outline">My deals</ToggleGroupItem>
+            <ToggleGroupItem value="My team's deals" variant="outline">My team's deals</ToggleGroupItem>
+            <ToggleGroupItem value="Properties" variant="outline">Properties</ToggleGroupItem>
           </ToggleGroup>
-          {scope === "Portfolio" && (
-            <div className="flex flex-col gap-2">
-              {["NYC Office Portfolio", "West Coast Portfolio", "Southeast Portfolio", "Mixed-Use Portfolio"].map(opt => (
-                <label key={opt} className="flex items-center gap-2 cursor-pointer">
-                  <Checkbox
-                    checked={scopeValues.includes(opt)}
-                    onCheckedChange={checked => setScopeValues(prev => checked ? [...prev, opt] : prev.filter(v => v !== opt))}
-                  />
-                  <span className="text-sm text-foreground">{opt}</span>
-                </label>
-              ))}
-            </div>
-          )}
-          {scope === "Asset" && (
+          {scope === "Properties" && (
             <div className="flex flex-col gap-2">
               {["VTS Tower HQ", "Empire State Bldg", "One Financial Plaza", "Willis Tower", "30 Hudson Yards", "Salesforce Tower", "200 Berkeley Street", "One World Trade Ctr", "Two Union Square"].map(opt => (
                 <label key={opt} className="flex items-center gap-2 cursor-pointer">
@@ -610,224 +584,125 @@ function AgentSettingsPanel({
           )}
         </div>
 
-        {/* Section: Trigger */}
-        <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">Trigger</p>
-          <ToggleGroup
-            type="single"
-            spacing={0}
-            value={trigger}
-            onValueChange={v => { if (v) setTrigger(v as string) }}
-          >
-            <ToggleGroupItem value="Scheduled" variant="outline">Scheduled</ToggleGroupItem>
-            <ToggleGroupItem value="On threshold" variant="outline">On threshold</ToggleGroupItem>
-            <ToggleGroupItem value="Both" variant="outline">Both</ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-
         {/* Section: Schedule */}
-        {showSchedule && (
+        <div className="flex flex-col gap-3">
+          <p className="text-base font-medium text-foreground">When</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm text-foreground">Every</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
+                {day} <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {DAYS.map(dd => (
+                  <DropdownMenuItem key={dd} className="text-sm" onClick={() => setDay(dd)}>{dd}</DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span className="text-sm text-foreground">at</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
+                {time} <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {TIMES.map(t => (
+                  <DropdownMenuItem key={t} className="text-sm" onClick={() => setTime(t)}>{t}</DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span className="text-sm text-muted-foreground">your time</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {isCleanup ? "Runs before the pipeline review so the Clean-up count is fresh." : "You can also run it any time from the pipeline review or from chat."}
+          </p>
+        </div>
+
+        {/* Section: List length (Monitor) or fix types (Hygiene) */}
+        {isCleanup ? (
           <div className="flex flex-col gap-3">
-            <p className="text-base font-medium text-foreground">Schedule</p>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-foreground">Runs</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
-                  {frequency} <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {FREQS.map(f => (
-                    <DropdownMenuItem key={f} className="text-sm" onClick={() => setFrequency(f)}>{f}</DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {frequency === "Weekly" && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
-                    {day} <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    {DAYS.map(d => (
-                      <DropdownMenuItem key={d} className="text-sm" onClick={() => setDay(d)}>{d}</DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              <span className="text-sm text-foreground">at</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
-                  {time} <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {TIMES.map(t => (
-                    <DropdownMenuItem key={t} className="text-sm" onClick={() => setTime(t)}>{t}</DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+            <p className="text-base font-medium text-foreground">What to clean up</p>
+            <div className="flex flex-col gap-2.5">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={fixStale} onCheckedChange={v => setFixStale(!!v)} />
+                <span className="text-sm text-foreground">Deals idle 180+ days</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={fixDupes} onCheckedChange={v => setFixDupes(!!v)} />
+                <span className="text-sm text-foreground">Likely duplicates</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={fixLeases} onCheckedChange={v => setFixLeases(!!v)} />
+                <span className="text-sm text-foreground">Leases past expiry still marked active</span>
+              </label>
             </div>
+            <p className="text-xs text-muted-foreground">Admins can change the 180-day threshold for the account once lower values are tested.</p>
+          </div>
+        ) : !isCustomRule && (
+          <div className="flex flex-col gap-3">
+            <p className="text-base font-medium text-foreground">List length</p>
+            <ToggleGroup
+              type="single"
+              spacing={0}
+              value={listLength}
+              onValueChange={v => { if (v && !Array.isArray(v)) setListLength(v) }}
+            >
+              <ToggleGroupItem value="Standard" variant="outline">Standard</ToggleGroupItem>
+              <ToggleGroupItem value="Short" variant="outline">Short</ToggleGroupItem>
+            </ToggleGroup>
+            <p className="text-xs text-muted-foreground">
+              {listLength === "Standard"
+                ? "Deals stuck longer than 3 in 4 similar deals. About 8 a week for a typical account."
+                : "Deals stuck longer than 9 in 10 similar deals. About 1 a week, and more of them are still live."}
+            </p>
           </div>
         )}
 
-        {/* Section: Stall threshold */}
-        {showThreshold && (
-          <div className="flex flex-col gap-3">
-            <p className="text-base font-medium text-foreground">Stall threshold</p>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-foreground">Alert when a deal has no update for</span>
-              <Input
-                type="number"
-                value={stallDays}
-                onChange={e => setStallDays(e.target.value)}
-                className="w-16 text-center h-8 text-sm"
-              />
-              <span className="text-sm text-foreground">days</span>
+        {/* Section: Where it shows up */}
+        <div className="flex flex-col gap-3">
+          <p className="text-base font-medium text-foreground">Where you'll see it</p>
+          <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/20 px-4 py-3">
+            <p className="text-sm text-foreground">{isCleanup ? "The Deal hygiene card in your pipeline review" : "The Deal monitor card in your pipeline review"}, and in chat when you ask.</p>
+            <p className="text-xs text-muted-foreground">
+              {isCleanup
+                ? "Each item has a reason and a suggested fix. You keep, close or merge it. Closing opens the deal mass edit you already use."
+                : "Each flag has a reason and a drafted comment that mentions the deal lead. You post, edit, snooze or reject it."}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox checked={emailSummary} onCheckedChange={v => setEmailSummary(!!v)} />
+            <span className="text-sm text-foreground">Also email me a summary with a link to the list</span>
+            <Badge variant="secondary" className="text-[10px] h-5 px-1.5 bg-muted text-muted-foreground">Later</Badge>
+          </label>
+        </div>
+
+        {/* Section: What it can do */}
+        <div className="flex flex-col gap-3">
+          <p className="text-base font-medium text-foreground">What it can do</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-xl border border-border/60 px-4 py-3">
+              <p className="text-sm font-medium text-foreground">Reads and drafts</p>
+              <p className="text-xs text-muted-foreground mt-1">Reads deals as you, live from VTS. Drafts use deal fields only, never comment text.</p>
+            </div>
+            <div className="rounded-xl border border-border/60 px-4 py-3">
+              <p className="text-sm font-medium text-foreground">Changes nothing</p>
+              <p className="text-xs text-muted-foreground mt-1">You make every change. Every flag, draft and choice is kept in the run history.</p>
             </div>
           </div>
-        )}
-
-        {/* Section: Send to */}
-        <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">Send to</p>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={rcpAssetMgr} onCheckedChange={v => setRcpAssetMgr(!!v)} />
-              <span className="text-sm text-foreground">Asset manager</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={rcpBroker} onCheckedChange={v => setRcpBroker(!!v)} />
-              <span className="text-sm text-foreground">Broker</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={rcpTenantRep} onCheckedChange={v => setRcpTenantRep(!!v)} />
-              <span className="text-sm text-foreground">Tenant rep</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={rcpLawyer} onCheckedChange={v => setRcpLawyer(!!v)} />
-              <span className="text-sm text-foreground">Lawyer</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={rcpOwner} onCheckedChange={v => setRcpOwner(!!v)} />
-              <span className="text-sm text-foreground">Owner</span>
-            </label>
-          </div>
         </div>
 
-        {/* Section: Email tone */}
+        {/* Section: Preview */}
         <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">Email tone</p>
-          <ToggleGroup
-            type="single"
-            spacing={0}
-            value={tone}
-            onValueChange={v => { if (v) setTone(v as string) }}
-          >
-            <ToggleGroupItem value="Formal" variant="outline">Formal</ToggleGroupItem>
-            <ToggleGroupItem value="Concise" variant="outline">Concise</ToggleGroupItem>
-            <ToggleGroupItem value="Direct" variant="outline">Direct</ToggleGroupItem>
-            <ToggleGroupItem value="Other" variant="outline">Other</ToggleGroupItem>
-          </ToggleGroup>
-          {tone === "Other" && (
-            <Textarea
-              placeholder="Describe the tone you want, e.g. friendly but authoritative, brief bullet points only…"
-              className="text-sm resize-none min-h-[80px]"
-            />
-          )}
-        </div>
-
-        {/* Section: Subject line */}
-        <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">Subject line</p>
-          <p className="text-xs text-muted-foreground -mt-1">Use variables to personalize each email automatically.</p>
-          <Input
-            value={subject}
-            onChange={e => setSubject(e.target.value)}
-            placeholder="e.g. Pipeline update: {Asset} | {Date}"
-            className="text-sm h-8"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {["{Asset}", "{Date}", "{Agent name}", "{Deal count}", "{Stage}"].map(v => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setSubject(s => s + v)}
-                className="text-[11px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Section: What to include */}
-        <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">What to include</p>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={incVelocity} onCheckedChange={v => setIncVelocity(!!v)} />
-              <span className="text-sm text-foreground">Deal velocity and stage summary</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={incStall} onCheckedChange={v => setIncStall(!!v)} />
-              <span className="text-sm text-foreground">Stalled deal alerts</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={incMilestone} onCheckedChange={v => setIncMilestone(!!v)} />
-              <span className="text-sm text-foreground">Upcoming milestones</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={incActions} onCheckedChange={v => setIncActions(!!v)} />
-              <span className="text-sm text-foreground">Action items per recipient</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={incEconomic} onCheckedChange={v => setIncEconomic(!!v)} />
-              <span className="text-sm text-foreground">Economic summary (NER, TI)</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <Checkbox checked={incComp} onCheckedChange={v => setIncComp(!!v)} />
-              <span className="text-sm text-foreground">Comp data</span>
-            </label>
-          </div>
-        </div>
-
-        {/* Section: Email preview */}
-        <div className="flex flex-col gap-3">
-          <p className="text-base font-medium text-foreground">Email preview</p>
+          <p className="text-base font-medium text-foreground">Preview</p>
           <div className="rounded-xl border border-border bg-muted/30 p-4 flex flex-col gap-3">
             <p className="text-xs text-muted-foreground">
-              Based on current pipeline · 4 deals · 2 actions required · 1 stall alert
+              Based on current pipeline · 6 deals need a push · 14 to clean up
             </p>
-            <div className="flex flex-col gap-0.5">
-              <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
-                onClick={() => { window.location.hash = "#/deal-monitor-email-am" }}>
-                <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">Asset manager: pipeline velocity</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
-              </Button>
-              <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
-                onClick={() => { window.location.hash = "#/deal-monitor-email-broker" }}>
-                <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">Broker: action required</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
-              </Button>
-              <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
-                onClick={() => { window.location.hash = "#/deal-monitor-email-tenant" }}>
-                <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">Tenant rep: follow up</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
-              </Button>
-              <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
-                onClick={() => { window.location.hash = "#/deal-monitor-email-lawyer" }}>
-                <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">Lawyer: lease status</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
-              </Button>
-              <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
-                onClick={() => { window.location.hash = "#/deal-monitor-email-owner" }}>
-                <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">Owner: portfolio update</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
-              </Button>
-            </div>
+            <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
+              onClick={() => { window.location.hash = "#/dashboard/vts-tower?ovView=view-pipeline" }}>
+              <Activity className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <span className="truncate">Open the pipeline review</span>
+              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
+            </Button>
           </div>
         </div>
 
