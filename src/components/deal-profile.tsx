@@ -2324,6 +2324,9 @@ export function getDealHealth(dealId: string | undefined, stage: StageValue, def
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface DealProfileProps {
+  /** The open form, kept in the address so the back button closes it: proposal, proposal-ai or proposal-edit:<name>. */
+  form?: string
+  onFormChange?: (form: string | undefined) => void
   /** Called with true while a full screen page (cash flow) replaces the profile, so the app can hide its navigation. */
   onFullScreenChange?: (on: boolean) => void
   /** Element in the breadcrumb row where the header actions render. Falls back to a row above the KPIs. */
@@ -2340,18 +2343,34 @@ interface DealProfileProps {
   onRightTabChange?: (tab: string) => void
 }
 
-export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, onBack: _onBack, status: statusProp, onStatusChange, initialTab, tab: tabProp, onTabChange, rightTab: rightTabProp, onRightTabChange }: DealProfileProps) {
+export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, actionsSlot, deal: dealProp, onBack: _onBack, status: statusProp, onStatusChange, initialTab, tab: tabProp, onTabChange, rightTab: rightTabProp, onRightTabChange }: DealProfileProps) {
   const [deal, setDeal] = React.useState<Deal>(dealProp)
   React.useEffect(() => { setDeal(dealProp) }, [dealProp])
   const [editOpen, setEditOpen] = React.useState(false)
   const [approval, setApproval] = React.useState<ApprovalRequest | null>(() => seedApproval(dealProp))
-  const [cashflow, setCashflow] = React.useState<{ rounds: CashflowRound[]; index: number } | null>(null)
+  const [cashflowData, setCashflowData] = React.useState<{ rounds: CashflowRound[]; index: number } | null>(null)
   const [details, setDetails] = React.useState<ProposalRound | null>(null)
-  const [proposalForm, setProposalForm] = React.useState<{ round?: ProposalRound; ai: boolean } | null>(() => (initialTab === "add-proposal" ? { ai: false } : null))
+  const [formState, setFormState] = React.useState<string | undefined>(undefined)
+  const formKey = onFormChange ? formProp : formState
+  const openForm = (key?: string) => { setFormState(key); onFormChange?.(key) }
+  React.useEffect(() => { if (initialTab === "add-proposal") openForm("proposal") }, [])  // eslint-disable-line react-hooks/exhaustive-deps
   const [customRounds, setCustomRounds] = React.useState<ProposalRound[]>([])
   const [roundOverrides, setRoundOverrides] = React.useState<Record<string, ProposalRound>>({})
   const builtRounds = React.useMemo(() => buildProposals(dealProp), [dealProp])
   const allRounds = React.useMemo(() => [...builtRounds.map(r => roundOverrides[r.label] ?? r), ...customRounds], [builtRounds, roundOverrides, customRounds])
+  const proposalForm = React.useMemo<{ round?: ProposalRound; ai: boolean } | null>(() => {
+    if (!formKey) return null
+    if (formKey === "proposal") return { ai: false }
+    if (formKey === "proposal-ai") return { ai: true }
+    if (formKey.startsWith("proposal-edit:")) {
+      const label = decodeURIComponent(formKey.slice("proposal-edit:".length))
+      const round = allRounds.find(r => r.label === label)
+      return round ? { round, ai: false } : null
+    }
+    return null
+  }, [formKey, allRounds])
+  // Open from the address (form=cashflow). After a reload there is no list to show, so fall back to every proposal, latest selected.
+  const cashflow = formKey === "cashflow" ? (cashflowData ?? { rounds: allRounds, index: Math.max(allRounds.length - 1, 0) }) : null
   const fullScreen = cashflow !== null || proposalForm !== null
   React.useEffect(() => {
     onFullScreenChange?.(fullScreen)
@@ -2380,7 +2399,7 @@ export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, o
           deal={deal}
           round={editing}
           startWithAi={proposalForm.ai}
-          onClose={() => setProposalForm(null)}
+          onClose={() => openForm(undefined)}
           onSave={res => {
             const next: ProposalRound = { label: res.label, party: res.party as ProposalRound["party"], date: res.date, rent: res.rent, ti: res.ti, freeRent: res.freeRent, term: res.term, escalation: res.escalation, options: res.options }
             if (editing) {
@@ -2389,7 +2408,7 @@ export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, o
             } else {
               setCustomRounds(prev => [...prev, next])
             }
-            setProposalForm(null)
+            openForm(undefined)
             setTab("proposals")
             toast.success(editing ? "Proposal updated" : "Proposal added", { description: `${next.label} for ${deal.tenant}.` })
           }}
@@ -2405,8 +2424,8 @@ export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, o
           deal={deal}
           rounds={cashflow.rounds}
           selected={cashflow.index}
-          onSelect={index => setCashflow(c => (c ? { ...c, index } : c))}
-          onClose={() => setCashflow(null)}
+          onSelect={index => setCashflowData({ rounds: cashflow.rounds, index })}
+          onClose={() => openForm(undefined)}
         />
       </React.Suspense>
     )
@@ -2433,7 +2452,7 @@ export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, o
       </Button>
     </>
   )
-  const openCashflow = (rounds: CashflowRound[], index: number) => setCashflow({ rounds, index })
+  const openCashflow = (rounds: CashflowRound[], index: number) => { setCashflowData({ rounds, index }); openForm("cashflow") }
   const rounds = allRounds
   const latest = rounds[rounds.length - 1]
   const capital = latest ? latest.ti * deal.sf : 0
@@ -2460,7 +2479,7 @@ export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, o
             approval={approval}
             rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
             tasks={(STAGE_TASKS[stage] ?? []).map(t => ({ label: t.label, done: t.done }))}
-            onEdit={() => setProposalForm({ round: details, ai: false })}
+            onEdit={() => openForm(`proposal-edit:${encodeURIComponent(details.label)}`)}
           />
         )}
       </React.Suspense>
@@ -2497,7 +2516,7 @@ export function DealProfile({ onFullScreenChange, actionsSlot, deal: dealProp, o
                   <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
                 ))}
               </TabsList>
-              <ProposalAiButton onClick={() => setProposalForm({ ai: true })} lockReason={proposalLock} />
+              <ProposalAiButton onClick={() => openForm("proposal-ai")} lockReason={proposalLock} />
               </div>
               <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} /></TabsContent>
               <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} /></TabsContent>

@@ -776,7 +776,7 @@ const routeKey = (hash: string) => hash.replace(/([?&])nav=[^&]*&?/, "$1").repla
 const pageKeyOf = (hash: string) => {
   const [path, query = ""] = hash.split("?")
   const params = new URLSearchParams(query)
-  return [path, ...["deal", "tenant", "budget", "edit", "agent"].map(k => params.get(k) ?? "")].join("|")
+  return [path, ...["deal", "tenant", "budget", "edit", "agent", "form"].map(k => params.get(k) ?? "")].join("|")
 }
 function scrollMainTo(top: number) {
   const main = document.querySelector("main")
@@ -800,7 +800,7 @@ export default function App() {
     const page = parts[0] || "dashboard"
     const asset = parts[1] || "vts-tower"
     const params = new URLSearchParams(queryPart ?? "")
-    return { page, asset, dealId: params.get("deal"), tenant: params.get("tenant"), budget: params.get("budget"), edit: params.get("edit"), agentId: params.get("agent"), view: params.get("view"), comp: params.get("comp"), nav: params.get("nav"), pvView: params.get("pvView"), pvSort: params.get("pvSort"), pvDisplay: params.get("pvDisplay"), ovView: params.get("ovView"), tab: params.get("tab"), pane: params.get("pane") }
+    return { page, asset, form: params.get("form"), dealId: params.get("deal"), tenant: params.get("tenant"), budget: params.get("budget"), edit: params.get("edit"), agentId: params.get("agent"), view: params.get("view"), comp: params.get("comp"), nav: params.get("nav"), pvView: params.get("pvView"), pvSort: params.get("pvSort"), pvDisplay: params.get("pvDisplay"), ovView: params.get("ovView"), tab: params.get("tab"), pane: params.get("pane") }
   }
 
   const programmaticNav = React.useRef(false)
@@ -815,9 +815,10 @@ export default function App() {
     return dealId ? (DEALS.find(d => d.id === dealId) ?? null) : null
   })
   // Open tabs on the deal profile, kept in the URL as tab and pane. Tied to a deal id so a different deal opens on the defaults.
-  const [dealView, setDealView] = React.useState<{ id: string | null; tab?: string; pane?: string }>(() => { const h = parseHash(); return { id: h.dealId, tab: h.tab ?? undefined, pane: h.pane ?? undefined } })
+  const [dealView, setDealView] = React.useState<{ id: string | null; tab?: string; pane?: string; form?: string }>(() => { const h = parseHash(); return { id: h.dealId, tab: h.tab ?? undefined, pane: h.pane ?? undefined, form: h.form ?? undefined } })
   const dealTab = selectedDeal && dealView.id === selectedDeal.id ? dealView.tab : undefined
   const dealPane = selectedDeal && dealView.id === selectedDeal.id ? dealView.pane : undefined
+  const dealForm = selectedDeal && dealView.id === selectedDeal.id ? dealView.form : undefined
   const [selectedDealStatus, setSelectedDealStatus] = React.useState<DealStatus>("active")
   const [selectedDealInitialTab, setSelectedDealInitialTab] = React.useState<string | undefined>(undefined)
   React.useEffect(() => {
@@ -863,6 +864,7 @@ export default function App() {
     if (selectedDeal) params.push(`deal=${selectedDeal.id}`)
     if (selectedDeal && dealTab && dealTab !== "info") params.push(`tab=${dealTab}`)
     if (selectedDeal && dealPane && dealPane !== "updates") params.push(`pane=${dealPane}`)
+    if (selectedDeal && dealForm) params.push(`form=${encodeURIComponent(dealForm)}`)
     if (currentPage === "tenants" && selectedTenant) params.push(`tenant=${encodeURIComponent(selectedTenant)}`)
     if (currentPage === "budgets" && addingBudget) params.push("budget=new")
     else if (currentPage === "budgets" && selectedBudget) params.push(`budget=${selectedBudget.id}`, ...(editingBudget ? ["edit=1"] : []))
@@ -884,7 +886,7 @@ export default function App() {
         scrollMainTo(0)
       }
     }
-  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, selectedTenant, selectedBudget, addingBudget, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
+  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
 
   React.useEffect(() => {
     const onScroll = (e: Event) => {
@@ -900,7 +902,7 @@ export default function App() {
       // Back, forward or a pasted link: return to where this page was left, or the top.
       lastPageKey = pageKeyOf(window.location.hash)
       scrollMainTo(scrollByRoute[routeKey(window.location.hash)] ?? 0)
-      const { page, asset, dealId, tenant, budget, edit, agentId, comp, nav, pvView, pvSort, pvDisplay, ovView, tab: hashTab, pane: hashPane } = parseHash()
+      const { page, asset, dealId, tenant, budget, edit, agentId, comp, nav, pvView, pvSort, pvDisplay, ovView, tab: hashTab, pane: hashPane, form: hashForm } = parseHash()
       if (nav === "collapsed") setNavCollapsed(true)
       else if (nav === "expanded") setNavCollapsed(false)
       setCurrentPage(page)
@@ -922,7 +924,7 @@ export default function App() {
       if (dealId) {
         const deal = DEALS.find(d => d.id === dealId) ?? null
         setSelectedDeal(deal)
-        setDealView({ id: dealId, tab: hashTab ?? undefined, pane: hashPane ?? undefined })
+        setDealView({ id: dealId, tab: hashTab ?? undefined, pane: hashPane ?? undefined, form: hashForm ?? undefined })
         if (dealId === "d00") toast.success("Deal added", { description: "Amazon.com · VTS Tower added to your pipeline.", duration: 5000 })
       } else {
         setSelectedDeal(null)
@@ -1145,7 +1147,7 @@ export default function App() {
             ]} />
           )}
           {selectedDeal
-            ? <DealProfile onFullScreenChange={setDealFullScreen} actionsSlot={dealActionsEl} deal={selectedDeal} onBack={() => { setSelectedDeal(null); setSelectedDealInitialTab(undefined) }} status={selectedDealStatus} onStatusChange={setSelectedDealStatus} initialTab={selectedDealInitialTab} tab={dealTab} onTabChange={t => setDealView(v => ({ id: selectedDeal.id, tab: t, pane: v.id === selectedDeal.id ? v.pane : undefined }))} rightTab={dealPane} onRightTabChange={p => setDealView(v => ({ id: selectedDeal.id, pane: p, tab: v.id === selectedDeal.id ? v.tab : undefined }))} />
+            ? <DealProfile onFullScreenChange={setDealFullScreen} actionsSlot={dealActionsEl} deal={selectedDeal} onBack={() => { setSelectedDeal(null); setSelectedDealInitialTab(undefined) }} status={selectedDealStatus} onStatusChange={setSelectedDealStatus} initialTab={selectedDealInitialTab} tab={dealTab} onTabChange={t => setDealView(v => ({ id: selectedDeal.id, tab: t, pane: v.id === selectedDeal.id ? v.pane : undefined, form: v.id === selectedDeal.id ? v.form : undefined }))} rightTab={dealPane} onRightTabChange={p => setDealView(v => ({ id: selectedDeal.id, pane: p, tab: v.id === selectedDeal.id ? v.tab : undefined, form: v.id === selectedDeal.id ? v.form : undefined }))} form={dealForm} onFormChange={f => setDealView(v => ({ id: selectedDeal.id, form: f, tab: v.id === selectedDeal.id ? v.tab : undefined, pane: v.id === selectedDeal.id ? v.pane : undefined }))} />
             : <DealsPage key={selectedAssetId} onDealClick={(deal, initialTab) => { setSelectedDeal(deal); setSelectedDealInitialTab(initialTab) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} onAddProposal={d => { setSelectedDeal(d); setSelectedDealInitialTab("add-proposal") }} />
           }
         </div>

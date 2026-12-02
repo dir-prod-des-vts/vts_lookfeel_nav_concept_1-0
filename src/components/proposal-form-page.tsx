@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -194,12 +195,28 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
   const [tab, setTab] = React.useState("info")
   const [aiOpen, setAiOpen] = React.useState(startWithAi && !editing)
   const [reading, setReading] = React.useState<string | null>(null)
+  // What Proposal AI filled in, by field, with the value it wrote. A field leaves the list the moment its value changes.
+  const [aiFilled, setAiFilled] = React.useState<{ file: string; values: Record<string, string> } | null>(null)
   const [v, setV] = React.useState<FormValues>(() => initialValues(deal, round))
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => setV(prev => ({ ...prev, [key]: value }))
   const patch = <K extends ListKey>(key: K, id: number, change: Partial<FormValues[K][number]>) =>
     setV(prev => ({ ...prev, [key]: (prev[key] as { id: number }[]).map(r => (r.id === id ? { ...r, ...change } : r)) }))
   const add = <K extends ListKey>(key: K, row: FormValues[K][number]) => setV(prev => ({ ...prev, [key]: [...(prev[key] as unknown[]), row] }))
   const remove = (key: ListKey, id: number) => setV(prev => ({ ...prev, [key]: (prev[key] as { id: number }[]).filter(r => r.id !== id) }))
+
+  const aiNow: Record<string, string> = {
+    label: v.label, commencementDate: v.commencementDate ? v.commencementDate.toDateString() : "", term: v.term,
+    baseRent: v.baseRents[0]?.rent ?? "", escalation: v.escalations[0]?.escalation ?? "", freeRent: v.freeRents[0]?.duration ?? "",
+    ti: v.costs[0]?.amount ?? "", notes: v.notes,
+  }
+  const isAi = (key: string) => aiFilled !== null && key in aiFilled.values
+  const aiCount = aiFilled ? Object.keys(aiFilled.values).length : 0
+  React.useEffect(() => {
+    if (!aiFilled) return
+    const remaining = Object.fromEntries(Object.entries(aiFilled.values).filter(([k, val]) => aiNow[k] === val))
+    if (Object.keys(remaining).length !== Object.keys(aiFilled.values).length) setAiFilled(Object.keys(remaining).length ? { ...aiFilled, values: remaining } : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v])
 
   const area = pos(v.rentableArea)
   const term = Math.round(pos(v.term))
@@ -220,7 +237,19 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
   function readDocument(file: File) {
     setReading(file.name)
     window.setTimeout(() => {
-      setV(prev => ({ ...prev, ...termsFrom(extractedTerms(deal)), label: prev.label || file.name.replace(/\.[^.]+$/, ""), notes: prev.notes || `Terms read from ${file.name}. Review each field before saving.` }))
+      const terms = termsFrom(extractedTerms(deal))
+      const label = v.label || file.name.replace(/\.[^.]+$/, "")
+      const notes = v.notes || `Terms read from ${file.name}. Review each field before saving.`
+      setV(prev => ({ ...prev, ...terms, label, notes }))
+      setAiFilled({
+        file: file.name,
+        values: {
+          ...(v.label ? {} : { label }), ...(v.notes ? {} : { notes }),
+          commencementDate: (terms.commencementDate as Date).toDateString(), term: terms.term as string,
+          baseRent: terms.baseRents![0].rent, ...(terms.escalations?.length ? { escalation: terms.escalations[0].escalation } : {}),
+          ...(terms.freeRents?.length ? { freeRent: terms.freeRents[0].duration } : {}), ...(terms.costs?.length ? { ti: terms.costs[0].amount } : {}),
+        },
+      })
       setReading(null)
       setAiOpen(false)
       setTab("terms")
@@ -274,10 +303,19 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
               <TabsTrigger value="options">Options and more</TabsTrigger>
             </TabsList>
             <p className="mb-4 text-xs text-muted-foreground"><span className="text-destructive">*</span> Required information</p>
+            {aiFilled && (
+              <div className="mb-4 flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5">
+                <Sparkle className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <p className="min-w-0 flex-1 text-sm text-foreground">
+                  Proposal AI filled in {aiCount} {aiCount === 1 ? "field" : "fields"} from <span className="font-medium">{aiFilled.file}</span>. They are marked with a sparkle. Edit one to confirm it.
+                </p>
+                <Button variant="ghost" size="sm" className="shrink-0 text-primary" onClick={() => setAiFilled(null)}>Mark all as reviewed</Button>
+              </div>
+            )}
 
             <TabsContent value="info" className="flex flex-col gap-4">
               <FormSection title="Proposal info">
-                <Row label="Proposal name" required htmlFor="b-label"><Input id="b-label" value={v.label} onChange={e => set("label", e.target.value)} /></Row>
+                <Row label="Proposal name" required htmlFor="b-label" ai={isAi("label")}><Input id="b-label" value={v.label} onChange={e => set("label", e.target.value)} /></Row>
                 <Row label="Proposal type"><Choice label="Proposal type" items={PROPOSAL_TYPES} value={v.proposalType} onChange={x => set("proposalType", x as ProposalType)} /></Row>
                 <Row label="Proposal date" required><DatePick label="Proposal date" value={v.enteredDate} onChange={d => d && set("enteredDate", d)} /></Row>
                 <Row label="Lease type"><Choice label="Lease type" items={LEASE_TYPES} value={v.leaseStructure} onChange={x => set("leaseStructure", x as LeaseStructure)} /></Row>
@@ -296,8 +334,8 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
                 <Row label="Downtime" htmlFor="b-downtime"><Unit id="b-downtime" unit="mo" value={v.downtime} onChange={x => set("downtime", x)} /></Row>
                 <Row label="Tenant possession"><DatePick label="Tenant possession" value={v.possessionDate} onChange={d => set("possessionDate", d ?? null)} /></Row>
                 <Row label="Tenant buildout" htmlFor="b-buildout"><AmountWithUnit id="b-buildout" label="Tenant buildout" value={v.buildout} onChange={x => set("buildout", x)} unit={v.buildoutUnits} units={BUILDOUT_UNITS} onUnit={x => set("buildoutUnits", x)} /></Row>
-                <Row label="Commencement date" required hint="Can be estimated or floating"><DatePick label="Commencement date" value={v.commencementDate} onChange={d => set("commencementDate", d ?? null)} /></Row>
-                <Row label="Term duration" required htmlFor="b-term"><Unit id="b-term" unit="mo" value={v.term} onChange={x => set("term", x)} /></Row>
+                <Row label="Commencement date" required hint="Can be estimated or floating" ai={isAi("commencementDate")}><DatePick label="Commencement date" value={v.commencementDate} onChange={d => set("commencementDate", d ?? null)} /></Row>
+                <Row label="Term duration" required htmlFor="b-term" ai={isAi("term")}><Unit id="b-term" unit="mo" value={v.term} onChange={x => set("term", x)} /></Row>
                 <Row label="Rent commencement"><DatePick label="Rent commencement" value={v.rentCommencementDate} onChange={d => set("rentCommencementDate", d ?? null)} /></Row>
                 <Row label="Lock-in end"><DatePick label="Lock-in end" value={v.lockInEndDate} onChange={d => set("lockInEndDate", d ?? null)} /></Row>
               </FormSection>
@@ -307,14 +345,14 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
                   onAdd={() => add("baseRents", { id: newId(), beginIn: String(term ? Math.min(term, Math.round(term / 2) + 1) : 13), rent: "", period: v.baseRents[0]?.period ?? "rsf/year" })}>
                   {(r, i) => <>
                     <Row label="Starts (mo)" required htmlFor={`br-start-${r.id}`}><Input id={`br-start-${r.id}`} inputMode="numeric" value={r.beginIn} disabled={i === 0} onChange={e => patch("baseRents", r.id, { beginIn: e.target.value })} /></Row>
-                    <Row label="Amount" required htmlFor={`br-rent-${r.id}`}><AmountWithUnit id={`br-rent-${r.id}`} label="Base rent" value={r.rent} onChange={x => patch("baseRents", r.id, { rent: x })} unit={r.period} units={RENT_UNITS} onUnit={x => patch("baseRents", r.id, { period: x as RentPeriod })} /></Row>
+                    <Row label="Amount" required htmlFor={`br-rent-${r.id}`} ai={isAi("baseRent") && r.id === v.baseRents[0]?.id}><AmountWithUnit id={`br-rent-${r.id}`} label="Base rent" value={r.rent} onChange={x => patch("baseRents", r.id, { rent: x })} unit={r.period} units={RENT_UNITS} onUnit={x => patch("baseRents", r.id, { period: x as RentPeriod })} /></Row>
                   </>}
                 </Repeatable>
                 <Repeatable title="Base rent escalation" items={v.escalations} onRemove={id => remove("escalations", id)}
                   onAdd={() => add("escalations", { id: newId(), beginIn: "13", escalation: "", escalationType: "percentage", recurrence: "12" })}>
                   {r => <>
                     <Row label="Starts (mo)" required htmlFor={`esc-start-${r.id}`}><Input id={`esc-start-${r.id}`} inputMode="numeric" value={r.beginIn} onChange={e => patch("escalations", r.id, { beginIn: e.target.value })} /></Row>
-                    <Row label="Amount" required htmlFor={`esc-amt-${r.id}`}><AmountWithUnit id={`esc-amt-${r.id}`} label="Escalation" value={r.escalation} onChange={x => patch("escalations", r.id, { escalation: x })} unit={r.escalationType} units={ESCALATION_UNITS} onUnit={x => patch("escalations", r.id, { escalationType: x as EscalationItem["escalationType"] })} /></Row>
+                    <Row label="Amount" required htmlFor={`esc-amt-${r.id}`} ai={isAi("escalation") && r.id === v.escalations[0]?.id}><AmountWithUnit id={`esc-amt-${r.id}`} label="Escalation" value={r.escalation} onChange={x => patch("escalations", r.id, { escalation: x })} unit={r.escalationType} units={ESCALATION_UNITS} onUnit={x => patch("escalations", r.id, { escalationType: x as EscalationItem["escalationType"] })} /></Row>
                     <Row label="Occurs"><Choice label="Occurs" items={ESCALATION_OCCURS} value={r.recurrence} onChange={x => patch("escalations", r.id, { recurrence: x })} /></Row>
                   </>}
                 </Repeatable>
@@ -322,7 +360,7 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
                   onAdd={() => add("freeRents", { id: newId(), beginIn: "1", duration: "", percentage: "100", freeRentType: "net" })}>
                   {r => <>
                     <Row label="Starts (mo)" required htmlFor={`fr-start-${r.id}`}><Input id={`fr-start-${r.id}`} inputMode="numeric" value={r.beginIn} onChange={e => patch("freeRents", r.id, { beginIn: e.target.value })} /></Row>
-                    <Row label="Duration" required htmlFor={`fr-dur-${r.id}`}><Unit id={`fr-dur-${r.id}`} unit="mo" value={r.duration} onChange={x => patch("freeRents", r.id, { duration: x })} /></Row>
+                    <Row label="Duration" required htmlFor={`fr-dur-${r.id}`} ai={isAi("freeRent") && r.id === v.freeRents[0]?.id}><Unit id={`fr-dur-${r.id}`} unit="mo" value={r.duration} onChange={x => patch("freeRents", r.id, { duration: x })} /></Row>
                     <Row label="Amount free" required htmlFor={`fr-pct-${r.id}`}><AmountWithUnit id={`fr-pct-${r.id}`} label="Amount free" value={r.percentage} onChange={x => patch("freeRents", r.id, { percentage: x })} unit={r.freeRentType} units={FREE_RENT_UNITS} onUnit={x => patch("freeRents", r.id, { freeRentType: x as "net" | "gross" })} /></Row>
                   </>}
                 </Repeatable>
@@ -388,7 +426,7 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
                   {r => <>
                     <Row label="Type"><Choice label="Cost type" items={COST_TYPES} value={r.type} onChange={x => patch("costs", r.id, { type: x as CostType })} /></Row>
                     <Row label="Occurs (mo)" htmlFor={`co-occ-${r.id}`}><Input id={`co-occ-${r.id}`} inputMode="numeric" value={r.occurs} onChange={e => patch("costs", r.id, { occurs: e.target.value })} /></Row>
-                    <Row label="Amount" htmlFor={`co-amt-${r.id}`}><AmountWithUnit id={`co-amt-${r.id}`} label="Cost amount" value={r.amount} onChange={x => patch("costs", r.id, { amount: x })} unit={r.unit} units={COST_UNITS} onUnit={x => patch("costs", r.id, { unit: x as "rsf" | "total" })} /></Row>
+                    <Row label="Amount" htmlFor={`co-amt-${r.id}`} ai={isAi("ti") && r.id === v.costs[0]?.id}><AmountWithUnit id={`co-amt-${r.id}`} label="Cost amount" value={r.amount} onChange={x => patch("costs", r.id, { amount: x })} unit={r.unit} units={COST_UNITS} onUnit={x => patch("costs", r.id, { unit: x as "rsf" | "total" })} /></Row>
                     <Description id={`co-desc-${r.id}`} value={r.description} onChange={x => patch("costs", r.id, { description: x })} />
                   </>}
                 </Repeatable>
@@ -445,7 +483,7 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
                 <Row label="Renewal option"><Choice label="Renewal option" items={RENEWAL_OPTIONS} value={v.renewalOption} onChange={x => set("renewalOption", x)} /></Row>
               </FormSection>
               <FormSection title="Proposal notes">
-                <Row label="Notes" htmlFor="p-notes"><Textarea id="p-notes" rows={5} value={v.notes} onChange={e => set("notes", e.target.value)} placeholder="Add context for anyone reviewing this proposal" /></Row>
+                <Row label="Notes" htmlFor="p-notes" ai={isAi("notes")}><Textarea id="p-notes" rows={5} value={v.notes} onChange={e => set("notes", e.target.value)} placeholder="Add context for anyone reviewing this proposal" /></Row>
               </FormSection>
             </TabsContent>
           </Tabs>
@@ -634,13 +672,24 @@ function FormSection({ title, children }: { title: string; children: React.React
 }
 
 /** Label on the left, control on the right, like the VTS form's horizontal labels. Stacks in narrow columns. */
-function Row({ label, required, htmlFor, hint, children }: { label: string; required?: boolean; htmlFor?: string; hint?: string; children: React.ReactNode }) {
+/** Marks a field Proposal AI filled in: a small sparkle by the label and a soft tint on the control. It goes away once the value is edited. */
+const AI_FIELD = "[&_[data-slot=input]]:border-primary/40 [&_[data-slot=input]]:bg-primary/5 [&_[data-slot=input-group]]:border-primary/40 [&_[data-slot=input-group]]:bg-primary/5 [&_[data-slot=select-trigger]]:border-primary/40 [&_[data-slot=select-trigger]]:bg-primary/5 [&_[data-slot=textarea]]:border-primary/40 [&_[data-slot=textarea]]:bg-primary/5"
+
+function Row({ label, required, htmlFor, hint, ai, children }: { label: string; required?: boolean; htmlFor?: string; hint?: string; ai?: boolean; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 @md:flex-row @md:items-start @md:gap-4">
       <Label htmlFor={htmlFor} className="shrink-0 @md:w-2/5 @md:pt-2 font-normal text-muted-foreground">
         {label}{required && <span className="text-destructive">*</span>}
+        {ai && (
+          <Tooltip>
+            <TooltipTrigger render={<span tabIndex={0} aria-label="Filled in by Proposal AI" className="inline-flex rounded-sm text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring" />}>
+              <Sparkle className="h-3 w-3" />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-56">Filled in by Proposal AI. Edit it to confirm.</TooltipContent>
+          </Tooltip>
+        )}
       </Label>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1", ai && AI_FIELD)}>
         {children}
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
