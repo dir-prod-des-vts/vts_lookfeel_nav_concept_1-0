@@ -3,17 +3,15 @@ import { cn, cardBase } from "@/lib/utils"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Separator } from "@/components/ui/separator"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
-  Sparkle, Settings2, GripVertical, Eye, EyeOff,
-  ChevronLeft, ChevronRight, AlertTriangle, Clock,
+  Settings2, GripVertical, Eye, EyeOff,
+  AlertTriangle, Clock,
   ChevronDown, HeartPulse, Dot, X, Plus,
   Download, FileType2, FileSpreadsheet, Hourglass,
 } from "lucide-react"
-import { AgentBtn } from "@/components/agent-btn"
-import { getDealHealth, DealHealthPopover } from "@/components/deal-profile"
+import { getDealHealth } from "@/components/deal-profile"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DealsTable, STAGES, daysSince } from "@/components/deals-table"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
@@ -229,22 +227,6 @@ export const DEALS: Deal[] = [
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-// Literal class names so Tailwind can generate them. Snaps a percentage to the nearest 5%.
-const H_PCT: Record<number, string> = {
-  0: "h-0", 5: "h-[5%]", 10: "h-[10%]", 15: "h-[15%]", 20: "h-[20%]", 25: "h-[25%]", 30: "h-[30%]", 35: "h-[35%]", 40: "h-[40%]",
-  45: "h-[45%]", 50: "h-[50%]", 55: "h-[55%]", 60: "h-[60%]", 65: "h-[65%]", 70: "h-[70%]", 75: "h-[75%]", 80: "h-[80%]",
-  85: "h-[85%]", 90: "h-[90%]", 95: "h-[95%]", 100: "h-full",
-}
-const W_PCT: Record<number, string> = {
-  0: "w-0", 5: "w-[5%]", 10: "w-[10%]", 15: "w-[15%]", 20: "w-[20%]", 25: "w-[25%]", 30: "w-[30%]", 35: "w-[35%]", 40: "w-[40%]",
-  45: "w-[45%]", 50: "w-[50%]", 55: "w-[55%]", 60: "w-[60%]", 65: "w-[65%]", 70: "w-[70%]", 75: "w-[75%]", 80: "w-[80%]",
-  85: "w-[85%]", 90: "w-[90%]", 95: "w-[95%]", 100: "w-full",
-}
-function pctClass(pct: number, axis: "h" | "w") {
-  const snapped = Math.min(100, Math.max(0, Math.round(pct / 5) * 5))
-  return (axis === "h" ? H_PCT : W_PCT)[snapped]
-}
-
 // ── Filter definitions ────────────────────────────────────────────────────────
 
 const ASSETS_IN_DEALS = Array.from(new Set(DEALS.map(d => d.asset))).sort()
@@ -405,229 +387,6 @@ function StageTabs({ deals, selected, onSelect }: { deals: Deal[]; selected: str
   )
 }
 
-// ── Action queue ──────────────────────────────────────────────────────────────
-
-const ACTION_URGENCY: { score: string; label: string; cls: string; next: string }[] = [
-  { score: "at-risk",  label: "At risk",  cls: "text-destructive bg-destructive/10 border-destructive/20", next: "Escalate today" },
-  { score: "caution",  label: "Critical",  cls: "text-warning bg-warning/10 border-warning/20",             next: "Review this week" },
-  { score: "on-track", label: "Stale",    cls: "text-muted-foreground bg-muted/60 border-border",          next: "Check in" },
-]
-
-const CARD_PAGE_SIZE = 5
-
-function ActionQueue({ deals, onDealClick }: { deals: Deal[]; onDealClick?: (deal: Deal, initialTab?: string) => void }) {
-  const card = React.useContext(CardCtx)
-  const [page, setPage] = React.useState(0)
-
-  const rows = React.useMemo(() => {
-    const active = deals.filter(d => d.stage !== "Executed")
-    return active
-      .map(d => {
-        const health = getDealHealth(d.id, d.stage as any)
-        const days = daysSince(d.lastUpdated)
-        return { deal: d, health, days }
-      })
-      .filter(({ health, days }) => health.score === "at-risk" || health.score === "caution" || days >= 14)
-      .sort((a, b) => {
-        const rank: Record<string, number> = { "at-risk": 0, "caution": 1 }
-        const ar = rank[a.health.score] ?? 2
-        const br = rank[b.health.score] ?? 2
-        if (ar !== br) return ar - br
-        return b.days - a.days
-      })
-  }, [deals])
-
-  const totalPages = Math.max(1, Math.ceil(rows.length / CARD_PAGE_SIZE))
-  const paginated = rows.slice(page * CARD_PAGE_SIZE, (page + 1) * CARD_PAGE_SIZE)
-
-  return (
-    <div className={cn(card, "flex flex-col gap-0 p-0 overflow-hidden")}>
-      <div className="flex items-center justify-between px-5 py-4 border-b border-border/40">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-0.5">Need attention</p>
-          <p className="text-xl font-semibold text-foreground">{rows.length} deals</p>
-        </div>
-      </div>
-      <div className="flex flex-col divide-y divide-border/40 flex-1">
-        {paginated.map(({ deal, health, days }) => {
-          const urgencyCfg = ACTION_URGENCY.find(u => u.score === health.score) ?? ACTION_URGENCY[2]
-          return (
-            <div
-              key={deal.id}
-              className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer"
-              onClick={() => onDealClick?.(deal)}
-            >
-              <TenantAvatar name={deal.tenant} />
-              <div className="flex-1 min-w-0">
-                <span className="text-sm font-medium text-foreground truncate block">{deal.tenant}</span>
-                <span className="text-xs text-muted-foreground">{deal.stage} · {days}d no update</span>
-              </div>
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <DealHealthPopover dealId={deal.id} stage={deal.stage as any} onShowTasks={() => onDealClick?.(deal, "tasks")}>
-                  <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border cursor-pointer hover:opacity-80 transition-opacity", urgencyCfg.cls)}>
-                    {urgencyCfg.label}
-                  </span>
-                </DealHealthPopover>
-                <span className="text-xs text-muted-foreground">{urgencyCfg.next}</span>
-              </div>
-            </div>
-          )
-        })}
-        {rows.length === 0 && (
-          <p className="px-5 py-8 text-sm text-muted-foreground text-center">No deals need immediate attention</p>
-        )}
-      </div>
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between px-4 py-2 border-t border-border/40">
-          <Button variant="ghost" size="icon" className="h-6 w-6" disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))}>
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <span className="text-xs text-muted-foreground">{page + 1} / {totalPages}</span>
-          <Button variant="ghost" size="icon" className="h-6 w-6" disabled={page === totalPages - 1} onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ── NER performance board ─────────────────────────────────────────────────────
-
-function NerBoard({ deals, onDealClick }: { deals: Deal[]; onDealClick?: (deal: Deal) => void }) {
-  const card = React.useContext(CardCtx)
-  const [page, setPage] = React.useState(0)
-
-  const rows = React.useMemo(() => {
-    return deals
-      .filter(d => d.stage !== "Executed" && d.ner > 0 && d.budgetNer > 0)
-      .map(d => ({ deal: d, diff: d.ner - d.budgetNer, pct: Math.round(((d.ner - d.budgetNer) / d.budgetNer) * 100) }))
-      .sort((a, b) => a.pct - b.pct)
-  }, [deals])
-
-  const allNer = rows.reduce((a, r) => a + r.deal.ner * r.deal.sf, 0)
-  const allBudget = rows.reduce((a, r) => a + r.deal.budgetNer * r.deal.sf, 0)
-  const portfolioDiff = allBudget > 0 ? Math.round(((allNer - allBudget) / allBudget) * 100) : 0
-
-  const totalPages = Math.max(1, Math.ceil(rows.length / CARD_PAGE_SIZE))
-  const paginated = rows.slice(page * CARD_PAGE_SIZE, (page + 1) * CARD_PAGE_SIZE)
-
-  return (
-    <div className={cn(card, "flex flex-col gap-0 p-0 overflow-hidden")}>
-      <div className="flex items-center justify-between px-5 py-4 border-b border-border/40">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-0.5">NER vs budget</p>
-          <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className={cn("text-2xl font-semibold tabular-nums", portfolioDiff >= 0 ? "text-success" : "text-destructive")}>
-              {portfolioDiff >= 0 ? "+" : ""}{portfolioDiff}%
-            </span>
-            <span className="text-sm font-normal text-muted-foreground">avg</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col divide-y divide-border/40 flex-1">
-        {paginated.map(({ deal, pct }) => {
-          const isAbove = pct >= 0
-          const barW = Math.min(Math.abs(pct), 40)
-          return (
-            <div
-              key={deal.id}
-              className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer"
-              onClick={() => onDealClick?.(deal)}
-            >
-              <TenantAvatar name={deal.tenant} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{deal.tenant}</p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <div className="flex-1 h-1 rounded-full bg-muted overflow-hidden grid grid-cols-2">
-                    <div className={cn("flex justify-end", isAbove && "invisible")}>
-                      <div className={cn("h-full rounded-l-full bg-destructive", pctClass((barW / 40) * 100, "w"))} />
-                    </div>
-                    <div className={cn("flex justify-start", !isAbove && "invisible")}>
-                      <div className={cn("h-full rounded-r-full bg-success", pctClass((barW / 40) * 100, "w"))} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="text-right shrink-0 w-16">
-                <p className={cn("text-sm font-semibold tabular-nums", isAbove ? "text-success" : "text-destructive")}>
-                  {isAbove ? "+" : ""}{pct}%
-                </p>
-                <p className="text-xs text-muted-foreground">${deal.ner.toFixed(0)}/sf</p>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between px-4 py-2 border-t border-border/40">
-          <Button variant="ghost" size="icon" className="h-6 w-6" disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))}>
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <span className="text-xs text-muted-foreground">{page + 1} / {totalPages}</span>
-          <Button variant="ghost" size="icon" className="h-6 w-6" disabled={page === totalPages - 1} onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ── VTS agent card ────────────────────────────────────────────────────────────
-
-const AI_ACTIONS: { icon: React.ElementType; text: string; value: string; impact: string; data: string }[] = [
-  { icon: AlertTriangle, text: "Draft counter-proposals for at-risk renewals", value: "3 renewals", impact: "KPMG · Verizon · United Airlines",           data: "KPMG, Verizon, United Airlines" },
-  { icon: ChevronDown,   text: "Deals below NER budget by 10%+",               value: "6 deals",    impact: "Top underperformers by NER variance",         data: "NER underperformers" },
-  { icon: Clock,         text: "Summarize stalled deals for weekly report",     value: "24 deals",   impact: "Last updated 14+ days ago",                   data: "Stalled 14+ days" },
-]
-
-function AiInsightCard({ deals }: { deals: Deal[] }) {
-  const card = React.useContext(CardCtx)
-  const atRiskCount = deals.filter(d => d.stage !== "Executed" && getDealHealth(d.id, d.stage as any).score === "at-risk").length
-  const belowBudget = deals.filter(d => d.ner > 0 && d.budgetNer > 0 && d.ner < d.budgetNer * 0.9).length
-
-  return (
-    <div className={cn(card, "border-transparent flex flex-col gap-4 bg-sidebar-accent")}>
-      <div>
-        <p className="text-[10px] font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/70">VTS agents</p>
-        <p className="text-xl font-semibold text-sidebar-foreground">Deal intelligence</p>
-      </div>
-
-      <div className="rounded-lg px-3 py-2 bg-sidebar-foreground/10 flex items-center gap-2">
-        <Sparkle className="h-4 w-4 shrink-0 text-sidebar-primary" />
-        <p className="text-sm leading-snug text-sidebar-foreground/70">
-          {atRiskCount} at-risk deals · <span className="text-sidebar-primary font-medium">{belowBudget} below NER budget</span>
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        {AI_ACTIONS.map((item, i) => {
-          const Icon = item.icon
-          return (
-            <div key={i} className="rounded-lg border border-primary/25 bg-primary/15 p-3 group/row agent-row cursor-pointer">
-              <div className="flex items-start gap-2.5">
-                <Icon className="h-4 w-4 mt-0.5 shrink-0 text-sidebar-primary" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm leading-snug text-sidebar-foreground/85">{item.text}</p>
-                    <span className="text-sm font-medium tabular-nums shrink-0 text-sidebar-primary">{item.value}</span>
-                  </div>
-                  <div className="flex items-center justify-between mt-1.5 gap-2">
-                    <span className="text-sm text-sidebar-foreground/60">{item.impact}</span>
-                    <AgentBtn variant="run" label={`${item.text} · ${item.value} · ${item.data}`} className="opacity-0 group-hover/row:opacity-100" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 // ── KPI summary ───────────────────────────────────────────────────────────────
 
 type KpiFilter = { key: string; values: string[] }
@@ -657,18 +416,18 @@ function KpiSummary({ deals, active, onSelect }: { deals: Deal[]; active: Record
             aria-pressed={on}
             onClick={() => onSelect(on ? null : i.filter)}
             className={cn(
-              "group flex items-center gap-4 px-8 py-5 text-left transition-colors hover:bg-muted/40",
+              "group flex items-center gap-4 px-8 py-4 text-left transition-colors hover:bg-muted/40",
               on && "bg-muted/60"
             )}
           >
-            <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-full", i.count > 0 ? i.tone : "bg-muted text-muted-foreground")}>
-              <Icon className="h-5 w-5" />
+            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", i.count > 0 ? i.tone : "bg-muted text-muted-foreground")}>
+              <Icon className="h-4 w-4" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-medium text-foreground">{i.label}</span>
               <span className="text-xs text-muted-foreground">{i.subtitle}</span>
             </span>
-            <span className="min-w-10 text-right text-3xl font-semibold leading-none tabular-nums text-foreground">{i.count}</span>
+            <span className="min-w-10 text-right text-2xl font-semibold leading-none tabular-nums text-foreground">{i.count}</span>
           </button>
         )
       })}
@@ -731,32 +490,6 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
     if (allowedAssets) return FILTER_DEFS.map(f => f.key === "asset" ? { ...f, options: allowedAssets.map(v => ({ label: v, value: v })) } : f)
     return FILTER_DEFS
   }, [assetContext, allowedAssets])
-
-  // Card visibility + order, persisted to localStorage
-  const [visibleCards, setVisibleCards] = React.useState<Set<string>>(() => {
-    try {
-      const saved = localStorage.getItem("deals:visibleCards")
-      return saved ? new Set(JSON.parse(saved)) : new Set<string>()
-    } catch { return new Set<string>() }
-  })
-  const [cardOrder, setCardOrder] = React.useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem("deals:cardOrder")
-      return saved ? (JSON.parse(saved) as string[]).filter(id => id !== "pipeline") : ["attention", "ner", "agents"]
-    } catch { return ["attention", "ner", "agents"] }
-  })
-  function toggleCard(id: string) {
-    setVisibleCards(prev => {
-      const n = new Set(prev)
-      n.has(id) ? n.delete(id) : n.add(id)
-      localStorage.setItem("deals:visibleCards", JSON.stringify([...n]))
-      return n
-    })
-  }
-  function updateCardOrder(order: string[]) {
-    setCardOrder(order)
-    localStorage.setItem("deals:cardOrder", JSON.stringify(order))
-  }
 
   function onFilterToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
   function onFilterClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
@@ -823,8 +556,6 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
           visibleCount={4}
         />
         <div className="ml-auto flex items-center gap-2 shrink-0">
-          <CardManager visible={visibleCards} order={cardOrder} onToggle={toggleCard} onReorder={updateCardOrder} />
-          <Separator orientation="vertical" className="mx-1 bg-foreground/35 !h-5 !self-center" />
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
               <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
@@ -845,28 +576,6 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
           <Button size="sm" className="h-8 gap-1.5 text-sm font-medium" onClick={() => setForm({ mode: "add" })}><Plus className="h-3.5 w-3.5" />Add deal</Button>
         </div>
       </div>
-
-      {/* Insight cards */}
-      {(() => {
-        const active = cardOrder.filter(id => visibleCards.has(id))
-        if (!active.length) return null
-        const CARD_MAP: Record<string, React.ReactNode> = {
-          attention: <ActionQueue key="attention" deals={filtered} onDealClick={(d, tab) => onDealClick?.(d, tab)} />,
-          ner:       <NerBoard   key="ner"       deals={filtered} onDealClick={d => onDealClick?.(d, undefined)} />,
-          agents:    <AiInsightCard key="agents" deals={filtered} />,
-        }
-        const cols = active.length
-        return (
-          <div
-            className={cn(
-              "grid gap-4 items-stretch",
-              cols === 1 ? "grid-cols-1" : cols === 2 ? "grid-cols-1 md:grid-cols-2" : cols === 3 ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-4"
-            )}
-          >
-            {active.map(id => CARD_MAP[id])}
-          </div>
-        )
-      })()}
 
       {/* Deals table */}
       <div className={cn(card, "min-w-0 overflow-hidden")}>
