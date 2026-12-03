@@ -1,0 +1,1 @@
+import{v as e}from"./button-Df6W3wZE.js";function t(t){return e(19)?t:t?`true`:void 0}export{t};

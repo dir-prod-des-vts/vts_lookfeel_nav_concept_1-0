@@ -1,0 +1,1 @@
+import{Q as e,Y as t}from"./button-Df6W3wZE.js";var n=e(t(),1),r=n.createContext(void 0);function i(){return n.useContext(r)?.direction??`ltr`}export{i as t};
