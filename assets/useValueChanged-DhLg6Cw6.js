@@ -1,0 +1,1 @@
+import{K as e,Q as t,Y as n,y as r}from"./button-Df6W3wZE.js";var i=t(n(),1);function a(t,n){let a=i.useRef(t),o=r(n);e(()=>{a.current!==t&&o(a.current)},[t,o]),e(()=>{a.current=t},[t])}export{a as t};
