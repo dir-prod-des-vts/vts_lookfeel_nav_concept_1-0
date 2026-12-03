@@ -10,15 +10,14 @@ import {
   Sparkle, Settings2, GripVertical, Eye, EyeOff,
   ChevronLeft, ChevronRight, AlertTriangle, Clock,
   ChevronDown, HeartPulse, Dot, X, Plus,
-  Download, FileType2, FileSpreadsheet,
+  Download, FileType2, FileSpreadsheet, Hourglass,
 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { getDealHealth, DealHealthPopover } from "@/components/deal-profile"
-import { KpiBar } from "@/components/kpi-bar"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DealsTable, STAGES, daysSince } from "@/components/deals-table"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
-import { assetStats, dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
+import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
 
 const CardCtx = React.createContext(cardBase)
 
@@ -631,21 +630,49 @@ function AiInsightCard({ deals }: { deals: Deal[] }) {
 
 // ── KPI summary ───────────────────────────────────────────────────────────────
 
-function fmtBig(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${Math.round(n / 1_000)}K`
-  return String(Math.round(n))
+type KpiFilter = { key: string; values: string[] }
+
+const sameFilter = (active: Record<string, string[]>, f: KpiFilter) => {
+  const keys = Object.keys(active).filter(k => active[k].length)
+  return keys.length === 1 && keys[0] === f.key && active[f.key].length === f.values.length && f.values.every(v => active[f.key].includes(v))
 }
 
-function KpiSummary({ deals }: { deals: Deal[] }) {
-  const stats = assetStats(deals.map(d => d.asset))
+/** Three numbers that each need someone to act. Click one to filter the table to those deals, click again to clear. */
+function KpiSummary({ deals, active, onSelect }: { deals: Deal[]; active: Record<string, string[]>; onSelect: (f: KpiFilter | null) => void }) {
+  const approval = (d: Deal) => dealMeta(d).approval
+  const items: { label: string; count: number; subtitle: string; icon: React.ElementType; tone: string; filter: KpiFilter }[] = [
+    { label: "Idle deals", count: deals.filter(d => daysSince(d.lastUpdated) >= 14).length, subtitle: "No update in 14+ days", icon: Clock, tone: "bg-warning/10 text-warning", filter: { key: "inactivity", values: ["14"] } },
+    { label: "In approval", count: deals.filter(d => ["In approval", "Your approval"].includes(approval(d))).length, subtitle: "Waiting on approvers", icon: Hourglass, tone: "bg-primary/10 text-primary", filter: { key: "approval", values: ["In approval", "Your approval"] } },
+    { label: "Your approval", count: deals.filter(d => approval(d) === "Your approval").length, subtitle: "Needs your decision", icon: AlertTriangle, tone: "bg-destructive/10 text-destructive", filter: { key: "approval", values: ["Your approval"] } },
+  ]
   return (
-    <KpiBar kpis={[
-      { label: "Bldgs",     value: String(stats.buildings) },
-      { label: "Size",      value: fmtBig(stats.size) },
-      { label: "Avail. sf", value: fmtBig(stats.available) },
-      { label: "Vacancy",   value: `${stats.vacancy.toFixed(2)}%` },
-    ]} />
+    <div className={cn(cardBase, "grid grid-cols-1 divide-y divide-border/60 overflow-hidden !p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0")}>
+      {items.map(i => {
+        const on = sameFilter(active, i.filter)
+        const Icon = i.icon
+        return (
+          <button
+            key={i.label}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onSelect(on ? null : i.filter)}
+            className={cn(
+              "group flex items-center gap-4 px-8 py-5 text-left transition-colors hover:bg-muted/40",
+              on && "bg-muted/60"
+            )}
+          >
+            <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-full", i.count > 0 ? i.tone : "bg-muted text-muted-foreground")}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-medium text-foreground">{i.label}</span>
+              <span className="text-xs text-muted-foreground">{i.subtitle}</span>
+            </span>
+            <span className="min-w-10 text-right text-3xl font-semibold leading-none tabular-nums text-foreground">{i.count}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -782,7 +809,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
     <>
     <CardCtx.Provider value={card}>
     <div className="space-y-4">
-      <KpiSummary deals={filtered} />
+      <KpiSummary deals={scopedDeals} active={activeFilters} onSelect={f => setActiveFilters(f ? { [f.key]: f.values } : {})} />
 
       {/* Filters and actions */}
       <div className="flex flex-wrap items-center gap-2">

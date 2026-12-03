@@ -22,7 +22,9 @@ const LEADS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Fost
 const INQUIRY = ["Broker", "Direct", "Referral", "Marketing", "Existing tenant"]
 const REQUIREMENT = ["Office", "Retail", "Coworking", "Storage"]
 const SPACE_TYPE = ["Office", "Office", "Office", "Retail", "Storage"]
-const APPROVAL = ["Approved", "Pending", "Not submitted"]
+// "Your approval" means the current user is the approver whose step is pending (see CURRENT_USER in deal-approval).
+// "In approval" means the deal is waiting on other approvers.
+const APPROVAL = ["Approved", "In approval", "Your approval", "Not submitted"]
 const INDUSTRY = ["Technology", "Financial services", "Professional services", "Healthcare", "Consumer", "Media", "Energy"]
 
 export const ASSET_NAMES = Object.keys(GEO)
@@ -54,7 +56,7 @@ export function dealMeta(deal: Deal): DealMeta {
     inquiry: INQUIRY[i % INQUIRY.length],
     requirement: REQUIREMENT[(i * 3) % REQUIREMENT.length],
     spaceType: SPACE_TYPE[i % SPACE_TYPE.length],
-    approval: deal.stage === "Executed" || deal.stage === "Lease Out" ? "Approved" : lateStage ? APPROVAL[i % 2] : "Not submitted",
+    approval: deal.stage === "Executed" || deal.stage === "Lease Out" ? "Approved" : lateStage ? APPROVAL[i % 3] : "Not submitted",
     industry: INDUSTRY[i % INDUSTRY.length],
     seekingSf: Math.round((deal.sf * (deal.stage === "Inquiry" || deal.stage === "Touring" ? 0.9 : 1)) / 100) * 100,
     email: `${handle || "contact"}@example.com`,

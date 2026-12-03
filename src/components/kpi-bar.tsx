@@ -21,7 +21,7 @@ const KpiBar = React.forwardRef<HTMLDivElement, KpiBarProps>(
   ({ kpis, className }, ref) => (
     <div ref={ref} className={cn(cardBase, "flex flex-wrap divide-x divide-border/60 !p-0 overflow-hidden", className)}>
       {kpis.map((kpi) => (
-        <div key={kpi.label} className={cn("flex-1 min-w-[120px] px-5 py-3 transition-colors", kpi.onClick && "cursor-pointer", kpi.cellClassName, kpi.onClick && !kpi.cellClassName && "hover:bg-muted/40", kpi.onClick && kpi.cellClassName && "hover:brightness-95")} onClick={kpi.onClick}>
+        <div key={kpi.label} className={cn("flex-1 min-w-[120px] px-5 py-3 transition-colors", kpi.onClick && "cursor-pointer", kpi.cellClassName, kpi.onClick && !kpi.cellClassName && "hover:bg-muted/40", kpi.onClick && kpi.cellClassName && "hover:brightness-95")} onClick={kpi.onClick} role={kpi.onClick ? "button" : undefined} tabIndex={kpi.onClick ? 0 : undefined} onKeyDown={kpi.onClick ? e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); kpi.onClick?.() } } : undefined}>
           <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">
             {kpi.label}
           </p>

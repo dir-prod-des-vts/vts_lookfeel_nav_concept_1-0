@@ -10,6 +10,7 @@ import {
   DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef,
 } from "@/components/ui/data-table"
 import { TenantAvatar, type Deal } from "@/components/deals-page"
+import { DraftUpdateDialog, PEER_P75, buildDraft, leadFor } from "@/components/draft-update-dialog"
 import { getLatestHumanUpdate } from "@/components/deal-profile"
 import { AGENT_ICON_MAP } from "@/components/agents-page"
 import { Bot, RefreshCw, Settings2, Undo2 } from "lucide-react"
@@ -103,21 +104,10 @@ function DealCell({ tenant, detail, extra, className }: { tenant: string; detail
 
 // ─── Deal Monitor ─────────────────────────────────────────────────────────────
 
-const PEER_P75: Record<string, number> = { Inquiry: 28, Touring: 34, Proposal: 52, LOI: 61, Legal: 45, "Lease Out": 41 }
 const LAST_ACTIVITY: Record<string, string> = {
   Inquiry: "Inquiry logged", Touring: "Tour completed", Proposal: "Proposal sent",
   LOI: "Counter sent", Legal: "Redlines returned", "Lease Out": "Lease sent",
 }
-const NEXT_STEP: Record<string, string> = {
-  Inquiry: "Is the tenant still looking, and should we send availability?",
-  Touring: "Should we send a proposal or schedule a second tour?",
-  Proposal: "What is the blocker, and is there a date we can hold them to?",
-  LOI: "Are they still pursuing the space, and what would move this forward?",
-  Legal: "Has counsel been confirmed on both sides?",
-  "Lease Out": "Do we have a signature date from their side?",
-}
-const LEADS = ["Dana Fox", "Sarah Chen", "Marcus Lee"]
-
 interface StallRow {
   deal: Deal
   lead: string
@@ -136,12 +126,12 @@ function buildStallRows(deals: Deal[]): StallRow[] {
       const peerP75 = PEER_P75[deal.stage]
       const daysIdle = deal.stalledDays ?? 14
       const daysInStage = peerP75 + 4 + daysIdle
-      const lead = LEADS[(parseInt(deal.id.replace(/\D/g, ""), 10) || 0) % LEADS.length]
+      const lead = leadFor(deal)
       return {
         deal, lead, daysInStage, peerP75, daysIdle,
         overBy: daysInStage - peerP75,
         lastActivity: `${LAST_ACTIVITY[deal.stage]} ${fmtDate(daysIdle)}`,
-        draft: `@${lead} ${deal.tenant} has been at ${deal.stage} for ${daysInStage} days. 3 in 4 similar deals left ${deal.stage} by day ${peerP75}. No activity in ${daysIdle} days. ${NEXT_STEP[deal.stage]}`,
+        draft: buildDraft(deal, daysInStage, peerP75, daysIdle),
       }
     })
     .sort((a, b) => b.overBy - a.overBy)
@@ -218,7 +208,6 @@ export function DealMonitorCard({ deals, className }: {
 }) {
   const [states, setStates] = React.useState<Record<string, FlagState>>({})
   const [draftFor, setDraftFor] = React.useState<StallRow | null>(null)
-  const [draftText, setDraftText] = React.useState("")
   const setState = React.useCallback((id: string, s: FlagState | null) => setStates(prev => {
     const next = { ...prev }
     if (s) next[id] = s; else delete next[id]
@@ -303,7 +292,7 @@ export function DealMonitorCard({ deals, className }: {
         }
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button size="sm" className="h-7 text-xs" onClick={() => { setDraftFor(r); setDraftText(r.draft) }}>Draft update</Button>
+            <Button size="sm" className="h-7 text-xs" onClick={() => setDraftFor(r)}>Draft update</Button>
             <DataTableRowActions row={row} actions={[
               { label: "Snooze 1 week",  onClick: () => setState(id, { kind: "snoozed", weeks: 1 }) },
               { label: "Snooze 2 weeks", onClick: () => setState(id, { kind: "snoozed", weeks: 2 }) },
@@ -349,19 +338,13 @@ export function DealMonitorCard({ deals, className }: {
         }}
       />
 
-      <Dialog open={!!draftFor} onOpenChange={open => { if (!open) setDraftFor(null) }}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Draft update for {draftFor?.deal.tenant}</DialogTitle>
-            <DialogDescription>Drafted from deal fields only. It posts as you, on the deal.</DialogDescription>
-          </DialogHeader>
-          <Textarea value={draftText} onChange={e => setDraftText(e.target.value)} className="min-h-36 text-sm" />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDraftFor(null)}>Cancel</Button>
-            <Button onClick={() => { if (draftFor) setState(draftFor.deal.id, { kind: "posted" }); setDraftFor(null) }}>Post update</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DraftUpdateDialog
+        open={!!draftFor}
+        tenant={draftFor?.deal.tenant}
+        initialText={draftFor?.draft ?? ""}
+        onClose={() => setDraftFor(null)}
+        onPost={() => { if (draftFor) setState(draftFor.deal.id, { kind: "posted" }); setDraftFor(null) }}
+      />
     </AgentCardShell>
   )
 }
