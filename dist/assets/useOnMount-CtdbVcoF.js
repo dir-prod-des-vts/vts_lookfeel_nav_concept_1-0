@@ -1,0 +1,1 @@
+import{$ as e,X as t}from"./button-Dj15iTs5.js";var n=e(t(),1),r=[];function i(e){n.useEffect(e,r)}export{i as t};

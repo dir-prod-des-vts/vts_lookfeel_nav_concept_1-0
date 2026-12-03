@@ -1,0 +1,1 @@
+import{h as e}from"./button-Dj15iTs5.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
