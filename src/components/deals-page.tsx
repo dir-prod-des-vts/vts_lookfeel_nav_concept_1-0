@@ -241,6 +241,13 @@ const META_FILTER_KEYS: Record<string, keyof DealMeta> = {
 }
 
 const FILTER_DEFS = [
+  { key: "approval", label: "Approval", options: opts(FILTER_VALUES.approval) },
+  { key: "inactivity", label: "Idle", options: [
+    { label: "7 or more days", value: "7" },
+    { label: "14 or more days", value: "14" },
+    { label: "30 or more days", value: "30" },
+    { label: "60 or more days", value: "60" },
+  ]},
   { key: "health",   label: "Health",    options: [
     { label: "Strong",   value: "strong"   },
     { label: "On track", value: "on-track" },
@@ -250,16 +257,9 @@ const FILTER_DEFS = [
   { key: "stage",    label: "Stage",     options: STAGES.map(v => ({ label: v, value: v })) },
   { key: "dealType", label: "Deal type", options: opts(["New Deal", "Renewal", "Expansion"]) },
   { key: "asset",    label: "Asset",     options: ASSETS_IN_DEALS.map(v => ({ label: v, value: v })) },
-  { key: "approval", label: "Approval status", options: opts(FILTER_VALUES.approval) },
   { key: "lead",     label: "Deal lead", options: opts(FILTER_VALUES.lead) },
   { key: "inquiry",  label: "Inquiry type", options: opts(FILTER_VALUES.inquiry) },
   { key: "requirement", label: "Requirement type", options: opts(FILTER_VALUES.requirement) },
-  { key: "inactivity", label: "Days without activity", options: [
-    { label: "7 or more", value: "7" },
-    { label: "14 or more", value: "14" },
-    { label: "30 or more", value: "30" },
-    { label: "60 or more", value: "60" },
-  ]},
   { key: "manager",  label: "Asset manager", options: opts(FILTER_VALUES.manager) },
   { key: "owner",    label: "Asset owner", options: opts(FILTER_VALUES.owner) },
   { key: "assetType", label: "Asset type", options: opts(FILTER_VALUES.assetType) },
@@ -553,7 +553,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
           onClear={onFilterClear}
           onClearAll={onClearAll}
           onSelectAll={onSelectAll}
-          visibleCount={4}
+          visibleCount={5}
         />
         <div className="ml-auto flex items-center gap-2 shrink-0">
           <DropdownMenu>
