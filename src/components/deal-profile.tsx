@@ -22,21 +22,27 @@ import {
   ChevronDown, Check, FileText, Download,
   Building2, User, MapPin, Ruler, Tag, Calendar,
   CheckCircle2, Clock, AlertTriangle, HeartPulse, Zap, Dot,
-  Bot, LayoutGrid, Table2, ArrowUpDown,
+  Bot, LayoutGrid, Table2, ArrowUpDown, Eye, GripVertical,
   Briefcase, Globe, Mail, DollarSign, Layers, Target,
   Star, Home, SquareStack, Scale, Trophy, Plus,
   ChevronRight,
-  Pencil, Sparkle,
+  Pencil, Sparkle, Pin, Lock, LockOpen, Settings,
 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AGENT_ICON_MAP, AGENTS } from "@/components/agents-page"
-import { type Deal } from "@/components/deals-page"
+import { DEALS, type Deal } from "@/components/deals-page"
 import { TENANT_LOGO } from "@/components/tenant-avatar"
 import { TENANT_DOMAIN } from "@/lib/tenant-data"
 import { KpiBar } from "@/components/kpi-bar"
 import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
 import { EncumbranceClearing } from "@/components/encumbrance-clearing"
+import {
+  roundAmounts, metricValue, fmtMetric, variance, FAVOR_CLS, METRIC_LABELS,
+  type CompareMetric, type VarianceMode, type Variance,
+} from "@/lib/proposal-compare"
 
 export function TenantLogoImage({ name }: { name: string }) {
   const domain = TENANT_DOMAIN[name]
@@ -453,23 +459,13 @@ type FinLine = {
   bold?: boolean
   dividerAbove?: "single" | "double"
   color?: "success"
+  /** The amount in the chosen measure, before formatting, so a card can be compared with a baseline. */
+  raw: number
 }
 
 function buildLines(r: ProposalRound, sf: number, measure: ProposalMeasure): FinLine[] {
-  const yrs = r.term / 12
-
   // All figures computed on a total-term basis first
-  const baseRentTotal = r.rent * sf * yrs
-  const abated = -(r.rent * sf * r.freeRent / 12)
-  const opex = sf * 18.5 * yrs
-  const retax = sf * 6.0 * yrs
-  const grossRev = baseRentTotal + abated + opex + retax
-  const totalExp = -(opex + retax)
-  const netRev = grossRev + totalExp
-  const ti = -(r.ti * sf)
-  const commission = -(r.rent * sf * yrs * 0.03)
-  const capital = ti + commission
-  const ncf = netRev + capital
+  const { yrs, baseRentTotal, abated, opex, retax, grossRev, totalExp, netRev, ti, commission, capital, ncf } = roundAmounts(r, sf)
 
   // Scale factor to selected measure
   const scale = measure === "psf-yr" ? 1 / (sf * yrs)
@@ -489,21 +485,22 @@ function buildLines(r: ProposalRound, sf: number, measure: ProposalMeasure): Fin
     return v < 0 ? `(${s})` : s
   }
 
+  const line = (label: string, n: number, extra: Partial<FinLine> = {}): FinLine => ({ label, value: fmt(n), raw: n * scale, ...extra })
   return [
-    { label: "Base rent",            value: fmt(baseRentTotal), prefix: "$" },
-    { label: "Abated base rent",     value: fmt(abated) },
-    { label: "Opex recovery",        value: fmt(opex) },
-    { label: "RE tax recovery",      value: fmt(retax) },
-    { label: "Abated recoveries",    value: fmt(0) },
-    { label: "Gross revenue",        value: fmt(grossRev),  bold: true, dividerAbove: "single" },
-    { label: "Opex",                 value: fmt(-opex) },
-    { label: "Real estate taxes",    value: fmt(-retax) },
-    { label: "Total expenses",       value: fmt(totalExp),  bold: true, dividerAbove: "single" },
-    { label: "Net revenue",          value: fmt(netRev),    bold: true, dividerAbove: "double", prefix: "$" },
-    { label: "Tenant improvements",  value: fmt(ti) },
-    { label: "Commissions",          value: fmt(commission) },
-    { label: "Capital",              value: fmt(capital),   bold: true, dividerAbove: "single" },
-    { label: "Net cash flow",        value: fmt(ncf),       bold: true, dividerAbove: "single", prefix: "$", color: ncf > 0 ? "success" : undefined },
+    line("Base rent",           baseRentTotal, { prefix: "$" }),
+    line("Abated base rent",    abated),
+    line("Opex recovery",       opex),
+    line("RE tax recovery",     retax),
+    line("Abated recoveries",   0),
+    line("Gross revenue",       grossRev,  { bold: true, dividerAbove: "single" }),
+    line("Opex",                -opex),
+    line("Real estate taxes",   -retax),
+    line("Total expenses",      totalExp,  { bold: true, dividerAbove: "single" }),
+    line("Net revenue",         netRev,    { bold: true, dividerAbove: "double", prefix: "$" }),
+    line("Tenant improvements", ti),
+    line("Commissions",         commission),
+    line("Capital",             capital,   { bold: true, dividerAbove: "single" }),
+    line("Net cash flow",       ncf,       { bold: true, dividerAbove: "single", prefix: "$", color: ncf > 0 ? "success" : undefined }),
   ]
 }
 
@@ -533,42 +530,78 @@ const MEASURE_SUBLABEL: Record<ProposalMeasure, string> = {
   "monthly": "/mo",
 }
 
-function ProposalCard({ round, sf, base, measure, onCashflow, onDetails }: { round: ProposalRound; sf: number; base: ProposalRound | null; measure: ProposalMeasure; onCashflow?: () => void; onDetails?: () => void }) {
+type CardCompare = {
+  base: ProposalRound | null
+  baseLabel?: string
+  isBaseline?: boolean
+  locked?: boolean
+  metric: CompareMetric
+  showVariance: boolean
+  varMode: VarianceMode
+  checked?: boolean
+  onCheck?: (checked: boolean) => void
+  drag?: { onDragStart: () => void; onDragOver: () => void; onDrop: () => void; onDragEnd: () => void; dragging: boolean; over: boolean }
+}
+
+function VarianceText({ v, className }: { v: Variance | null; className?: string }) {
+  if (!v) return null
+  return <span className={cn("tabular-nums", FAVOR_CLS[v.favor], className)}>{v.text}</span>
+}
+
+function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { round: ProposalRound; sf: number; measure: ProposalMeasure; compare?: CardCompare; onCashflow?: () => void; onDetails?: () => void }) {
+  const metric = compare?.metric ?? "ner"
+  const base = compare?.base ?? null
+  const varMode = compare?.varMode ?? "pct"
+  const showVariance = Boolean(compare?.showVariance)
   const lines = buildLines(round, sf, measure)
+  const baseLines = base ? buildLines(base, sf, measure) : null
   const cfg = PARTY_CONFIG[round.party]
 
-  const rentDiff = base ? ((round.rent - base.rent) / base.rent) * 100 : null
   const termYrs = round.term / 12
-  const yearly = round.rent * sf
-  const raw = measure === "psf-yr" ? round.rent
-    : measure === "psf-mo" ? round.rent / 12
-    : measure === "annual" ? yearly
-    : measure === "monthly" ? yearly / 12
-    : yearly * termYrs
-  const headline = raw >= 1000 ? Math.round(raw).toLocaleString("en-US") : raw.toFixed(2)
+  const value = metricValue(round, sf, measure, metric)
+  const headVar = base ? variance(value, metricValue(base, sf, measure, metric), varMode) : null
   const termLabel = Number.isInteger(termYrs) ? `${termYrs} yr` : `${round.term} mo`
+  const unitLabel = metric === "npv" ? "8% discount" : MEASURE_SUBLABEL[measure]
 
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden flex-1 min-w-[220px] flex flex-col">
+    <div
+      className={cn("rounded-xl border border-border bg-card overflow-hidden min-w-0 flex flex-col", compare?.drag && "cursor-grab active:cursor-grabbing", compare?.drag?.dragging && "opacity-50", compare?.drag?.over && "ring-2 ring-primary")}
+      draggable={Boolean(compare?.drag)}
+      onDragStart={compare?.drag?.onDragStart}
+      onDragOver={compare?.drag ? e => { e.preventDefault(); compare.drag?.onDragOver() } : undefined}
+      onDrop={compare?.drag ? e => { e.preventDefault(); compare.drag?.onDrop() } : undefined}
+      onDragEnd={compare?.drag?.onDragEnd}
+    >
       {/* Header */}
       <div className={cn("px-4 pt-4 pb-3 space-y-2.5", cfg.divider)}>
         <div className="flex items-center justify-between gap-2">
-          <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide", cfg.pill)}>
-            {cfg.pillText}
+          <span className="flex items-center gap-2">
+            {compare?.onCheck && !compare.isBaseline && (
+              <Checkbox checked={Boolean(compare.checked)} onCheckedChange={c => compare.onCheck?.(Boolean(c))} aria-label={`Compare ${round.label}`} className="size-3.5" />
+            )}
+            <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide", cfg.pill)}>
+              {cfg.pillText}
+            </span>
           </span>
           <span className="text-xs text-muted-foreground">{fmtDate(round.date)}</span>
         </div>
         <p className="text-sm font-semibold text-foreground leading-tight">{round.label}</p>
         <div className="flex items-end justify-between gap-1">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">NER</p>
-            <p className="text-2xl font-bold text-foreground tabular-nums">${headline}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{MEASURE_SUBLABEL[measure]} · {termLabel}</p>
+            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{METRIC_LABELS[metric]}</p>
+            <p className="text-2xl font-bold text-foreground tabular-nums">{fmtMetric(value, metric)}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{unitLabel} · {termLabel}</p>
           </div>
-          {rentDiff !== null && (
-            <p className={cn("text-sm font-bold pb-0.5 tabular-nums", rentDiff >= 0 ? "text-success" : "text-destructive")}>
-              {rentDiff >= 0 ? "+" : ""}{rentDiff.toFixed(1)}%
+          {compare?.isBaseline && (
+            <p className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap pb-0.5 text-xs font-medium text-muted-foreground">
+              {compare.locked ? <Lock className="h-3 w-3" /> : <Pin className="h-3 w-3" />}Baseline
             </p>
+          )}
+          {headVar && (
+            <div className="pb-0.5 text-right">
+              <VarianceText v={headVar} className="text-sm font-bold" />
+              {compare?.baseLabel && <p className="max-w-24 truncate text-[10px] text-muted-foreground">vs {compare.baseLabel}</p>}
+            </div>
           )}
         </div>
       </div>
@@ -585,6 +618,8 @@ function ProposalCard({ round, sf, base, measure, onCashflow, onDetails }: { rou
         {lines.map((line, i) => {
           const valueColor = line.color === "success" ? "text-success" : line.bold ? "text-foreground" : "text-foreground/80"
           const labelColor = line.bold ? "text-foreground" : "text-muted-foreground"
+          const baseLine = baseLines?.[i]
+          const lineVar = showVariance && baseLine && !(Math.abs(line.raw) < 1e-9 && Math.abs(baseLine.raw) < 1e-9) ? variance(line.raw, baseLine.raw, varMode) : null
           return (
             <div key={i}>
               {line.dividerAbove === "double" && (
@@ -596,9 +631,9 @@ function ProposalCard({ round, sf, base, measure, onCashflow, onDetails }: { rou
               {line.dividerAbove === "single" && (
                 <div className="border-t border-border/40 mt-1.5 mb-0.5" />
               )}
-              <div className="flex items-baseline gap-2 py-[3px]">
+              <div className="flex items-baseline gap-1.5 py-[3px]">
                 {/* Label */}
-                <span className={cn("text-xs flex-1 leading-snug", labelColor, line.bold && "font-semibold")}>
+                <span className={cn("text-xs flex-1 min-w-[4.5rem] leading-snug", labelColor, line.bold && "font-semibold")}>
                   {line.label}
                 </span>
                 {/* $ column — fixed width, only shown if prefix present */}
@@ -606,9 +641,12 @@ function ProposalCard({ round, sf, base, measure, onCashflow, onDetails }: { rou
                   {line.prefix ?? ""}
                 </span>
                 {/* Value column — right-aligned */}
-                <span className={cn("text-xs tabular-nums text-right whitespace-nowrap w-20 shrink-0", valueColor, line.bold && "font-semibold")}>
+                <span className={cn("text-xs tabular-nums text-right whitespace-nowrap w-[4.75rem] shrink-0", valueColor, line.bold && "font-semibold")}>
                   {line.value}
                 </span>
+                {showVariance && (
+                  <span className="w-12 shrink-0 whitespace-nowrap text-right text-[11px]"><VarianceText v={lineVar} /></span>
+                )}
               </div>
               {line.dividerAbove === "single" && i === lines.length - 1 && (
                 <div className="border-t border-border/40 mt-0.5" />
@@ -624,6 +662,7 @@ function ProposalCard({ round, sf, base, measure, onCashflow, onDetails }: { rou
 
 type ProposalMeasure = "psf-yr" | "psf-mo" | "total" | "annual" | "monthly"
 type ProposalSort = "asc" | "desc"
+const ICON_BTN_CLS = "size-8 rounded-full p-0 text-primary border-primary/30 hover:bg-primary/5"
 type ProposalView = "cards" | "table"
 
 // Rates first, then dollar totals from largest period to smallest.
@@ -710,12 +749,59 @@ function ProposalAiButton({ onClick, lockReason }: { onClick: () => void; lockRe
   )
 }
 
+type CompareCard = { key: string; kind: "budget" | "reference" | "deal" | "proposal"; round: ProposalRound }
+
+const COMPARE_STORE = "proposals:compare"
+const BASELINE_PERSISTABLE = new Set(["budget", "previous", ...REFERENCE_POOL.map(r => r.id)])
+
+function loadCompareDefaults(): { baseline: string; locked: boolean } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COMPARE_STORE) ?? "null")
+    if (saved && typeof saved.baseline === "string" && BASELINE_PERSISTABLE.has(saved.baseline)) return { baseline: saved.baseline, locked: Boolean(saved.locked) }
+  } catch { /* storage can be blocked */ }
+  return { baseline: "budget", locked: false }
+}
+
+/** Other deals that can be pulled into the compare view as reference cards. Terms are mocked from each deal's headline numbers. */
+function pullableDeals(deal: Deal): (CompareCard & { sub: string })[] {
+  const seed = (id: string) => Array.from(id).reduce((a, c) => a + c.charCodeAt(0), 0)
+  const priced = DEALS.filter(d => d.id !== deal.id && d.ner > 0 && d.term)
+  const picked = [...priced.filter(d => d.asset === deal.asset), ...priced.filter(d => d.asset !== deal.asset)].slice(0, 6)
+  return picked.map(d => ({
+    key: `deal:${d.id}`,
+    kind: "deal" as const,
+    sub: d.asset,
+    round: {
+      label: d.tenant, party: "comp" as const, date: d.lastUpdated, rent: d.ner,
+      ti: 60 + (seed(d.id) % 5) * 5, freeRent: 2 + (seed(d.id) % 4), term: d.term ?? 84, escalation: "3.0% fixed", options: "None",
+    },
+  }))
+}
+
 function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetails }: { deal: Deal; stageIdx: number; rounds?: ProposalRound[]; onCashflow?: (rounds: ProposalRound[], index: number) => void; onDetails?: (round: ProposalRound) => void }) {
   const [measure, setMeasure] = React.useState<ProposalMeasure>("psf-yr")
   const [sortOrder, setSortOrder] = React.useState<ProposalSort>("desc")
+  const [sortOpen, setSortOpen] = React.useState(false)
+  const [manualOrder, setManualOrder] = React.useState<string[] | null>(null)
+  const [dragKey, setDragKey] = React.useState<string | null>(null)
+  const [overKey, setOverKey] = React.useState<string | null>(null)
   const [view, setView] = React.useState<ProposalView>("cards")
   const [selectedRefs, setSelectedRefs] = React.useState<Set<string>>(new Set())
   const [refOpen, setRefOpen] = React.useState(false)
+  const [baseline, setBaseline] = React.useState(() => loadCompareDefaults().baseline)
+  const [locked, setLocked] = React.useState(() => loadCompareDefaults().locked)
+  const [metric, setMetric] = React.useState<CompareMetric>("ner")
+  const [showVariance, setShowVariance] = React.useState(false)
+  const [varMode, setVarMode] = React.useState<VarianceMode>("pct")
+  const [picked, setPicked] = React.useState<Set<string>>(new Set())
+
+  React.useEffect(() => {
+    if (!BASELINE_PERSISTABLE.has(baseline)) return
+    try { localStorage.setItem(COMPARE_STORE, JSON.stringify({ baseline, locked })) } catch { /* storage can be blocked */ }
+  }, [baseline, locked])
+
+  const rounds = roundsProp ?? buildProposals(deal)
+  const pulled = React.useMemo(() => pullableDeals(deal), [deal])
 
   if (stageIdx < 2) {
     return (
@@ -729,8 +815,6 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
     )
   }
 
-  const rounds = roundsProp ?? buildProposals(deal)
-
   const budget: ProposalRound = {
     label: "Budget",
     party: "prior",
@@ -743,9 +827,36 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
     options: "None",
   }
 
-  const sorted = sortOrder === "asc" ? rounds : [...rounds].reverse()
-  const refCards = REFERENCE_POOL.filter(r => selectedRefs.has(r.id)).map(r => r.round)
-  const cards = [...refCards, budget, ...sorted]
+  // Every card that can be compared, with the proposals in the chosen order. Keys of proposals follow the order they were made.
+  const proposalCards: CompareCard[] = rounds.map((r, i) => ({ key: `p${i}`, kind: "proposal" as const, round: r }))
+  const shownProposals = sortOrder === "asc" ? proposalCards : [...proposalCards].reverse()
+  const refCards: CompareCard[] = [
+    ...REFERENCE_POOL.filter(r => selectedRefs.has(r.id) || r.id === baseline).map(r => ({ key: r.id, kind: "reference" as const, round: r.round })),
+    ...pulled.filter(d => selectedRefs.has(d.key) || d.key === baseline),
+  ]
+  const basePool: CompareCard[] = [...refCards, { key: "budget", kind: "budget", round: budget }, ...shownProposals]
+  const rank = (k: string) => { const i = manualOrder ? manualOrder.indexOf(k) : -1; return i < 0 ? Number.MAX_SAFE_INTEGER : i }
+  const pool = manualOrder ? [...basePool].sort((a, b) => rank(a.key) - rank(b.key)) : basePool
+
+  const effective = baseline === "previous" || pool.some(c => c.key === baseline) ? baseline : "budget"
+  const baselineCard = effective === "previous" ? null : pool.find(c => c.key === effective) ?? null
+  const ordered = baselineCard ? [baselineCard, ...pool.filter(c => c !== baselineCard)] : pool
+  const visible = picked.size > 0 ? ordered.filter(c => c.key === effective || picked.has(c.key)) : ordered
+
+  function baseFor(card: CompareCard): CompareCard | null {
+    if (effective === "previous") {
+      if (card.kind !== "proposal") return null
+      const idx = Number(card.key.slice(1))
+      return idx > 0 ? proposalCards[idx - 1] : null
+    }
+    return baselineCard && baselineCard !== card ? baselineCard : null
+  }
+  const baseLabel = (b: CompareCard | null) => (b ? (b.kind === "budget" ? "Budget" : b.round.label) : undefined)
+  const rounds4cash = visible.map(c => c.round)
+  const compareCustomized = effective !== "budget" || metric !== "ner" || showVariance || varMode !== "pct" || locked
+  function resetCompare() {
+    setBaseline("budget"); setMetric("ner"); setShowVariance(false); setVarMode("pct"); setPicked(new Set())
+  }
 
   function toggleRef(id: string) {
     setSelectedRefs(prev => {
@@ -754,42 +865,88 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
       return next
     })
   }
+  function dropOn(target: string) {
+    if (dragKey && dragKey !== target && target !== effective && dragKey !== effective) {
+      const keys = ordered.map(c => c.key).filter(k => k !== dragKey)
+      keys.splice(keys.indexOf(target), 0, dragKey)
+      setManualOrder(keys)
+    }
+    setDragKey(null); setOverKey(null)
+  }
+  function dragProps(key: string) {
+    if (key === effective) return undefined
+    return {
+      onDragStart: () => setDragKey(key),
+      onDragOver: () => { if (overKey !== key) setOverKey(key) },
+      onDrop: () => dropOn(key),
+      onDragEnd: () => { setDragKey(null); setOverKey(null) },
+      dragging: dragKey === key,
+      over: overKey === key && dragKey !== null && dragKey !== key,
+    }
+  }
+  function togglePicked(key: string, on: boolean) {
+    setPicked(prev => {
+      const next = new Set(prev)
+      if (on) next.add(key); else next.delete(key)
+      return next
+    })
+  }
+
+  // Everything the baseline can be, in groups. Flat list feeds the closed select its label.
+  const baselineGroups: { label: string; items: { value: string; label: string }[] }[] = [
+    { label: "Budget", items: [{ value: "budget", label: "FY 2026 budget" }, ...REFERENCE_POOL.filter(r => r.group === "Budget").map(r => ({ value: r.id, label: r.label }))] },
+    { label: "This deal", items: [{ value: "previous", label: "Previous proposal" }, ...proposalCards.map(c => ({ value: c.key, label: c.round.label }))] },
+    ...["Prior lease", "Appraisal", "Market comp"].map(g => ({ label: g, items: REFERENCE_POOL.filter(r => r.group === g).map(r => ({ value: r.id, label: r.label })) })),
+    { label: "Other deals", items: pulled.map(d => ({ value: d.key, label: `${d.round.label}, ${d.sub}` })) },
+  ]
+  const baselineItems = baselineGroups.flatMap(g => g.items)
 
   return (
     <div className="flex flex-col gap-5">
       {/* Filter bar */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-1.5 flex-wrap">
         {/* Measure chips */}
         <ToggleGroup type="single" value={measure} onValueChange={v => { if (typeof v === "string" && v) setMeasure(v as ProposalMeasure) }} className={FILTER_TAB_GROUP_CLS} aria-label="Show amounts as">
           {(Object.keys(MEASURE_LABELS) as ProposalMeasure[]).map(m => (
             <ToggleGroupItem key={m} value={m} size="sm" className={FILTER_TAB_ITEM_CLS}>{MEASURE_LABELS[m]}</ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 !h-5 !self-center" />
+        {/* Sort */}
+        <Popover open={sortOpen} onOpenChange={setSortOpen}>
+          <Tooltip>
+            <TooltipTrigger render={<PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Sort proposals"
+              className={ICON_BTN_CLS} />} />}>
+              <ArrowUpDown className="h-3.5 w-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>Sort</TooltipContent>
+          </Tooltip>
+          <PopoverContent align="start" className="w-44 p-1">
+            {([["desc", "Newest first"], ["asc", "Oldest first"]] as const).map(([val, label]) => (
+              <Button key={val} variant="ghost" size="sm" className="w-full justify-between font-normal" onClick={() => { setSortOrder(val); setManualOrder(null); setSortOpen(false) }}>
+                {label}
+                {sortOrder === val && <Check className="h-3.5 w-3.5 text-primary" />}
+              </Button>
+            ))}
+          </PopoverContent>
+        </Popover>
 
-        {/* Sort chip */}
-        <Button variant="outline" size="sm"
-          onClick={() => setSortOrder(o => o === "asc" ? "desc" : "asc")}
-          className="gap-1.5 font-normal text-primary border-primary/30 hover:bg-primary/5">
-          <ArrowUpDown className="h-3 w-3" />
-          {sortOrder === "asc" ? "Oldest" : "Newest"}
-        </Button>
-
-        {/* Compare chip — add reference cards */}
+        {/* Add reference cards */}
         <Popover open={refOpen} onOpenChange={setRefOpen}>
-          <PopoverTrigger render={<Button
-            variant="outline" size="sm"
-            className={cn("gap-1.5 font-normal text-primary border-primary/30 hover:bg-primary/5", selectedRefs.size > 0 && "bg-primary/10 font-medium")}
-          />}>
-            <Plus className="h-3 w-3" />
-            Compare
-            {selectedRefs.size > 0 && (
-              <span className="inline-flex items-center justify-center size-4 rounded-full text-[10px] font-bold bg-primary text-primary-foreground">
-                {selectedRefs.size}
-              </span>
-            )}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-60 p-2">
+          <Tooltip>
+            <TooltipTrigger render={<PopoverTrigger render={<Button
+              variant="outline" size="icon" aria-label="Add reference"
+              className={cn("relative", ICON_BTN_CLS, selectedRefs.size > 0 && "bg-primary/10")}
+            />} />}>
+              <Plus className="h-3.5 w-3.5" />
+              {selectedRefs.size > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                  {selectedRefs.size}
+                </span>
+              )}
+            </TooltipTrigger>
+            <TooltipContent>Add reference</TooltipContent>
+          </Tooltip>
+          <PopoverContent align="start" className="w-64 p-2">
             <div className="flex items-center justify-between mb-1.5 px-1">
               <span className="text-xs font-semibold text-foreground">Add reference cards</span>
               {selectedRefs.size > 0 && (
@@ -813,32 +970,189 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 ))}
               </div>
             ))}
+            {pulled.length > 0 && (
+              <div className="mb-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">Other deals</p>
+                {pulled.map(d => (
+                  <label key={d.key} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted cursor-pointer text-sm">
+                    <Checkbox checked={selectedRefs.has(d.key)} onCheckedChange={() => toggleRef(d.key)} className="size-3.5" />
+                    <span className="min-w-0 flex-1 truncate">{d.round.label}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{d.sub === deal.asset ? "This asset" : d.sub}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </PopoverContent>
         </Popover>
 
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="outline" size="icon" onClick={() => setView("cards")}
-            className={cn("h-7 w-7 text-primary border-primary/30 hover:bg-primary/5", view === "cards" && "bg-primary/10")}>
+        {/* Show or hide proposals */}
+        <Popover>
+          <Tooltip>
+            <TooltipTrigger render={<PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Choose proposals to show"
+              className={cn("relative", ICON_BTN_CLS, picked.size > 0 && "bg-primary/10")} />} />}>
+              <Eye className="h-3.5 w-3.5" />
+              <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                {visible.length}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Showing {visible.length} of {ordered.length}</TooltipContent>
+          </Tooltip>
+          <PopoverContent align="start" className="w-64 p-2">
+            <div className="flex items-center justify-between mb-1.5 px-1">
+              <span className="text-xs font-semibold text-foreground">Showing {visible.length} of {ordered.length}</span>
+              {picked.size > 0 && (
+                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setPicked(new Set())}>
+                  Show all
+                </Button>
+              )}
+            </div>
+            {ordered.map(c => {
+              const shown = visible.some(v => v.key === c.key)
+              const isBase = c.key === effective
+              return (
+                <label
+                  key={c.key}
+                  className={cn("flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted cursor-pointer text-sm", dragProps(c.key)?.dragging && "opacity-50", dragProps(c.key)?.over && "ring-1 ring-primary")}
+                  draggable={!isBase}
+                  onDragStart={dragProps(c.key)?.onDragStart}
+                  onDragOver={e => { if (!isBase) { e.preventDefault(); dragProps(c.key)?.onDragOver() } }}
+                  onDrop={e => { e.preventDefault(); dropOn(c.key) }}
+                  onDragEnd={dragProps(c.key)?.onDragEnd}
+                >
+                  <GripVertical className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground/50", isBase && "invisible")} />
+                  <Checkbox
+                    checked={shown}
+                    disabled={isBase}
+                    onCheckedChange={on => {
+                      const current = new Set(visible.map(v => v.key))
+                      if (on) current.add(c.key); else current.delete(c.key)
+                      setPicked(current.size >= ordered.length ? new Set() : current)
+                    }}
+                    className="size-3.5"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{c.round.label}</span>
+                  {isBase && <span className="shrink-0 text-xs text-muted-foreground">Baseline</span>}
+                </label>
+              )
+            })}
+          </PopoverContent>
+        </Popover>
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button variant="outline" size="icon" aria-label="Card view" onClick={() => setView("cards")}
+            className={cn(ICON_BTN_CLS, view === "cards" && "bg-primary/10")}>
             <LayoutGrid className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="outline" size="icon" onClick={() => setView("table")}
-            className={cn("h-7 w-7 text-primary border-primary/30 hover:bg-primary/5", view === "table" && "bg-primary/10")}>
+          <Button variant="outline" size="icon" aria-label="Table view" onClick={() => setView("table")}
+            className={cn(ICON_BTN_CLS, view === "table" && "bg-primary/10")}>
             <Table2 className="h-3.5 w-3.5" />
           </Button>
+          <Popover>
+            <PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Compare settings"
+              className={cn(ICON_BTN_CLS, compareCustomized && "bg-primary/10")} />}>
+              <Settings className="h-3.5 w-3.5" />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 gap-0 p-0">
+              <div className="flex flex-col gap-2 px-4 py-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-foreground">Compare on</p>
+                  {compareCustomized && (
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs font-normal text-muted-foreground" disabled={locked} onClick={resetCompare}>Reset</Button>
+                  )}
+                </div>
+                <ToggleGroup type="single" value={metric} onValueChange={v => { if (typeof v === "string" && v) setMetric(v as CompareMetric) }} className={cn(FILTER_TAB_GROUP_CLS, "w-full")} aria-label="Compare on">
+                  {(Object.keys(METRIC_LABELS) as CompareMetric[]).map(m => (
+                    <ToggleGroupItem key={m} value={m} size="sm" className={cn(FILTER_TAB_ITEM_CLS, "flex-1")}>{METRIC_LABELS[m]}</ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              <Separator />
+
+              <div className="flex flex-col gap-4 px-4 py-3">
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-foreground">Compare to</p>
+                    <Tooltip>
+                      <TooltipTrigger render={
+                        <Button variant="ghost" size="sm" aria-label={locked ? "Unlock baseline" : "Lock baseline"} aria-pressed={locked}
+                          onClick={() => setLocked(l => !l)}
+                          className={cn("h-7 gap-1.5 px-2 text-xs font-normal", locked ? "text-primary" : "text-muted-foreground")} />
+                      }>
+                        {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+                        {locked ? "Locked" : "Lock"}
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-56">{locked ? "The baseline is locked for everyone. Unlock to change it." : "Lock the baseline so it stays put"}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                  <Select items={baselineItems} value={effective} onValueChange={v => { if (v) { setBaseline(v as string); setPicked(new Set()) } }} disabled={locked}>
+                    <SelectTrigger className="w-full" aria-label="Baseline"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {baselineGroups.filter(g => g.items.length > 0).map(g => (
+                        <SelectGroup key={g.label}>
+                          <SelectLabel>{g.label}</SelectLabel>
+                          {g.items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span>
+                      <span className="block text-sm font-medium text-foreground">Show variances</span>
+                      <span className="block text-xs text-muted-foreground">Add the difference to every line</span>
+                    </span>
+                    <Switch size="sm" checked={showVariance} onCheckedChange={setShowVariance} aria-label="Show variances" />
+                  </label>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm text-foreground">Variance as</span>
+                    <ToggleGroup type="single" value={varMode} onValueChange={v => { if (typeof v === "string" && v) setVarMode(v as VarianceMode) }} className={FILTER_TAB_GROUP_CLS} aria-label="Show variance as">
+                      <ToggleGroupItem value="pct" size="sm" className={FILTER_TAB_ITEM_CLS}>%</ToggleGroupItem>
+                      <ToggleGroupItem value="abs" size="sm" className={FILTER_TAB_ITEM_CLS}>$</ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 
       {view === "cards" && (
-        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-          {cards.map((r, i) => (
-            <ProposalCard key={i} round={r} sf={deal.sf} base={i === 0 ? null : cards[0]} measure={measure} onCashflow={() => onCashflow?.(cards, i)} onDetails={() => onDetails?.(r)} />
-          ))}
+        <div className={cn("grid gap-3", showVariance ? "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]")}>
+          {visible.map((c, i) => {
+            const b = baseFor(c)
+            return (
+              <ProposalCard
+                key={c.key}
+                round={c.round}
+                sf={deal.sf}
+                measure={measure}
+                compare={{
+                  base: b?.round ?? null,
+                  baseLabel: baseLabel(b),
+                  isBaseline: c === baselineCard,
+                  locked,
+                  metric,
+                  showVariance,
+                  varMode,
+                  checked: picked.has(c.key),
+                  onCheck: on => togglePicked(c.key, on),
+                  drag: dragProps(c.key),
+                }}
+                onCashflow={() => onCashflow?.(rounds4cash, i)}
+                onDetails={() => onDetails?.(c.round)}
+              />
+            )
+          })}
         </div>
       )}
 
       {view === "table" && (() => {
         const rows = ["Base rent","Abated base rent","Opex recovery","RE tax recovery","Abated recoveries","Gross revenue","Opex","Real estate taxes","Total expenses","Net operating income","Tenant improvements","Commissions","Capital","Net cash flow"]
-        const allLines = cards.map(r => buildLines(r, deal.sf, measure))
+        const allLines = visible.map(c => buildLines(c.round, deal.sf, measure))
+        const baseLinesFor = visible.map(c => { const b = baseFor(c); return b ? buildLines(b.round, deal.sf, measure) : null })
         return (
           <div className="rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
@@ -846,37 +1160,56 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
                     <TableHead className="w-44 py-4">Line item</TableHead>
-                    {cards.map((r, i) => {
+                    {visible.map((c, i) => {
+                      const r = c.round
                       const cfg = PARTY_CONFIG[r.party]
                       const textCls = cfg.pill.includes("primary") ? "text-primary" : cfg.pill.includes("success") ? "text-success" : "text-muted-foreground"
                       return (
-                        <TableHead key={i} className="text-right whitespace-nowrap py-4">
+                        <TableHead key={c.key} className="text-right whitespace-nowrap py-4">
                           <div className="font-semibold text-foreground">{r.label}</div>
-                          <div className={cn("text-[10px] font-medium", textCls)}>{cfg.pillText}</div>
-                          <Button variant="link" size="sm" className="h-auto px-0 pt-1 text-xs" onClick={() => onCashflow?.(cards, i)}>Cash flow</Button>
+                          <div className={cn("text-[10px] font-medium", textCls)}>{c === baselineCard ? "Baseline" : cfg.pillText}</div>
+                          <Button variant="link" size="sm" className="h-auto px-0 pt-1 text-xs" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
                         </TableHead>
                       )
                     })}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  <TableRow className="bg-background">
+                    <TableCell className="font-semibold text-foreground">{METRIC_LABELS[metric]}</TableCell>
+                    {visible.map(c => {
+                      const b = baseFor(c)
+                      const value = metricValue(c.round, deal.sf, measure, metric)
+                      const v = b ? variance(value, metricValue(b.round, deal.sf, measure, metric), varMode) : null
+                      return (
+                        <TableCell key={c.key} className="text-right tabular-nums whitespace-nowrap font-semibold text-foreground">
+                          {fmtMetric(value, metric)}
+                          <div className="text-[11px] font-medium"><VarianceText v={v} /></div>
+                        </TableCell>
+                      )
+                    })}
+                  </TableRow>
                   {rows.map((row, ri) => {
                     const isBold = ["Gross revenue","Total expenses","Net operating income","Capital","Net cash flow"].includes(row)
                     const isNcf = row === "Net cash flow"
                     return (
-                      <TableRow key={ri} className={ri % 2 === 0 ? "bg-background" : "bg-muted/20"}>
+                      <TableRow key={ri} className={ri % 2 === 0 ? "bg-muted/20" : "bg-background"}>
                         <TableCell className={cn(isBold ? "font-semibold text-foreground" : "text-muted-foreground")}>
                           {row.charAt(0).toUpperCase() + row.slice(1)}
                         </TableCell>
                         {allLines.map((lines, ci) => {
                           const line = lines[ri]
+                          const baseLine = baseLinesFor[ci]?.[ri]
+                          const zero = !line || !baseLine || (Math.abs(line.raw) < 1e-9 && Math.abs(baseLine.raw) < 1e-9)
+                          const v = showVariance && !zero ? variance(line.raw, baseLine.raw, varMode) : null
                           return (
-                            <TableCell key={ci} className={cn(
+                            <TableCell key={visible[ci].key} className={cn(
                               "text-right tabular-nums whitespace-nowrap",
                               isBold ? "font-semibold text-foreground" : "text-foreground/80",
                               isNcf && "text-success font-bold"
                             )}>
                               {line?.prefix}{line?.value}
+                              {v && <div className="text-[11px] font-medium"><VarianceText v={v} /></div>}
                             </TableCell>
                           )
                         })}
@@ -2529,7 +2862,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                     highlights={highlights}
                     rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
                     proposalSlot={latest
-                      ? <ProposalCard round={latest} sf={deal.sf} base={null} measure="psf-yr" onCashflow={() => openCashflow(rounds, rounds.length - 1)} onDetails={() => setDetails(latest)} />
+                      ? <ProposalCard round={latest} sf={deal.sf} measure="psf-yr" onCashflow={() => openCashflow(rounds, rounds.length - 1)} onDetails={() => setDetails(latest)} />
                       : <p className="text-sm text-muted-foreground">No proposal yet.</p>}
                   />
                 </TabsContent>
