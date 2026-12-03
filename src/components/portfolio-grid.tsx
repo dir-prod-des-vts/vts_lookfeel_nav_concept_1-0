@@ -6,17 +6,13 @@ import {
   SortableHead, useSortState,
 } from "@/components/sortable-table"
 import { ASSET_KPIS, ASSET_DETAILS } from "@/App"
-import { getDealHealth } from "@/components/deal-profile"
+import { fmtSf, fmtDelta, parseRsf, vacantSfOf } from "@/lib/asset-kpis"
 import type { Deal } from "@/components/deals-page"
 
-export function AssetCard({ asset, deals, onClick, body }: { asset: { id: string; name: string; address?: string }; deals: Deal[]; onClick: () => void; body?: React.ReactNode }) {
+export function AssetCard({ asset, onClick, body }: { asset: { id: string; name: string; address?: string }; deals: Deal[]; onClick: () => void; body?: React.ReactNode }) {
   const kpi = ASSET_KPIS[asset.id]
   const detail = ASSET_DETAILS[asset.id]
   if (!kpi) return null
-  const assetDeals = deals.filter(d => d.asset === asset.name)
-  const atRisk = assetDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "at-risk")
-  const caution = assetDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "caution")
-  const needAttention = atRisk.length + caution.length
   return (
     <div
       className="group cursor-pointer rounded-2xl overflow-hidden bg-white/70 dark:bg-white/8 backdrop-blur-md border border-border/70 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200"
@@ -43,25 +39,26 @@ export function AssetCard({ asset, deals, onClick, body }: { asset: { id: string
           </div>
           <span className="text-xs font-medium text-foreground tabular-nums shrink-0">{kpi.occupancy}% occupied</span>
         </div>
-        <div className="grid grid-cols-3 divide-x divide-border/60">
-          <div className="pr-3">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-0.5">Avg NER</p>
-            <p className="text-sm font-semibold text-foreground">{kpi.avgNer}</p>
-            <p className={cn("text-xs font-medium", kpi.nerBudgetUp ? "text-success" : "text-destructive")}>{kpi.nerBudgetDelta} vs budget</p>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-0.5">In-place rent</p>
+            <p className="text-sm font-semibold text-foreground">${kpi.inPlaceRent}/sf</p>
+            <p className={cn("text-xs font-medium", kpi.uwDelta >= 0 ? "text-success" : "text-destructive")}>{fmtDelta(kpi.uwDelta)} vs budget</p>
           </div>
-          <div className="px-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-0.5">Vacant</p>
+            <p className="text-sm font-semibold text-foreground">{fmtSf(vacantSfOf(kpi))}</p>
+            <p className="text-xs font-medium text-muted-foreground">of {kpi.rsf}</p>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-0.5">Rollover</p>
+            <p className="text-sm font-semibold text-foreground">{kpi.rolloverSf > 0 ? fmtSf(kpi.rolloverSf) : "None"}</p>
+            <p className="text-xs font-medium text-muted-foreground">{kpi.expiring12mo} lease{kpi.expiring12mo !== 1 ? "s" : ""}, 12 mo</p>
+          </div>
+          <div>
             <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-0.5">WALT</p>
             <p className="text-sm font-semibold text-foreground">{kpi.walt}</p>
             <p className="text-xs font-medium text-muted-foreground">Wtd. avg lease</p>
-          </div>
-          <div className="pl-3">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-0.5">Need attention</p>
-            <p className="text-sm font-semibold text-foreground">{needAttention} deal{needAttention !== 1 ? "s" : ""}</p>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              {atRisk.length > 0 && <span className="text-xs text-destructive font-medium">{atRisk.length} at risk</span>}
-              {caution.length > 0 && <span className="text-xs text-warning font-medium">{caution.length} critical</span>}
-              {needAttention === 0 && <span className="text-xs text-muted-foreground">None</span>}
-            </div>
           </div>
         </div>
       </div>}
@@ -71,13 +68,14 @@ export function AssetCard({ asset, deals, onClick, body }: { asset: { id: string
 
 export type SortKey =
   | "name" | "name_asc" | "name_desc"
+  | "rsf" | "rsf_asc" | "rsf_desc"
   | "occupancy" | "occupancy_asc" | "occupancy_desc"
-  | "avgNer" | "avgNer_asc" | "avgNer_desc"
-  | "nerBudgetDelta" | "nerBudgetDelta_asc" | "nerBudgetDelta_desc"
+  | "vacantSf" | "vacantSf_asc" | "vacantSf_desc"
+  | "inPlaceRent" | "inPlaceRent_asc" | "inPlaceRent_desc"
+  | "uwDelta" | "uwDelta_asc" | "uwDelta_desc"
+  | "rollover" | "rollover_asc" | "rollover_desc"
   | "walt" | "walt_asc" | "walt_desc"
-  | "needAttention" | "needAttention_asc" | "needAttention_desc"
   | "activeDeals" | "activeDeals_asc" | "activeDeals_desc"
-  | "atRisk" | "caution"
 
 
 interface Asset {
@@ -99,38 +97,29 @@ interface PortfolioGridProps {
 export const SORT_OPTIONS: { key: SortKey; label: string; group?: string }[] = [
   { key: "name_asc",            label: "Name ↑", group: "Name" },
   { key: "name_desc",           label: "Name ↓", group: "Name" },
+  { key: "rsf_desc",            label: "RSF ↓",  group: "RSF" },
+  { key: "rsf_asc",             label: "RSF ↑",  group: "RSF" },
   { key: "occupancy_desc",      label: "Occupancy ↓",     group: "Occupancy" },
   { key: "occupancy_asc",       label: "Occupancy ↑",     group: "Occupancy" },
-  { key: "avgNer_desc",         label: "Avg NER ↓",       group: "Avg NER" },
-  { key: "avgNer_asc",          label: "Avg NER ↑",       group: "Avg NER" },
-  { key: "nerBudgetDelta_desc",  label: "NER vs budget ↓", group: "NER vs budget" },
-  { key: "nerBudgetDelta_asc",   label: "NER vs budget ↑", group: "NER vs budget" },
+  { key: "vacantSf_desc",       label: "Vacant sf ↓",     group: "Vacant sf" },
+  { key: "vacantSf_asc",        label: "Vacant sf ↑",     group: "Vacant sf" },
+  { key: "inPlaceRent_desc",    label: "In-place rent ↓", group: "In-place rent" },
+  { key: "inPlaceRent_asc",     label: "In-place rent ↑", group: "In-place rent" },
+  { key: "uwDelta_desc",        label: "Vs budget ↓", group: "Vs budget" },
+  { key: "uwDelta_asc",         label: "Vs budget ↑", group: "Vs budget" },
+  { key: "rollover_desc",       label: "Rollover ↓",      group: "Rollover" },
+  { key: "rollover_asc",        label: "Rollover ↑",      group: "Rollover" },
   { key: "walt_asc",            label: "WALT ↑",          group: "WALT" },
   { key: "walt_desc",           label: "WALT ↓",          group: "WALT" },
-  { key: "needAttention_desc",  label: "Need attention ↓", group: "Need attention" },
-  { key: "needAttention_asc",   label: "Need attention ↑", group: "Need attention" },
   { key: "activeDeals_desc",    label: "Active deals ↓",  group: "Active deals" },
   { key: "activeDeals_asc",     label: "Active deals ↑",  group: "Active deals" },
 ]
-
-function parseNer(s: string) { return parseFloat(s.replace(/[^0-9.]/g, "")) || 0 }
-function parseDelta(s: string) {
-  const n = parseFloat(s.replace(/[^0-9.]/g, "")) || 0
-  return s.trimStart().startsWith("-") ? -n : n
-}
 
 export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSortKey, onCardSort: _onCardSort, view = "cards" }: PortfolioGridProps) {
   const { sortKey: internalSortKey, sortDir, handleSort } = useSortState<SortKey>("name")
   const sortKey = cardSortKey ?? internalSortKey
 
-  const enriched = React.useMemo(() => assets.map(asset => {
-    const kpi = ASSET_KPIS[asset.id]
-    const detail = ASSET_DETAILS[asset.id]
-    const assetDeals = deals.filter(d => d.asset === asset.name)
-    const atRisk = assetDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "at-risk")
-    const caution = assetDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "caution")
-    return { asset, kpi, detail, atRisk, caution, needAttention: atRisk.length + caution.length }
-  }), [assets, deals])
+  const enriched = React.useMemo(() => assets.map(asset => ({ asset, kpi: ASSET_KPIS[asset.id], detail: ASSET_DETAILS[asset.id] })), [assets])
 
   const sorted = React.useMemo(() => {
     const [baseKey, dirSuffix] = sortKey.includes("_") ? sortKey.split(/_(?=asc$|desc$)/) : [sortKey, null]
@@ -144,12 +133,12 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
         case "name_asc":
         case "name_desc":      av = a.asset.name;                   bv = b.asset.name; break
         case "occupancy":      av = ak.occupancy;                    bv = bk.occupancy; break
-        case "avgNer":         av = parseNer(ak.avgNer);             bv = parseNer(bk.avgNer); break
-        case "nerBudgetDelta": av = parseDelta(ak.nerBudgetDelta);   bv = parseDelta(bk.nerBudgetDelta); break
+        case "rsf":            av = parseRsf(ak.rsf);                bv = parseRsf(bk.rsf); break
+        case "vacantSf":       av = vacantSfOf(ak);                  bv = vacantSfOf(bk); break
+        case "inPlaceRent":    av = ak.inPlaceRent;                  bv = bk.inPlaceRent; break
+        case "uwDelta":        av = ak.uwDelta;                      bv = bk.uwDelta; break
+        case "rollover":       av = ak.rolloverSf;                   bv = bk.rolloverSf; break
         case "walt":           av = parseFloat(ak.walt);             bv = parseFloat(bk.walt); break
-        case "needAttention":  av = a.needAttention;                 bv = b.needAttention; break
-        case "atRisk":         av = a.atRisk.length;                 bv = b.atRisk.length; break
-        case "caution":        av = a.caution.length;                bv = b.caution.length; break
         case "activeDeals":    av = ak.activeDeals;                  bv = bk.activeDeals; break
         default:               av = a.asset.name;                    bv = b.asset.name
       }
@@ -175,23 +164,24 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
 
       {/* Table view */}
       {view === "table" && (
-        <div className="rounded-2xl bg-card/70 backdrop-blur-md border border-border/70 p-5">
-          <Table className="border-collapse">
+        <div className="rounded-2xl bg-card/70 backdrop-blur-md border border-border/70 p-5 overflow-x-auto">
+          <Table className="border-collapse whitespace-nowrap">
             <TableHeader>
               <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
                 <SortableHead col="name"           sortKey={sortKey} sortDir={sortDir} onSort={handleSort}>Asset</SortableHead>
+                <SortableHead col="rsf"            sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>RSF</SortableHead>
                 <SortableHead col="occupancy"      sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4">Occupancy</SortableHead>
-                <SortableHead col="avgNer"         sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>Avg NER</SortableHead>
-                <SortableHead col="nerBudgetDelta" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>vs budget</SortableHead>
-                <SortableHead col="walt"            sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>WALT</SortableHead>
-                <SortableHead col="atRisk"         sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>At risk</SortableHead>
-                <SortableHead col="caution"        sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>Critical</SortableHead>
+                <SortableHead col="vacantSf"       sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>Vacant</SortableHead>
+                <SortableHead col="inPlaceRent"    sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>In-place rent</SortableHead>
+                <SortableHead col="uwDelta"        sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>Vs budget</SortableHead>
+                <SortableHead col="rollover"       sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>Rollover, 12 mo</SortableHead>
+                <SortableHead col="walt"           sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>WALT</SortableHead>
                 <SortableHead col="activeDeals"    sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="pl-4" right>Active deals</SortableHead>
                 <th className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map(({ asset, kpi, detail, atRisk, caution }, i) => {
+              {filtered.map(({ asset, kpi, detail }, i) => {
                 if (!kpi) return null
                 return (
                   <TableRow
@@ -207,6 +197,7 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
                         <span className="font-medium text-foreground">{asset.name}</span>
                       </div>
                     </TableCell>
+                    <TableCell className="py-3 pl-4 text-right tabular-nums text-foreground">{kpi.rsf}</TableCell>
                     <TableCell className="py-3 pl-4">
                       <div className="flex items-center gap-2">
                         <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
@@ -218,22 +209,12 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
                         <span className="text-sm tabular-nums text-foreground">{kpi.occupancy}%</span>
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 pl-4 text-right tabular-nums font-medium text-foreground">{kpi.avgNer}</TableCell>
-                    <TableCell className={cn("py-3 pl-4 text-right tabular-nums font-medium", kpi.nerBudgetUp ? "text-success" : "text-destructive")}>
-                      {kpi.nerBudgetDelta}
-                    </TableCell>
+                    <TableCell className="py-3 pl-4 text-right tabular-nums text-foreground">{fmtSf(vacantSfOf(kpi))}</TableCell>
+                    <TableCell className="py-3 pl-4 text-right tabular-nums font-medium text-foreground">${kpi.inPlaceRent}/sf</TableCell>
+                    <TableCell className={cn("py-3 pl-4 text-right tabular-nums font-medium", kpi.uwDelta >= 0 ? "text-success" : "text-destructive")}>{fmtDelta(kpi.uwDelta)}</TableCell>
+                    <TableCell className="py-3 pl-4 text-right tabular-nums text-foreground">{kpi.rolloverSf > 0 ? fmtSf(kpi.rolloverSf) : "None"}</TableCell>
                     <TableCell className={cn("py-3 pl-4 text-right tabular-nums", (parseFloat(kpi.walt) || 0) < 2 ? "text-destructive font-medium" : (parseFloat(kpi.walt) || 0) < 3 ? "text-warning" : "text-foreground")}>
                       {kpi.walt}
-                    </TableCell>
-                    <TableCell className="py-3 pl-4 text-right">
-                      {atRisk.length > 0
-                        ? <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium border border-destructive/20 text-destructive bg-destructive/10">{atRisk.length} At risk</span>
-                        : <span className="text-muted-foreground text-sm">—</span>}
-                    </TableCell>
-                    <TableCell className="py-3 pl-4 text-right">
-                      {caution.length > 0
-                        ? <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium border border-warning/20 text-warning bg-warning/10">{caution.length} Critical</span>
-                        : <span className="text-muted-foreground text-sm">—</span>}
                     </TableCell>
                     <TableCell className="py-3 pl-4 text-right tabular-nums text-foreground">{kpi.activeDeals}</TableCell>
                     <TableCell className="py-3 pl-2 w-10" onClick={e => e.stopPropagation()}>
