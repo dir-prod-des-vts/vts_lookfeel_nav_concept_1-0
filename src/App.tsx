@@ -174,8 +174,8 @@ function AssetValuationCard({ deals, dates, assetId, className, onNavigate }: {
 
   const statTiles = [
     { label: "Total RSF",      value: kpis.rsf,                sub: "Rentable sq ft",      colorCls: "" },
-    { label: "Avg NER",        value: kpis.avgNer,             sub: "Per sf / yr",         colorCls: "" },
-    { label: "NER vs budget",  value: kpis.nerBudgetDelta,     sub: "Year to date",        colorCls: kpis.nerBudgetUp ? "text-success" : "text-destructive" },
+    { label: "In-place rent",  value: `$${kpis.inPlaceRent}/sf`, sub: "Per sf / yr",       colorCls: "" },
+    { label: "Vs budget", value: fmtDelta(kpis.uwDelta), sub: "In-place rent",       colorCls: kpis.uwDelta >= 0 ? "text-success" : "text-destructive" },
     { label: "Net absorption", value: `${netAbsorption >= 0 ? "+" : ""}${(netAbsorption / 1000).toFixed(0)}K sf`, sub: "Pipeline vs expiring", colorCls: netAbsorption >= 0 ? "text-success" : "text-destructive" },
   ]
 
@@ -723,25 +723,12 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
 
-import { ASSET_KPIS } from "@/lib/asset-kpis"
+import { ASSET_KPIS, rollupKpis, fmtDelta } from "@/lib/asset-kpis"
 export { ASSET_KPIS }
 
 const _expiring12mo = LEASES.filter(l => l.remaining > 0 && l.remaining <= 12)
 const _expiringSf   = _expiring12mo.reduce((a, l) => a + l.sf, 0)
-const _lateStage    = DEALS.filter(d => ["LOI", "Legal", "Lease Out"].includes(d.stage) && d.status !== "executed")
-const _lateStageNer = _lateStage.filter(d => d.ner > 0).reduce((a, d) => a + (d.ner * d.sf) / 12, 0)
 
-const KPIS = [
-  { label: "Total RSF",              value: "1.37M sf", subtitle: "Rentable sq ft" },
-  { label: "Avg NER",                value: "$74/sf",   subtitle: "+9.4% vs budget", trend: "up" as const },
-  {
-    label: "Late-stage deals",
-    value: String(_lateStage.length),
-    subtitle: `$${(_lateStageNer / 1000).toFixed(0)}K/mo projected NER`,
-    trend: "up" as const,
-  },
-  { label: "WALT", value: "4.2 yrs", subtitle: "Wtd. avg lease" },
-]
 
 
 
@@ -1162,9 +1149,7 @@ export default function App() {
       const filteredVisibleAssets = visibleAssets
       const visibleAssetNames = new Set(visibleAssets.map(a => a.name))
       const portfolioDeals = DEALS.filter(d => visibleAssetNames.has(d.asset))
-      const portfolioAtRisk = portfolioDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "at-risk")
-      const portfolioCaution = portfolioDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "caution")
-      const portfolioNeedAttention = portfolioAtRisk.length + portfolioCaution.length
+      const portfolioKpis = rollupKpis(visibleAssets.map(a => ASSET_KPIS[a.id]).filter(Boolean))
 
       const activePortfolioViewId = portfolioViews.activeView?.id ?? "pv-assets"
       const portfolioDates = CRITICAL_DATES.filter(d => visibleAssetNames.has(d.asset ?? ""))
@@ -1320,27 +1305,7 @@ export default function App() {
           </div>
 
           {activePortfolioViewId !== "pv-pipeline" && (
-            <KpiBar kpis={[
-              { label: "Total RSF",          value: "18.3M sf", subtitle: "Rentable sq ft" },
-              { label: "Avg portfolio NER",  value: "$62/sf",  subtitle: "+4.2% vs budget",  trend: "up" as const },
-              { label: "Occupancy",          value: "91.4%",  subtitle: "+0.8% vs budget",  trend: "up" as const },
-              { label: "WALT", value: "3.8 yrs", subtitle: "Wtd. avg lease" },
-              {
-                label: "Need attention",
-                value: `${portfolioNeedAttention} deal${portfolioNeedAttention !== 1 ? "s" : ""}`,
-                subtitleNode: (
-                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                    {portfolioAtRisk.length > 0 && (
-                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-destructive/20 text-destructive bg-destructive/10">{portfolioAtRisk.length} At risk</span>
-                    )}
-                    {portfolioCaution.length > 0 && (
-                      <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-warning/20 text-warning bg-warning/10">{portfolioCaution.length} Critical</span>
-                    )}
-                    {portfolioNeedAttention === 0 && <span className="text-xs text-muted-foreground">None</span>}
-                  </div>
-                ),
-              },
-            ]} />
+            <KpiBar kpis={portfolioKpis} />
           )}
 
           {/* View content */}
@@ -1758,7 +1723,7 @@ export default function App() {
           function renderCard(id: OverviewCardId, stretched: number) {
             const cls = stretched === 3 ? "md:col-span-3" : stretched === 2 ? "md:col-span-2" : ""
             switch (id) {
-              case "kpis":            return <KpiBar key={id} kpis={KPIS} className={cls} />
+              case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean))} className={cls} />
               case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={957638} vacantSf={410416} vacantSpaces={VACANT_SPACES} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
               case "financial":       return <FinancialPerformance key={id} className={cls} criticalDates={overviewDates} deals={overviewDeals} onViewReport={() => setCurrentPage("leases")} onNavigate={setCurrentPage} />
               case "leasing":         return <LeasingActivity key={id} className={cls} deals={overviewDeals} onViewAll={() => setCurrentPage("deals")} onDealClick={(d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") }} />
