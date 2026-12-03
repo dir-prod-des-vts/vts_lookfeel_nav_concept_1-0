@@ -1,1 +1,0 @@
-import{$ as e,X as t}from"./button-DMsgG48k.js";import{c as n,r}from"./DialogTrigger-ltjAZfti.js";var i=e(t(),1);function a(e){return r(e,i.useContext(n)?`drawer`:`dialog`)}export{a as t};
