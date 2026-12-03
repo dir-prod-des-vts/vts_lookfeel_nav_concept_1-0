@@ -3,7 +3,7 @@ import type { Row, Table as TanTable } from "@tanstack/react-table"
 import {
   Bell, BellRing, AlertTriangle, CheckCircle2, ChevronDown, Hourglass, Info, Sparkle, Lock, MoreHorizontal, Star, X,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, agentIconBtn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DraftUpdateDialog, PEER_P75, buildDraft } from "@/components/draft-update-dialog"
@@ -53,7 +53,7 @@ function stageDays(d: Deal) { return idleDays(d) + 2 + (seed(d) % 45) }
 function similarDays(d: Deal) { return 6 + (seed(d) % 12) }
 function overDays(d: Deal) { return Math.max(0, idleDays(d) - similarDays(d)) }
 
-/** AI action for a stale deal. Same hover glow, ping and sparkle as the agent buttons. */
+/** AI action for a stale deal. Same button, hover glow, ping and sparkle as the agent icon button. */
 function NudgeBtn({ onClick }: { onClick: () => void }) {
   const [hovered, setHovered] = React.useState(false)
   return (
@@ -61,17 +61,22 @@ function NudgeBtn({ onClick }: { onClick: () => void }) {
       <TooltipTrigger
         render={
           <Button
+            variant="secondary"
             size="sm"
             onClick={e => { e.stopPropagation(); onClick() }}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
-            className={cn("relative h-8 gap-1.5 overflow-visible font-normal transition-all duration-300 active:scale-95", hovered && "scale-105")}
+            className={cn(agentIconBtn, "relative h-8 gap-1.5 overflow-visible font-normal transition-all duration-300", hovered && "agent-btn-active scale-105", "active:scale-95")}
           />
         }
       >
-        <span className={cn("pointer-events-none absolute inset-[-5px] rounded-full bg-primary opacity-0 blur-[8px] transition-opacity duration-300", hovered && "opacity-40")} />
+        <span className={cn(
+          "agent-glow-blob pointer-events-none absolute inset-[-5px] rounded-full opacity-0 blur-[8px] transition-opacity duration-400",
+          "bg-gradient-to-br from-primary/80 via-primary to-primary/70",
+          hovered && "opacity-40"
+        )} />
         {hovered && <span className="pointer-events-none absolute inset-0 rounded-[inherit] bg-primary/40 animate-sparkle-ping" />}
-        <Sparkle className={cn("relative z-10 h-3.5 w-3.5 transition-transform duration-300", hovered && "scale-110")} />
+        <Sparkle className={cn("agent-sparkle-icon relative z-10 h-3.5 w-3.5 transition-transform duration-300", hovered && "scale-105")} />
         <span className="relative z-10">Nudge</span>
       </TooltipTrigger>
       <TooltipContent side="top">
