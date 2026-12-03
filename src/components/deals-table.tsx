@@ -1,11 +1,12 @@
 import * as React from "react"
 import type { Row, Table as TanTable } from "@tanstack/react-table"
 import {
-  Bell, BellRing, CheckCircle2, ChevronDown, Lock, MoreHorizontal, Star, X,
+  Bell, BellRing, AlertTriangle, CheckCircle2, ChevronDown, Hourglass, Info, Sparkle, Lock, MoreHorizontal, Star, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DraftUpdateDialog, PEER_P75, buildDraft } from "@/components/draft-update-dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -42,6 +43,44 @@ export function daysSince(iso: string) {
   return Math.floor((now.getTime() - new Date(iso).getTime()) / 86400000)
 }
 
+const STALE_DAYS = 14
+const fmtDays = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
+function idleDays(d: Deal) { return Math.max(0, daysSince(d.lastUpdated)) }
+function isStale(d: Deal) { return d.stage !== LOCKED_STAGE && idleDays(d) >= STALE_DAYS }
+// Mock benchmarks: stable per deal so sorting and filtering behave.
+function seed(d: Deal) { return Array.from(d.id).reduce((a, c) => a + c.charCodeAt(0), 0) }
+function stageDays(d: Deal) { return idleDays(d) + 2 + (seed(d) % 45) }
+function similarDays(d: Deal) { return 6 + (seed(d) % 12) }
+function overDays(d: Deal) { return Math.max(0, idleDays(d) - similarDays(d)) }
+
+/** AI action for a stale deal. Same hover glow, ping and sparkle as the agent buttons. */
+function NudgeBtn({ onClick }: { onClick: () => void }) {
+  const [hovered, setHovered] = React.useState(false)
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="sm"
+            onClick={e => { e.stopPropagation(); onClick() }}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            className={cn("relative h-8 gap-1.5 overflow-visible font-normal transition-all duration-300 active:scale-95", hovered && "scale-105")}
+          />
+        }
+      >
+        <span className={cn("pointer-events-none absolute inset-[-5px] rounded-full bg-primary opacity-0 blur-[8px] transition-opacity duration-300", hovered && "opacity-40")} />
+        {hovered && <span className="pointer-events-none absolute inset-0 rounded-[inherit] bg-primary/40 animate-sparkle-ping" />}
+        <Sparkle className={cn("relative z-10 h-3.5 w-3.5 transition-transform duration-300", hovered && "scale-110")} />
+        <span className="relative z-10">Nudge</span>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        <div className="flex items-center gap-1.5"><Sparkle className="h-3 w-3" />Draft a nudge with VTS AI</div>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function fmtSf(n: number) {
   return n >= 1000 ? `${(n / 1000).toFixed(0)}K sf` : `${n} sf`
 }
@@ -66,10 +105,11 @@ function NumCell({ children }: { children: React.ReactNode }) {
 
 const COLUMN_LABELS: Record<string, string> = {
   tenant: "Tenant", contact: "Contact", dealType: "Deal type", asset: "Asset", floor: "Floor", space: "Space",
-  seekingSf: "Seeking area", sf: "Total area", stage: "Stage", proposal: "Proposal", status: "Health",
+  seekingSf: "Seeking area", sf: "Total area", stage: "Stage", proposal: "Approval", status: "Health",
   update: "Latest update", encumbrances: "Encumbrances", ner: "NER / budget", nerMonth: "NER ($/sf/mo)",
   baseYear: "Base rent ($/sf/yr)", baseMonth: "Base rent ($/sf/mo)", totalBase: "Total base rent ($/yr)",
-  grossYear: "Gross rent ($/sf/yr)", grossMonth: "Gross rent ($/sf/mo)", lastUpdated: "Updated",
+  grossYear: "Gross rent ($/sf/yr)", grossMonth: "Gross rent ($/sf/mo)",
+  inStage: "In stage", idle: "Idle", nudge: "Nudge", over: "Over",
 }
 
 function numHeader(title: string): ColumnDef<Deal>["header"] {
@@ -223,6 +263,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
   const [comments, setComments] = React.useState<Record<string, Entry[]>>({})
   const [dead, setDead] = React.useState<Set<string>>(new Set())
   const [dialog, setDialog] = React.useState<Dialogs>(null)
+  const [nudgeFor, setNudgeFor] = React.useState<Deal | null>(null)
   const [pickedStage, setPickedStage] = React.useState<Stage>("Proposal")
   const [pickedList, setPickedList] = React.useState(TIM_LISTS[0])
   const [pickedReq, setPickedReq] = React.useState(REQUIREMENT_TYPES[0])
@@ -312,7 +353,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           }
           return (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 w-full min-w-28 justify-between gap-1.5 font-normal" />}>
+              <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 w-full min-w-30 justify-between gap-1.5 font-normal" />}>
                 <span className="truncate">{d.stage}</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </DropdownMenuTrigger>
@@ -330,7 +371,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
       {
         id: "proposal",
         accessorFn: d => dealMeta(d).approval,
-        header: textHeader("Proposal"),
+        header: textHeader("Approval"),
         cell: ({ row }) => {
           const approval = dealMeta(row.original).approval
           if (approval === "Approved") {
@@ -343,9 +384,65 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
               </Tooltip>
             )
           }
-          if (approval === "Pending") return <Badge variant="outline">Pending approval</Badge>
-          return <Button variant="link" size="sm" className="h-auto px-0 text-sm">Add proposal</Button>
+          if (approval === "Your approval") {
+            return (
+              <Tooltip>
+                <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 text-sm text-destructive" />}>
+                  <AlertTriangle className="h-4 w-4" />Your approval
+                </TooltipTrigger>
+                <TooltipContent>Needs your approval</TooltipContent>
+              </Tooltip>
+            )
+          }
+          if (approval === "In approval") {
+            return (
+              <Tooltip>
+                <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 text-sm text-primary" />}>
+                  <Hourglass className="h-4 w-4" />In approval
+                </TooltipTrigger>
+                <TooltipContent>Waiting on other approvers</TooltipContent>
+              </Tooltip>
+            )
+          }
+          return null
         },
+      },
+      {
+        id: "inStage",
+        accessorFn: stageDays,
+        header: numHeader("In stage"),
+        cell: ({ row }) => <NumCell><span className="text-sm text-foreground/80">{fmtDays(stageDays(row.original))}</span></NumCell>,
+      },
+      {
+        id: "idle",
+        accessorFn: idleDays,
+        header: numHeader("Idle"),
+        cell: ({ row }) => {
+          const d = row.original
+          if (!isStale(d)) return <NumCell><span className="text-sm text-foreground/80">{fmtDays(idleDays(d))}</span></NumCell>
+          return (
+            <div className="flex items-center justify-end gap-1.5 text-sm font-medium text-warning">
+              {fmtDays(idleDays(d))}
+              <Tooltip>
+                <TooltipTrigger render={<span className="inline-flex" aria-label="Why this deal is idle" />}>
+                  <Info className="h-3.5 w-3.5" />
+                </TooltipTrigger>
+                <TooltipContent className="max-w-56">
+                  Similar deals are typically idle {fmtDays(similarDays(d))}. This deal is {fmtDays(overDays(d))} over, so a nudge may help keep it moving.
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          )
+        },
+      },
+      {
+        id: "nudge",
+        accessorFn: (d: Deal) => (isStale(d) ? 1 : 0),
+        header: textHeader("Nudge"),
+        size: 100,
+        cell: ({ row }) => isStale(row.original)
+          ? <NudgeBtn onClick={() => setNudgeFor(row.original)} />
+          : <Dash />,
       },
       {
         id: "status",
@@ -469,12 +566,12 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         },
       })) as ColumnDef<Deal>[]),
       {
-        id: "lastUpdated",
-        accessorFn: d => d.lastUpdated,
-        header: numHeader("Updated"),
+        id: "over",
+        accessorFn: overDays,
+        header: numHeader("Over"),
         cell: ({ row }) => {
-          const days = daysSince(row.original.lastUpdated)
-          return <NumCell><span className={cn("text-xs", days >= 14 ? "font-medium text-warning" : "text-muted-foreground")}>{days === 0 ? "Today" : days === 1 ? "1d ago" : `${days}d ago`}</span></NumCell>
+          const n = overDays(row.original)
+          return <NumCell><span className={cn("text-sm", n > 0 ? "text-destructive" : "text-foreground/80")}>{fmtDays(n)}</span></NumCell>
         },
       },
       {
@@ -517,9 +614,10 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
   return (
     <>
       <DataTable
-        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "lastUpdated", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: { columnVisibility: {
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: { columnVisibility: {
           dealType: false, floor: false, seekingSf: false, nerMonth: false, baseYear: false,
           baseMonth: false, totalBase: false, grossYear: false, grossMonth: false, encumbrances: true,
+          inStage: false, over: false, status: false,
         } } }}
         getRowCanExpand={row => Boolean(row.original.term)}
         renderSubComponent={({ row }) => <TermsRow deal={row.original} />}
@@ -672,6 +770,14 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <DraftUpdateDialog
+        open={nudgeFor !== null}
+        tenant={nudgeFor?.tenant}
+        noun="nudge"
+        initialText={nudgeFor ? buildDraft(nudgeFor, stageDays(nudgeFor), PEER_P75[nudgeFor.stage] ?? 45, idleDays(nudgeFor)) : ""}
+        onClose={() => setNudgeFor(null)}
+        onPost={() => setNudgeFor(null)}
+      />
     </>
   )
 }
