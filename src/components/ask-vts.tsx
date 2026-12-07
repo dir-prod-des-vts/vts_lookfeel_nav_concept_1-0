@@ -318,7 +318,7 @@ function AgentChip({ agentId }: { agentId: string }) {
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">{agent.name}</p>
-        <p className="text-[11px] text-muted-foreground truncate">{agent.tagline}</p>
+        <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
       </div>
       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0 group-hover:text-muted-foreground transition-colors" />
     </button>
@@ -575,7 +575,7 @@ export function AskVTSPage({ className, newChatKey }: { className?: string; newC
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-foreground truncate">{agent.name}</p>
-                              <p className="text-[11px] text-muted-foreground truncate">{agent.tagline}</p>
+                              <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
                             </div>
                           </button>
                         ))}
@@ -599,7 +599,7 @@ export function AskVTSPage({ className, newChatKey }: { className?: string; newC
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-foreground truncate">{agent.name}</p>
-                              <p className="text-[11px] text-muted-foreground truncate">{agent.tagline}</p>
+                              <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
                             </div>
                           </button>
                         ))}

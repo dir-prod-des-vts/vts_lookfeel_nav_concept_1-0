@@ -77,10 +77,10 @@ function NudgeBtn({ onClick }: { onClick: () => void }) {
         )} />
         {hovered && <span className="pointer-events-none absolute inset-0 rounded-[inherit] bg-primary/40 animate-sparkle-ping" />}
         <Sparkle className={cn("agent-sparkle-icon relative z-10 h-3.5 w-3.5 transition-transform duration-300", hovered && "scale-105")} />
-        <span className="relative z-10">Nudge</span>
+        <span className="relative z-10">Follow up</span>
       </TooltipTrigger>
       <TooltipContent side="top">
-        <div className="flex items-center gap-1.5"><Sparkle className="h-3 w-3" />Draft a nudge with VTS AI</div>
+        <div className="flex items-center gap-1.5"><Sparkle className="h-3 w-3" />Draft a follow-up with VTS AI</div>
       </TooltipContent>
     </Tooltip>
   )
@@ -114,7 +114,7 @@ const COLUMN_LABELS: Record<string, string> = {
   update: "Latest update", encumbrances: "Encumbrances", ner: "NER / budget", nerMonth: "NER ($/sf/mo)",
   baseYear: "Base rent ($/sf/yr)", baseMonth: "Base rent ($/sf/mo)", totalBase: "Total base rent ($/yr)",
   grossYear: "Gross rent ($/sf/yr)", grossMonth: "Gross rent ($/sf/mo)",
-  inStage: "In stage", idle: "Idle", nudge: "Nudge", over: "Over",
+  inStage: "In stage", idle: "Idle", nudge: "Follow up", over: "Over",
 }
 
 function numHeader(title: string): ColumnDef<Deal>["header"] {
@@ -433,7 +433,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
                   <Info className="h-3.5 w-3.5" />
                 </TooltipTrigger>
                 <TooltipContent className="max-w-56">
-                  Similar deals are typically idle {fmtDays(similarDays(d))}. This deal is {fmtDays(overDays(d))} over, so a nudge may help keep it moving.
+                  Similar deals are typically idle {fmtDays(similarDays(d))}. This deal is {fmtDays(overDays(d))} over, so a follow-up may help keep it moving.
                 </TooltipContent>
               </Tooltip>
             </div>
@@ -443,7 +443,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
       {
         id: "nudge",
         accessorFn: (d: Deal) => (isStale(d) ? 1 : 0),
-        header: textHeader("Nudge"),
+        header: textHeader("Follow up"),
         size: 100,
         cell: ({ row }) => isStale(row.original)
           ? <NudgeBtn onClick={() => setNudgeFor(row.original)} />
@@ -778,7 +778,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
       <DraftUpdateDialog
         open={nudgeFor !== null}
         tenant={nudgeFor?.tenant}
-        noun="nudge"
+        noun="follow-up"
         initialText={nudgeFor ? buildDraft(nudgeFor, stageDays(nudgeFor), PEER_P75[nudgeFor.stage] ?? 45, idleDays(nudgeFor)) : ""}
         onClose={() => setNudgeFor(null)}
         onPost={() => setNudgeFor(null)}

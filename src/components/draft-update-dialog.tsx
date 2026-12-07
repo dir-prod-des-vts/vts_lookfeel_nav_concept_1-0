@@ -26,7 +26,7 @@ export function buildDraft(deal: Deal, daysInStage: number, peerP75: number, day
 
 export function DraftUpdateDialog({ tenant, noun = "update", initialText, open, onClose, onPost }: {
   tenant?: string
-  /** Word used in the title and the post button, such as "update" or "nudge". */
+  /** Word used in the title and the post button, such as "update" or "follow-up". */
   noun?: string
   initialText: string
   open: boolean
@@ -39,7 +39,7 @@ export function DraftUpdateDialog({ tenant, noun = "update", initialText, open, 
     <Dialog open={open} onOpenChange={o => { if (!o) onClose() }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{noun === "update" ? "Draft update" : "Nudge"} for {tenant}</DialogTitle>
+          <DialogTitle>{noun === "update" ? "Draft update for" : "Follow up on"} {tenant}</DialogTitle>
           <DialogDescription>Drafted from deal fields only. It posts as you, on the deal.</DialogDescription>
         </DialogHeader>
         <Textarea value={text} onChange={e => setText(e.target.value)} className="min-h-36 text-sm" />

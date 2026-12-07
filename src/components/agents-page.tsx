@@ -60,7 +60,7 @@ export const AGENTS: AgentDef[] = [
     capabilities: [
       "Stall Watch: flag live deals idle 14 to 180 days that sit longer in stage than 3 in 4 similar deals",
       "Reason on every flag: stage, days in stage, the peer number, days idle and last activity",
-      "Drafted nudge: one comment per deal, mentioning the deal lead, for the lead to post",
+      "Drafted follow-up: one comment per deal, mentioning the deal lead, for the lead to post",
       "Pipeline Drift: one headline when cycle time or stage aging moves outside its normal range",
     ],
     icon: Activity,
@@ -1387,7 +1387,7 @@ function AgentListItem({
         <p className="text-sm font-semibold truncate">
           {agent.name}
         </p>
-        <p className="text-[11px] text-muted-foreground truncate">{agent.tagline}</p>
+        <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
       </div>
       <div className="shrink-0 flex items-center gap-1">
         {agent.active && (
@@ -1666,7 +1666,7 @@ export function AgentDetailPanel({ agent }: { agent: AgentDef }) {
               <Badge className="bg-success/15 text-success border-success/20 text-xs h-5 px-2">Active</Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground mt-0.5 truncate">{agent.tagline}</p>
+          <p className="text-sm text-muted-foreground mt-0.5">{agent.tagline}</p>
         </div>
       </div>
 
