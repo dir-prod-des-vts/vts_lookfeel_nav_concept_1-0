@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { LogoMenuContent } from "@/components/logo-menu-content"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import {
   ArrowUp, Sparkle, FileText, Plus, ChevronDown,
@@ -492,7 +492,7 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                <Button variant="ghost" size="sm" className="flex items-center gap-1 text-xs text-primary font-medium px-2 h-7 shrink-0">
+                <Button variant="ghost" size="sm" className="flex items-center gap-1 text-primary px-2 h-7 shrink-0">
                   <Plus className="h-3 w-3" />Term
                 </Button>
               </div>
@@ -526,7 +526,7 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
                 <Button
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 h-7 text-xs shrink-0"
+                  className="gap-1.5 h-7 shrink-0"
                   onClick={() => setAiOpen(true)}
                 >
                   <Sparkle className="h-3.5 w-3.5 text-primary" />
@@ -536,7 +536,7 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Button variant="outline" size="sm" className="gap-1.5 text-sm h-8">
+              <Button variant="outline">
                 <Download className="h-3.5 w-3.5" />Export
                 <ChevronDown className="h-3 w-3 text-muted-foreground" />
               </Button>
@@ -597,7 +597,7 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
                       <Table2 className="h-3 w-3" />Table
                     </ToggleGroupItem>
                   </ToggleGroup>
-                  <Button variant="outline" size="sm" className="h-8 px-3 text-sm gap-1.5 font-normal">
+                  <Button variant="outline" className="px-3">
                     Monthly <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </Button>
                   <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
@@ -824,7 +824,7 @@ function Term1Tab() {
             hint="Market: $33–38 · Building avg: $35.50 · Budget: $32.00"
             delay={360}
           />
-          <Button variant="ghost" size="sm" className="text-xs text-primary font-medium flex items-center gap-1 h-auto px-0">
+          <Button variant="ghost" size="sm" className="text-primary flex items-center gap-1 h-auto px-0">
             <Plus className="h-3 w-3" />Base rent
           </Button>
           <Separator className="my-1" />
@@ -885,7 +885,7 @@ function OptionsTab() {
               <p className="text-xs text-muted-foreground">{opt.desc}</p>
             </div>
           ))}
-          <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-xs text-primary font-medium h-auto px-0">
+          <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-primary h-auto px-0">
             <Plus className="h-3.5 w-3.5" />Add option or right
           </Button>
         </div>

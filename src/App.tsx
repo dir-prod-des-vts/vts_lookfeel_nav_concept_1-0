@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AppNav } from "@/components/app-nav"
+import { AppFrame } from "@/components/app-nav"
 import { BuildingHeader } from "@/components/building-header"
 import { AvailabilityOverview } from "@/components/availability-overview"
 import type { VacantSpace } from "@/components/availability-overview"
@@ -13,6 +13,7 @@ import { PortfolioGrid, SORT_OPTIONS, type SortKey as PortfolioSortKey } from "@
 import { PortfolioMap } from "@/components/portfolio-map"
 import { KpiBar } from "@/components/kpi-bar"
 import { AgentsPage } from "@/components/agents-page"
+import { GlobalDealForm } from "@/components/global-deal-form"
 import { DealsPage, DEALS, CardManager } from "@/components/deals-page"
 import type { Deal as DealsPageDeal } from "@/components/deals-page"
 import { DealProfile, TenantLogoImage, getDealHealth, type DealStatus } from "@/components/deal-profile"
@@ -60,7 +61,7 @@ import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
 import { ChatSideOver } from "@/components/chat-side-over"
-import { ChatSidePush, SIDE_PUSH_WIDTH } from "@/components/chat-side-push"
+import { ChatSidePush } from "@/components/chat-side-push"
 import { useChatPattern } from "@/contexts/chat-pattern"
 
 const STACKING_COMMANDS: ChatCommand[] = [
@@ -87,24 +88,23 @@ function findLease(tenant: string, assetName?: string) {
   return LEASES.find(x => x.tenant === key)
 }
 
-function AgentsViewAwareNav(props: React.ComponentProps<typeof AppNav>) {
+function AgentsViewAwareFrame(props: React.ComponentProps<typeof AppFrame>) {
   const { agentsView } = useChatPattern()
-  return <AppNav {...props} hideAgentsPage={agentsView === "ask-vts"} />
+  return <AppFrame {...props} hideAgentsPage={agentsView === "ask-vts"} />
 }
 
-function SidePushMain({ children, navCollapsed, fullPage }: { children: React.ReactNode; navCollapsed: boolean; fullPage?: boolean }) {
+function SidePushMain({ children, fullPage }: { children: React.ReactNode; fullPage?: boolean }) {
   const { sidePushOpen } = useChatPattern()
   return (
-    <main
+    <div
       className={cn(
-        "transition-all duration-300 ease-in-out pr-4 pb-4 flex-1 flex flex-col overflow-y-auto overflow-x-clip",
-        fullPage ? "pt-4 pl-4 md:px-6" : "pt-[72px] pl-4",
-        !fullPage && (navCollapsed ? "md:pt-4 md:pl-[104px]" : "md:pt-4 md:pl-[264px]")
+        "transition-all duration-300 ease-in-out h-full pr-4 pb-4 pt-4 flex flex-col overflow-y-auto overflow-x-clip",
+        fullPage ? "pl-4 md:px-6" : "pl-4",
+        sidePushOpen && "pr-[396px]"
       )}
-      style={sidePushOpen ? { paddingRight: SIDE_PUSH_WIDTH + 16 } : undefined}
     >
       {children}
-    </main>
+    </div>
   )
 }
 import { cn, cardBase } from "@/lib/utils"
@@ -536,7 +536,7 @@ function ViewSwitcher({ views, activeView, onSelect, onSave, onRename, onDelete,
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1 font-normal whitespace-nowrap" />}>
+      <PopoverTrigger render={<Button variant="outline" className="whitespace-nowrap" />}>
         <span>{prefix}</span>
         {activeView?.name ?? "Select view"}
         <ChevronDownIcon data-icon="inline-end" />
@@ -556,7 +556,7 @@ function ViewSwitcher({ views, activeView, onSelect, onSave, onRename, onDelete,
                   className="flex-1 h-6 text-sm px-1 py-0 border-0 border-b border-primary rounded-none shadow-none focus-visible:ring-0 bg-transparent"
                 />
               ) : (
-                <Button variant="ghost" size="sm" className={cn("flex-1 justify-start h-auto py-0 px-0 text-sm hover:bg-transparent truncate", v.id === activeView?.id ? "font-semibold text-primary" : "font-normal text-foreground")} onClick={() => { onSelect(v.id); setOpen(false) }}>
+                <Button variant="ghost" size="sm" className={cn("flex-1 justify-start h-auto py-0 px-0 hover:bg-transparent truncate", v.id === activeView?.id ?"text-primary":"text-foreground")} onClick={() => { onSelect(v.id); setOpen(false) }}>
                   {v.name}
                 </Button>
               )}
@@ -591,10 +591,10 @@ function ViewSwitcher({ views, activeView, onSelect, onSave, onRename, onDelete,
                 placeholder="View name"
                 className="flex-1 h-7 text-sm px-2 py-0"
               />
-              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-primary" onClick={commitSave}>Save</Button>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-primary" onClick={commitSave}>Save</Button>
             </div>
           ) : (
-            <Button variant="ghost" size="sm" className="w-full justify-start gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2" onClick={() => setSaving(true)}>
+            <Button variant="ghost" size="sm" className="w-full justify-start gap-1.5 text-muted-foreground hover:text-foreground px-2" onClick={() => setSaving(true)}>
               <Plus className="h-3.5 w-3.5" />
               Save current as view
             </Button>
@@ -1082,12 +1082,7 @@ export default function App() {
     // Show "AssetName PageLabel" with page label in mid-grey (includes "Overview" on dashboard)
     const pageLabel = PAGE_LABELS[page]
     const pagedHeaderProps = pageLabel
-      ? { ...headerProps, name: (
-          <span>
-            <span className="font-semibold">{headerProps.name}</span>{" "}
-            <span className="text-muted-foreground font-light whitespace-nowrap">| {pageLabel}</span>
-          </span>
-        )}
+      ? { ...headerProps, pageName: pageLabel }
       : headerProps
 
     if (page === "ai") {
@@ -1120,7 +1115,8 @@ export default function App() {
     if (page === "deals") {
       const dealHeaderProps = selectedDeal ? {
         city: selectedDeal.asset,
-        name: (<span><span className="font-semibold">{selectedDeal.tenant}</span>{" "}<span className="text-muted-foreground font-light">| {selectedDeal.dealType}</span></span>),
+        name: selectedDeal.tenant,
+        pageName: selectedDeal.dealType,
         address: [selectedDeal.space, `${selectedDeal.sf.toLocaleString()} sf`].filter(Boolean).join(" · "),
         image: <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-full overflow-hidden border border-border/30 shadow-sm"><TenantLogoImage name={selectedDeal.tenant} /></div>,
         actions: undefined,
@@ -1220,7 +1216,7 @@ export default function App() {
             />
             {activePortfolioViewId === "pv-assets" && !portfolioMapView && portfolioView === "cards" && (
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 font-normal whitespace-nowrap" />}>
+                <DropdownMenuTrigger render={<Button variant="outline" className="whitespace-nowrap" />}>
                   Sort: {SORT_OPTIONS.find(o => o.key === portfolioCardSort)?.group ?? SORT_OPTIONS.find(o => o.key === portfolioCardSort)?.label ?? "Name"}{portfolioCardSort.endsWith("_asc") ? " ↑" : portfolioCardSort.endsWith("_desc") ? " ↓" : ""}
                   <ChevronDown className="h-3 w-3 opacity-60" />
                 </DropdownMenuTrigger>
@@ -1291,7 +1287,7 @@ export default function App() {
               )}
               <Separator orientation="vertical" className="mx-1 bg-foreground/35 !h-5 !self-center" />
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+                <DropdownMenuTrigger render={<Button variant="outline" />}>
                   <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-40">
@@ -1300,7 +1296,7 @@ export default function App() {
                   <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium"><Share2 className="h-3.5 w-3.5" />Share</Button>
+              <Button variant="outline"><Share2 className="h-3.5 w-3.5" />Share</Button>
             </div>
           </div>
 
@@ -1357,18 +1353,13 @@ export default function App() {
       if (selectedSpace) {
         const spaceHeader = {
           ...pagedHeaderProps,
-          name: (
-            <span>
-              <span className="font-semibold">{headerProps.name}</span>{" "}
-              <span className="text-muted-foreground font-light whitespace-nowrap">| {selectedSpace.suite}</span>
-            </span>
-          ),
+          pageName: selectedSpace.suite,
           actions: (
             <SpaceStatusBadge status={selectedSpaceStatus} onChange={setSelectedSpaceStatus} />
           ),
         }
         return (
-          <div className="flex flex-col gap-4" style={{ minHeight: "calc(100vh - 2rem)" }}>
+          <div className="flex flex-col gap-4 min-h-[calc(100vh-2rem)]">
             <BuildingHeader {...spaceHeader} />
             <PageBreadcrumb crumbs={[
               { label: "Spaces", onClick: () => setSelectedSpace(null) },
@@ -1406,7 +1397,8 @@ export default function App() {
         const leaseHeader = {
           ...pagedHeaderProps,
           city: selectedLease.asset,
-          name: (<span><span className="font-semibold">{selectedLease.tenant}</span>{" "}<span className="text-muted-foreground font-light">| Lease</span></span>),
+          name: selectedLease.tenant,
+          pageName: "Lease",
           address: `Suite ${selectedLease.suite} · ${selectedLease.floor} · ${selectedLease.sf.toLocaleString()} sf`,
           image: <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-full overflow-hidden border border-border/30 shadow-sm"><TenantLogoImage name={selectedLease.tenant} /></div>,
           actions: (
@@ -1534,12 +1526,12 @@ export default function App() {
           budget={selectedBudget}
           assets={ASSETS.map(a => a.name)}
           spacesByAsset={BUDGET_SPACES}
-          onClose={() => setEditingBudget(false)}
+          onClose={() => { setEditingBudget(false); setSelectedBudget(null) }}
           onSave={b => {
             if (sessionBudgets.some(x => x.id === b.id)) setSessionBudgets(prev => prev.map(x => (x.id === b.id ? b : x)))
             else setBudgetOverrides(prev => ({ ...prev, [b.id]: b }))
-            setSelectedBudget(b)
             setEditingBudget(false)
+            setSelectedBudget(null)
             toast.success("Budget updated", { description: `${b.label} at ${assetFullName(b.asset)}.` })
           }}
         />
@@ -1562,7 +1554,7 @@ export default function App() {
               { label: "Budgets", onClick: () => setSelectedBudget(null) },
               { label: `${b.label}, ${b.floor}` },
             ]} />
-            <Button size="sm" className="h-8 gap-1.5 text-sm font-medium shrink-0" onClick={() => setEditingBudget(true)}><Pencil className="h-3.5 w-3.5" />Edit budget</Button>
+            <Button className="shrink-0" onClick={() => setEditingBudget(true)}><Pencil className="h-3.5 w-3.5" />Edit budget</Button>
           </div>
           <BudgetProfile
             key={`${b.id}-${b.nerSizeYr}-${b.label}`}
@@ -1576,7 +1568,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <BudgetsPage assetFilter={assetFilter} onBudgetClick={setSelectedBudget} onAddBudget={() => setAddingBudget(true)} extraBudgets={sessionBudgets} overrides={budgetOverrides} />
+          <BudgetsPage assetFilter={assetFilter} onBudgetClick={b => { setSelectedBudget(b); setEditingBudget(true) }} onAddBudget={() => setAddingBudget(true)} extraBudgets={sessionBudgets} overrides={budgetOverrides} />
         </div>
       )
     }
@@ -1658,7 +1650,7 @@ export default function App() {
 
     if (PAGE_LABELS[page] && page !== "dashboard") {
       return (
-        <div className="flex flex-col" style={{minHeight: 'calc(100vh - 2rem)'}}>
+        <div className="flex flex-col min-h-[calc(100vh-2rem)]">
           <BuildingHeader {...pagedHeaderProps} />
           <div className="flex flex-col items-center justify-center flex-1 text-center px-4 rounded-2xl bg-white/70 dark:bg-white/8 backdrop-blur-md border border-border/70 mt-4">
             <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mb-5">
@@ -1693,7 +1685,7 @@ export default function App() {
           />
           <div className="ml-auto flex items-center gap-2">
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+              <DropdownMenuTrigger render={<Button variant="outline" />}>
                 <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
@@ -1702,7 +1694,7 @@ export default function App() {
                 <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium"><Share2 className="h-3.5 w-3.5" />Share</Button>
+            <Button variant="outline"><Share2 className="h-3.5 w-3.5" />Share</Button>
           </div>
         </div>
         {(() => {
@@ -1836,6 +1828,7 @@ export default function App() {
           renderPage={renderPage}
         />
       </ChatPatternProvider>
+      <GlobalDealForm onAddProposal={d => { setSelectedDeal(d); setSelectedDealInitialTab("add-proposal"); setCurrentPage("deals") }} />
       <Toaster position="bottom-right" />
     </>
   )
@@ -1887,29 +1880,29 @@ function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedA
   }
   return (
     <div className="h-screen flex flex-col overflow-hidden">
-      {!hideNav && (
-        <AgentsViewAwareNav
-          collapsed={navCollapsed}
-          onCollapsedChange={setNavCollapsed}
-          assets={ASSETS}
-          portfolios={PORTFOLIOS}
-          selectedAssetId={selectedAssetId}
-          onAssetChange={id => {
-            const newIsPortfolioOrAll = id === "all" || PORTFOLIOS.some(p => p.id === id)
-            if (newIsPortfolioOrAll && currentPage === "stacking") {
-              setCurrentPage("dashboard")
-            }
-            setSelectedAssetId(id)
-          }}
-          isDark={isDark}
-          onLogoClick={toggleDark}
-          onNavItemClick={handleNavItemClick}
-          activePage={currentPage}
-        />
-      )}
-      <SidePushMain navCollapsed={navCollapsed} fullPage={hideNav}>
-        {renderPage(currentPage)}
-      </SidePushMain>
+      <AgentsViewAwareFrame
+        hideNav={hideNav}
+        collapsed={navCollapsed}
+        onCollapsedChange={setNavCollapsed}
+        assets={ASSETS}
+        portfolios={PORTFOLIOS}
+        selectedAssetId={selectedAssetId}
+        onAssetChange={id => {
+          const newIsPortfolioOrAll = id === "all" || PORTFOLIOS.some(p => p.id === id)
+          if (newIsPortfolioOrAll && currentPage === "stacking") {
+            setCurrentPage("dashboard")
+          }
+          setSelectedAssetId(id)
+        }}
+        isDark={isDark}
+        onToggleDark={toggleDark}
+        onNavItemClick={handleNavItemClick}
+        activePage={currentPage}
+      >
+        <SidePushMain fullPage={hideNav}>
+          {renderPage(currentPage)}
+        </SidePushMain>
+      </AgentsViewAwareFrame>
       <ChatSideOver />
       <ChatSidePush />
     </div>

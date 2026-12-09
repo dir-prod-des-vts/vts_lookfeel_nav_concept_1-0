@@ -1,11 +1,13 @@
 import * as React from "react"
+import { Spinner } from "@/components/ui/spinner"
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { toast } from "sonner"
 import { createPortal } from "react-dom"
 import { cn, cardBase } from "@/lib/utils"
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { DealFormDialog, valuesToDeal } from "@/components/deal-form"
 import { ApprovalTab, ApprovalStatusButton, draftApprovalBlocker, newDraft, seedApproval, type ApprovalRequest } from "@/components/deal-approval"
@@ -82,10 +84,10 @@ const ALL_STAGES: StageValue[] = ["Inquiry", "Touring", "Proposal", "LOI", "Lega
 // ─── Status config ────────────────────────────────────────────────────────────
 
 const STATUS_CONFIG: Record<DealStatus, { label: string; Icon: React.ElementType; cls: string; dot: string }> = {
-  active:    { label: "Active",   Icon: CheckCircle2,  cls: "text-success bg-success/10 border-success/20",         dot: "bg-success" },
-  stalled:   { label: "Critical",  Icon: Clock,         cls: "text-warning bg-warning/10 border-warning/20",          dot: "bg-warning" },
-  "at-risk": { label: "At risk",  Icon: AlertTriangle, cls: "text-destructive bg-destructive/10 border-destructive/20", dot: "bg-destructive" },
-  executed:  { label: "Executed", Icon: CheckCircle2,  cls: "text-success bg-success/10 border-success/20",         dot: "bg-success" },
+  active:    { label: "Active",   Icon: CheckCircle2,  cls: "text-success-text bg-success/10 border-success/20",         dot: "bg-success" },
+  stalled:   { label: "Critical",  Icon: Clock,         cls: "text-warning-text bg-warning/10 border-warning/20",          dot: "bg-warning" },
+  "at-risk": { label: "At risk",  Icon: AlertTriangle, cls: "text-destructive-text bg-destructive/10 border-destructive/20", dot: "bg-destructive" },
+  executed:  { label: "Executed", Icon: CheckCircle2,  cls: "text-success-text bg-success/10 border-success/20",         dot: "bg-success" },
 }
 
 export function StatusBadge({ status, onChange }: { status: DealStatus; onChange: (s: DealStatus) => void }) {
@@ -508,10 +510,10 @@ const PARTY_CONFIG: Record<ProposalRound["party"], { divider: string; pill: stri
   prior:       { divider: "border-b-2 border-b-border",        pill: "bg-muted text-muted-foreground",  pillText: "Budget"      },
   landlord:    { divider: "border-b-2 border-b-primary",       pill: "bg-primary/10 text-primary",      pillText: "Landlord"    },
   tenant:      { divider: "border-b-2 border-b-foreground/30", pill: "bg-muted text-foreground",        pillText: "Tenant"      },
-  agreed:      { divider: "border-b-2 border-b-success",       pill: "bg-success/10 text-success",      pillText: "Agreed"      },
+  agreed:      { divider: "border-b-2 border-b-success",       pill: "bg-success/10 text-success-text",      pillText: "Agreed"      },
   comp:        { divider: "border-b-2 border-b-primary",        pill: "bg-primary/10 text-primary",        pillText: "Market comp" },
-  "prior-lease": { divider: "border-b-2 border-b-warning",     pill: "bg-warning/10 text-warning",        pillText: "Prior lease" },
-  appraisal:   { divider: "border-b-2 border-b-declined",      pill: "bg-declined/10 text-declined",      pillText: "Appraisal"   },
+  "prior-lease": { divider: "border-b-2 border-b-warning",     pill: "bg-warning/10 text-warning-text",        pillText: "Prior lease" },
+  appraisal:   { divider: "border-b-2 border-b-declined",      pill: "bg-declined/10 text-declined-text",      pillText: "Appraisal"   },
 }
 
 function fmtDate(d: string): string {
@@ -608,9 +610,9 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
 
       {/* Actions */}
       <div className="pt-2 pb-2 flex items-center border-b border-border/40">
-        <Button variant="link" size="sm" className="flex-1 h-auto text-sm text-primary" onClick={onDetails}>Details</Button>
+        <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={onDetails}>Details</Button>
         <div className="w-px h-4 bg-border/60" />
-        <Button variant="link" size="sm" className="flex-1 h-auto text-sm text-primary" onClick={onCashflow}>Cash flow</Button>
+        <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={onCashflow}>Cash flow</Button>
       </div>
 
       {/* Financial statement */}
@@ -922,7 +924,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
           </Tooltip>
           <PopoverContent align="start" className="w-44 p-1">
             {([["desc", "Newest first"], ["asc", "Oldest first"]] as const).map(([val, label]) => (
-              <Button key={val} variant="ghost" size="sm" className="w-full justify-between font-normal" onClick={() => { setSortOrder(val); setManualOrder(null); setSortOpen(false) }}>
+              <Button key={val} variant="ghost" size="sm" className="w-full justify-between" onClick={() => { setSortOrder(val); setManualOrder(null); setSortOpen(false) }}>
                 {label}
                 {sortOrder === val && <Check className="h-3.5 w-3.5 text-primary" />}
               </Button>
@@ -950,7 +952,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             <div className="flex items-center justify-between mb-1.5 px-1">
               <span className="text-xs font-semibold text-foreground">Add reference cards</span>
               {selectedRefs.size > 0 && (
-                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setSelectedRefs(new Set())}>
+                <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setSelectedRefs(new Set())}>
                   Clear all
                 </Button>
               )}
@@ -1001,7 +1003,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             <div className="flex items-center justify-between mb-1.5 px-1">
               <span className="text-xs font-semibold text-foreground">Showing {visible.length} of {ordered.length}</span>
               {picked.size > 0 && (
-                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setPicked(new Set())}>
+                <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setPicked(new Set())}>
                   Show all
                 </Button>
               )}
@@ -1057,7 +1059,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-foreground">Compare on</p>
                   {compareCustomized && (
-                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs font-normal text-muted-foreground" disabled={locked} onClick={resetCompare}>Reset</Button>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" disabled={locked} onClick={resetCompare}>Reset</Button>
                   )}
                 </div>
                 <ToggleGroup type="single" value={metric} onValueChange={v => { if (typeof v === "string" && v) setMetric(v as CompareMetric) }} className={cn(FILTER_TAB_GROUP_CLS, "w-full")} aria-label="Compare on">
@@ -1076,7 +1078,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                       <TooltipTrigger render={
                         <Button variant="ghost" size="sm" aria-label={locked ? "Unlock baseline" : "Lock baseline"} aria-pressed={locked}
                           onClick={() => setLocked(l => !l)}
-                          className={cn("h-7 gap-1.5 px-2 text-xs font-normal", locked ? "text-primary" : "text-muted-foreground")} />
+                          className={cn("h-7 gap-1.5 px-2", locked ?"text-primary":"text-muted-foreground")} />
                       }>
                         {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
                         {locked ? "Locked" : "Lock"}
@@ -1168,7 +1170,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                         <TableHead key={c.key} className="text-right whitespace-nowrap py-4">
                           <div className="font-semibold text-foreground">{r.label}</div>
                           <div className={cn("text-[10px] font-medium", textCls)}>{c === baselineCard ? "Baseline" : cfg.pillText}</div>
-                          <Button variant="link" size="sm" className="h-auto px-0 pt-1 text-xs" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
+                          <Button variant="link" size="sm" className="h-auto px-0 pt-1" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
                         </TableHead>
                       )
                     })}
@@ -1302,7 +1304,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
             variant="outline"
             size="sm"
             onClick={() => setShowCompleted(v => !v)}
-            className={cn("h-7 px-2.5 text-xs gap-1 font-normal text-primary border-primary/30 hover:bg-primary/5", showCompleted && "bg-primary/10 font-medium")}
+            className={cn("h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5", showCompleted &&"bg-primary/10")}
           >
             Show completed
           </Button>
@@ -1310,7 +1312,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
             variant="outline"
             size="sm"
             onClick={reset}
-            className="h-7 px-2.5 text-xs gap-1 font-normal text-primary border-primary/30 hover:bg-primary/5 ml-auto"
+            className="h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5 ml-auto"
           >
             Reset all tasks
           </Button>
@@ -1341,7 +1343,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
                     <div key={r.action} className="flex items-center gap-2">
                       <p className="text-sm text-foreground/80 flex-1 leading-snug">{r.action}</p>
                       {agent && (
-                        <Button variant="outline" size="sm" className="gap-1.5 shrink-0 h-7 text-xs text-primary border-primary/30 hover:bg-primary/5">
+                        <Button variant="outline" size="sm" className="gap-1.5 shrink-0 h-7 text-primary border-primary/30 hover:bg-primary/5">
                           <AgentIcon className="h-3 w-3" />
                           {agent.name}
                         </Button>
@@ -1500,12 +1502,12 @@ function getDocuments(stage: StageValue): DocItem[] {
 const DOC_TYPE_STYLE: Record<string, string> = {
   "Correspondence": "bg-primary/10 text-primary border-primary/20",
   "Floor plan":     "bg-chart-1/10 text-chart-1 border-chart-1/20",
-  "Proposal":       "bg-warning/10 text-warning border-warning/20",
-  "LOI":            "bg-warning/10 text-warning border-warning/20",
+  "Proposal":       "bg-warning/10 text-warning-text border-warning/20",
+  "LOI":            "bg-warning/10 text-warning-text border-warning/20",
   "Legal":          "bg-primary/10 text-primary border-primary/20",
-  "Executed":       "bg-success/10 text-success border-success/20",
+  "Executed":       "bg-success/10 text-success-text border-success/20",
   "Market data":    "bg-chart-2/10 text-chart-2 border-chart-2/20",
-  "Due diligence":  "bg-destructive/10 text-destructive border-destructive/20",
+  "Due diligence":  "bg-destructive/10 text-destructive-text border-destructive/20",
 }
 
 function DocumentsTab({ stage }: { stage: StageValue }) {
@@ -1676,10 +1678,10 @@ function DealActivityFeed({ deal, stage }: { deal: Deal; stage: StageValue }) {
 type HealthScore = "strong" | "on-track" | "caution" | "at-risk"
 
 const HEALTH_SCORE_CONFIG: Record<HealthScore, { label: string; cls: string; textCls: string; bgCls: string }> = {
-  "strong":   { label: "Strong",   cls: "text-success bg-success/10 border-success/20",             textCls: "text-success",     bgCls: "bg-success/8"      },
+  "strong":   { label: "Strong",   cls: "text-success-text bg-success/10 border-success/20",             textCls: "text-success",     bgCls: "bg-success/8"      },
   "on-track": { label: "On track", cls: "text-primary bg-primary/10 border-primary/20",             textCls: "text-primary",     bgCls: ""                  },
-  "caution":  { label: "Critical",  cls: "text-warning bg-warning/10 border-warning/20",             textCls: "text-warning",     bgCls: "bg-warning/8"      },
-  "at-risk":  { label: "At risk",  cls: "text-destructive bg-destructive/10 border-destructive/20", textCls: "text-destructive", bgCls: "bg-destructive/8"  },
+  "caution":  { label: "Critical",  cls: "text-warning-text bg-warning/10 border-warning/20",             textCls: "text-warning",     bgCls: "bg-warning/8"      },
+  "at-risk":  { label: "At risk",  cls: "text-destructive-text bg-destructive/10 border-destructive/20", textCls: "text-destructive", bgCls: "bg-destructive/8"  },
 }
 
 type HealthEntry = {
@@ -2727,7 +2729,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   if (proposalForm) {
     const editing = proposalForm.round
     return (
-      <React.Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Loading proposal form</div>}>
+      <React.Suspense fallback={<div className="flex justify-center py-16"><Spinner aria-label="Loading proposal form" /></div>}>
         <ProposalFormPage
           deal={deal}
           round={editing}
@@ -2752,7 +2754,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
 
   if (cashflow) {
     return (
-      <React.Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Loading cash flow</div>}>
+      <React.Suspense fallback={<div className="flex justify-center py-16"><Spinner aria-label="Loading cash flow" /></div>}>
         <CashflowPage
           deal={deal}
           rounds={cashflow.rounds}
@@ -2913,7 +2915,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                 <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} /></TabsContent>
                 <TabsContent value="encumbrances"><EncumbrancesTab deal={deal} /></TabsContent>
                 <TabsContent value="documents"><DocumentsTab stage={stage} /></TabsContent>
-                <TabsContent value="reminders"><p className="text-sm text-muted-foreground py-8 text-center">No reminders set.</p></TabsContent>
+                <TabsContent value="reminders"><Empty><EmptyHeader><EmptyDescription>No reminders set.</EmptyDescription></EmptyHeader></Empty></TabsContent>
               </div>
             </Tabs>
           </div>

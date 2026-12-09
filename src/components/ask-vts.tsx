@@ -550,7 +550,7 @@ export function AskVTSPage({ className, newChatKey }: { className?: string; newC
                         onSelect={() => { setActiveId(conv.id); setSelectedAgentId(null); setMobileShowChat(true) }}
                       />
                     ))}
-                    <Button variant="ghost" size="sm" className="w-full justify-start px-3 text-muted-foreground text-xs h-8 mt-0.5">
+                    <Button variant="ghost" className="w-full justify-start px-3 text-muted-foreground mt-0.5">
                       More
                     </Button>
                   </CollapsibleContent>

@@ -1,13 +1,15 @@
 import * as React from "react"
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { type ColumnDef } from "@tanstack/react-table"
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip,
 } from "recharts"
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Info, Plus } from "lucide-react"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { KpiBar } from "@/components/kpi-bar"
 import { FilterBar, MobileFilterSheet, toggleFilterValue, clearFilterKey, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS, type FilterDef } from "@/components/filter-chip"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
@@ -82,7 +84,7 @@ function TenantNameCell({ tenant }: { tenant: string }) {
     <div className="flex items-center gap-2">
       <TenantAvatar name={tenant} />
       {onClick
-        ? <Button variant="link" className="h-auto p-0 font-medium text-foreground hover:text-primary" onClick={() => onClick(tenant)}>{tenant}</Button>
+        ? <Button variant="link" className="h-auto p-0 text-foreground hover:text-primary" onClick={() => onClick(tenant)}>{tenant}</Button>
         : <span className="font-medium">{tenant}</span>}
     </div>
   )
@@ -115,14 +117,14 @@ function LatestUpdateCell({ row }: { row: TenantRow }) {
         className="min-h-0 resize-none px-2 py-1 text-xs md:text-xs"
       />
       <div className="flex items-center gap-1.5">
-        <Button variant="link" size="sm" className="text-xs h-auto p-0" onClick={submit}>Post</Button>
-        <Button variant="ghost" size="sm" className="text-xs h-auto p-0 text-muted-foreground" onClick={cancel}>Cancel</Button>
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={submit}>Post</Button>
+        <Button variant="ghost" size="sm" className="h-auto p-0 text-muted-foreground" onClick={cancel}>Cancel</Button>
       </div>
     </div>
   )
 
   if (!u) return (
-    <Button variant="link" size="sm" className="text-xs h-auto p-0" onClick={() => setOpen(true)}>Leave an update</Button>
+    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setOpen(true)}>Leave an update</Button>
   )
 
   return (
@@ -132,7 +134,7 @@ function LatestUpdateCell({ row }: { row: TenantRow }) {
         <span className="text-xs text-muted-foreground shrink-0">{u.timestamp}</span>
       </div>
       <span className="text-xs text-muted-foreground line-clamp-2 leading-snug whitespace-normal">{u.message}</span>
-      <Button variant="link" size="sm" className="text-xs h-auto p-0 self-start" onClick={() => setOpen(true)}>Leave an update</Button>
+      <Button variant="link" size="sm" className="h-auto p-0 self-start" onClick={() => setOpen(true)}>Leave an update</Button>
     </div>
   )
 }
@@ -171,6 +173,7 @@ const COLUMNS: ColumnDef<TenantRow>[] = [
 ]
 
 export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { assetContext?: string; allowedAssets?: string[]; onTenantClick?: (tenant: string) => void }) {
+  const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
   const [grouping, setGrouping] = React.useState<TenantGrouping>("parent")
   const [sort, setSort] = React.useState("revenue-desc")
@@ -227,9 +230,10 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
       (!has("industry") || sel("industry").includes(r.industry)) &&
       (!has("walt") || sel("walt").includes(bucketOf(WALT_BUCKETS, r.waltYears))) &&
       (!has("size") || sel("size").includes(bucketOf(SIZE_BUCKETS, r.sf))) &&
-      (!has("deals") || sel("deals").includes(r.activeDeals > 0 ? "active" : "none"))
+      (!has("deals") || sel("deals").includes(r.activeDeals > 0 ? "active" : "none")) &&
+      matchesSearch(r, search)
     )
-  }, [assetLeases, activeFilters])
+  }, [assetLeases, activeFilters, search])
 
   const totalSf = rows.reduce((a, r) => a + r.sf, 0)
   const totalRevenue = rows.reduce((a, r) => a + r.annualRevenue, 0)
@@ -248,16 +252,16 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} onSelectAll={onSelectAll} visibleCount={6} className="hidden md:flex" />
+        <FilterBar search={search} onSearchChange={setSearch} filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} onSelectAll={onSelectAll} visibleCount={6} className="hidden md:flex" />
         <div className="md:hidden">
-          <MobileFilterSheet filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} onSelectAll={onSelectAll} />
+          <MobileFilterSheet search={search} onSearchChange={setSearch} filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} onSelectAll={onSelectAll} />
         </div>
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" onClick={() => setChartVisible(v => !v)}>
+          <Button variant="outline" onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {chartVisible ? "Hide chart" : "Show chart"}
           </Button>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium">
+          <Button>
             <Plus className="h-3.5 w-3.5" />
             Add tenant
           </Button>
@@ -314,7 +318,7 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
         </div>
 
         {chartData.length === 0 ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">No tenants match these filters.</p>
+          <Empty><EmptyHeader><EmptyDescription>No tenants match these filters.</EmptyDescription></EmptyHeader></Empty>
         ) : (
           <ResponsiveContainer width="100%" height={narrowChart ? 400 : 340} onResize={w => setSlotWidth((w - 136) / CHART_PAGE_SIZE)}>
             <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 8, bottom: 8 }} barCategoryGap="30%">
@@ -409,7 +413,7 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
         <TenantClickContext.Provider value={onTenantClick}>
         <TenantCommentsContext.Provider value={commentsValue}>
         <DataTable
-          data={{ columns: COLUMNS, rows, initialSorting: [{ id: "revenuePsfMo", desc: true }], pageSize: 15, pageSizeOptions: [15, 30, 50], emptyMessage: "No tenants match these filters.", features: { columnFilters: false, columnPinning: true } }}
+          data={{ columns: COLUMNS, rows, initialSorting: [{ id: "revenuePsfMo", desc: true }], pageSize: 15, pageSizeOptions: [15, 30, 50], emptyMessage: "No tenants match these filters.", features: { globalFilter: false, columnFilters: false, columnPinning: true } }}
         />
         </TenantCommentsContext.Provider>
         </TenantClickContext.Provider>

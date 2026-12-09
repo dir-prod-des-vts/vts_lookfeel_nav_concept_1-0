@@ -77,7 +77,7 @@ export function TenantTaskDialog({ open, onOpenChange, draft, owners, links, def
             <div className="flex flex-col gap-1.5">
               <Label>Due date</Label>
               <Popover open={dateOpen} onOpenChange={setDateOpen}>
-                <PopoverTrigger render={<Button variant="outline" className="w-full justify-start gap-2 font-normal" />}>
+                <PopoverTrigger render={<Button variant="outline" className="w-full justify-start gap-2" />}>
                   <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                   {due.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                 </PopoverTrigger>

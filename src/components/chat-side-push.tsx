@@ -40,6 +40,7 @@ function generateResponse(text: string): string {
   return `I've pulled context on **${tenant}**. What would you like to do — draft an outreach, run a scenario, or surface related activity?`
 }
 
+// Width is the `w-[380px]` class below; App.tsx pads the page by 380 + 16 (`pr-[396px]`).
 export const SIDE_PUSH_WIDTH = 380
 
 export function ChatSidePush() {
@@ -148,9 +149,8 @@ export function ChatSidePush() {
     <div
       className={cn(
         "fixed top-0 right-0 h-full z-30 transition-all duration-300 ease-in-out pt-4 pb-4 pr-4",
-        sidePushOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        sidePushOpen ? "w-[380px] opacity-100" : "w-0 opacity-0 pointer-events-none"
       )}
-      style={{ width: sidePushOpen ? SIDE_PUSH_WIDTH : 0 }}
     >
       <div className="h-full flex flex-col rounded-2xl border border-border bg-card/70 backdrop-blur-md overflow-hidden">
         {/* Header */}
@@ -257,7 +257,7 @@ export function ChatSidePush() {
             rows={1}
           />
           <div className="flex items-center justify-between mt-2">
-            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground h-7 px-2 text-xs">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground h-7 px-2">
               <Plus className="h-3.5 w-3.5" />
               Add
             </Button>

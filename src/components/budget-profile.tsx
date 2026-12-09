@@ -370,7 +370,7 @@ function CashFlowTab({ d }: { d: BudgetDetail }) {
 function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal: Deal) => void }) {
   const c = d.comparison
   if (!c) return <p className="text-sm text-muted-foreground">No priced deals at {d.asset} to compare yet.</p>
-  const spreadTone = (v: number) => (Math.abs(v) < 0.5 ? "bg-muted text-muted-foreground" : v >= 0 ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")
+  const spreadTone = (v: number) => (Math.abs(v) < 0.5 ? "bg-muted text-muted-foreground" : v >= 0 ? "bg-success/10 text-success-text" : "bg-destructive/10 text-destructive-text")
   const spreadLabel = (v: number) => (Math.abs(v) < 0.5 ? "On budget" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`)
   return (
     <div className="flex flex-col gap-4">
@@ -385,7 +385,7 @@ function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal
           <li key={deal.id}>
             <Button
               variant="outline" onClick={() => onDealClick(deal)} aria-label={`Open ${deal.tenant} deal at ${deal.asset}`}
-              className="w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left font-normal whitespace-normal group hover:bg-muted/40"
+              className="w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left whitespace-normal group hover:bg-muted/40"
             >
               <TenantAvatar name={deal.tenant} />
               <span className="flex-1 min-w-0 flex flex-col gap-0.5">
@@ -410,7 +410,7 @@ function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal
 function DetailsTab({ d }: { d: BudgetDetail }) {
   const b = d.budget
   const rows = [
-    { label: "Status", value: <Badge className={b.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success"}>{b.archived ? "Archived" : "Active"}</Badge> },
+    { label: "Status", value: <Badge className={b.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"}>{b.archived ? "Archived" : "Active"}</Badge> },
     { label: "Label", value: b.label },
     { label: "Asset", value: d.asset },
     { label: "Floor", value: b.floor },

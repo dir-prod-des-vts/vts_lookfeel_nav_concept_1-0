@@ -108,7 +108,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           </div>
 
           {occupied && s.tenant && (
-            <Section icon={Building2} title="In-place lease" action={onOpenLease && <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-sm" onClick={() => onOpenLease(s.tenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
+            <Section icon={Building2} title="In-place lease" action={onOpenLease && <Button variant="link" size="sm" className="h-auto gap-1 px-0" onClick={() => onOpenLease(s.tenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
               <div className="flex items-center gap-3">
                 <TenantAvatar name={s.tenant} />
                 <div className="min-w-0">
@@ -128,7 +128,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           )}
 
           {s.committedLease && (
-            <Section icon={FileText} title="Committed lease" action={onOpenLease && s.committedTenant && <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-sm" onClick={() => onOpenLease(s.committedTenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
+            <Section icon={FileText} title="Committed lease" action={onOpenLease && s.committedTenant && <Button variant="link" size="sm" className="h-auto gap-1 px-0" onClick={() => onOpenLease(s.committedTenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
               <Rows rows={[
                 { label: "Tenant", value: s.committedTenant },
                 { label: "Commencement", value: s.committedLcd },
@@ -138,7 +138,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           )}
 
           {(s.deals ?? 0) > 0 && (
-            <Section icon={Handshake} title="Deals" action={onOpenDeals && <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-sm" onClick={() => onOpenDeals(s.dealNote?.split("|")[0]?.trim() || s.committedTenant)}>View deals<ExternalLink className="h-3 w-3" /></Button>}>
+            <Section icon={Handshake} title="Deals" action={onOpenDeals && <Button variant="link" size="sm" className="h-auto gap-1 px-0" onClick={() => onOpenDeals(s.dealNote?.split("|")[0]?.trim() || s.committedTenant)}>View deals<ExternalLink className="h-3 w-3" /></Button>}>
               <Rows rows={[
                 { label: "Active deals", value: String(s.deals) },
                 { label: "Latest note", value: s.dealNote },

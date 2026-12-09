@@ -426,7 +426,7 @@ export function FilterMenu({ className }: { className?: string }) {
     return (
       <Popover>
         <PopoverTrigger
-          render={<Button type="button" variant="ghost" className="shrink-0 font-semibold" />}
+          render={<Button type="button" variant="ghost" className="shrink-0" />}
         >
           + {count} more
         </PopoverTrigger>
@@ -502,7 +502,7 @@ export function FilterMenu({ className }: { className?: string }) {
           </Popover>
 
           {activeFieldIds.length > 0 && (
-            <Button type="button" variant="link" size="sm" className="h-8" onClick={reset}>
+            <Button type="button" variant="link" onClick={reset}>
               Clear all
             </Button>
           )}
@@ -593,7 +593,7 @@ export function FilterMenu({ className }: { className?: string }) {
         </MobileFullPage>
 
         {activeFieldIds.length > 0 && (
-          <Button type="button" variant="link" size="sm" className="h-8" onClick={reset}>
+          <Button type="button" variant="link" onClick={reset}>
             Clear all
           </Button>
         )}

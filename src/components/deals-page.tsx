@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -14,6 +15,7 @@ import {
 import { getDealHealth } from "@/components/deal-profile"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DealsTable, STAGES, daysSince } from "@/components/deals-table"
+import { addDeal, useAddedDeals } from "@/lib/add-deal"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
 import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
 
@@ -307,7 +309,7 @@ export function CardManager({
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1 font-normal whitespace-nowrap" />}>
+      <PopoverTrigger render={<Button variant="outline" className="whitespace-nowrap" />}>
         <Settings2 className="h-3.5 w-3.5" />
         Cards
       </PopoverTrigger>
@@ -400,9 +402,9 @@ const sameFilter = (active: Record<string, string[]>, f: KpiFilter) => {
 function KpiSummary({ deals, active, onSelect }: { deals: Deal[]; active: Record<string, string[]>; onSelect: (f: KpiFilter | null) => void }) {
   const approval = (d: Deal) => dealMeta(d).approval
   const items: { label: string; count: number; subtitle: string; icon: React.ElementType; tone: string; filter: KpiFilter }[] = [
-    { label: "Idle deals", count: deals.filter(d => daysSince(d.lastUpdated) >= 14).length, subtitle: "No update in 14+ days", icon: Clock, tone: "bg-warning/10 text-warning", filter: { key: "inactivity", values: ["14"] } },
+    { label: "Idle deals", count: deals.filter(d => daysSince(d.lastUpdated) >= 14).length, subtitle: "No update in 14+ days", icon: Clock, tone: "bg-warning/10 text-warning-text", filter: { key: "inactivity", values: ["14"] } },
     { label: "In approval", count: deals.filter(d => ["In approval", "Your approval"].includes(approval(d))).length, subtitle: "Waiting on approvers", icon: Hourglass, tone: "bg-primary/10 text-primary", filter: { key: "approval", values: ["In approval", "Your approval"] } },
-    { label: "Your approval", count: deals.filter(d => approval(d) === "Your approval").length, subtitle: "Needs your decision", icon: AlertTriangle, tone: "bg-destructive/10 text-destructive", filter: { key: "approval", values: ["Your approval"] } },
+    { label: "Your approval", count: deals.filter(d => approval(d) === "Your approval").length, subtitle: "Needs your decision", icon: AlertTriangle, tone: "bg-destructive/10 text-destructive-text", filter: { key: "approval", values: ["Your approval"] } },
   ]
   return (
     <div className={cn(cardBase, "grid grid-cols-1 divide-y divide-border/60 overflow-hidden !p-0 lg:grid-cols-3 lg:divide-x lg:divide-y-0")}>
@@ -479,8 +481,9 @@ export function DealHealthModal({ dealId, onClose }: { dealId: string; onClose: 
 
 export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddProposal }: { onDealClick?: (deal: Deal, initialTab?: string) => void; assetContext?: string; allowedAssets?: string[]; onAddProposal?: (deal: Deal) => void }) {
   const card = cardBase
+  const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
-  const [added, setAdded] = React.useState<Deal[]>([])
+  const added = useAddedDeals()
   const [edits, setEdits] = React.useState<Record<string, Deal>>({})
   const [form, setForm] = React.useState<{ mode: "add" | "edit"; deal?: Deal } | null>(null)
   const tenantNames = React.useMemo(() => DEALS.map(d => d.tenant), [])
@@ -512,7 +515,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
       return
     }
     const next = valuesToDeal(values, `n${Date.now()}`)
-    setAdded(prev => [next, ...prev])
+    addDeal(next)
     if (addProposal) onAddProposal?.(next)
   }
 
@@ -532,8 +535,9 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
         r = r.filter(d => values.includes(String(d[key as keyof Deal])))
       }
     }
+    if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [activeFilters, scopedDeals])
+  }, [activeFilters, scopedDeals, search])
   const filtered = React.useMemo(() => applyFilters(), [applyFilters])
   const stageTabDeals = React.useMemo(() => applyFilters("stage"), [applyFilters])
   const selectedStages = activeFilters.stage ?? []
@@ -547,6 +551,8 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
       {/* Filters and actions */}
       <div className="flex flex-wrap items-center gap-2">
         <FilterBar
+          search={search}
+          onSearchChange={setSearch}
           filters={filterDefs}
           active={activeFilters}
           onToggle={onFilterToggle}
@@ -557,7 +563,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
         />
         <div className="ml-auto flex items-center gap-2 shrink-0">
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
@@ -573,7 +579,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
               <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Custom PDF activity</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium" onClick={() => setForm({ mode: "add" })}><Plus className="h-3.5 w-3.5" />Add deal</Button>
+          <Button onClick={() => setForm({ mode: "add" })}><Plus className="h-3.5 w-3.5" />Add deal</Button>
         </div>
       </div>
 

@@ -1,26 +1,17 @@
 import * as React from "react"
+import type { Table as TanTable } from "@tanstack/react-table"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { KpiBar } from "@/components/kpi-bar"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef } from "@/components/ui/data-table"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuTrigger,
+  DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import {
-  Search, ChevronLeft, ChevronRight, ChevronDown, Check,
-  MoreHorizontal, Plus, Settings2, GripVertical, Eye, EyeOff, X,
-  Download, FileType2, FileSpreadsheet,
-} from "lucide-react"
-import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { ChevronDown, Plus, X, Download, FileType2, FileSpreadsheet } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
-import {
-  Table, TableHeader, TableBody, TableRow, TableCell,
-  SortableHead, useSortState,
-} from "@/components/sortable-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -43,38 +34,6 @@ export interface Appraisal {
   dateEntered: string
   archived: boolean
 }
-
-type SortKey = keyof Pick<Appraisal, "label" | "asset" | "appraisalYear" | "floor" | "space" | "size" | "startDate" | "term" | "baseRent" | "esca" | "ti" | "freeRent" | "nerSizeYr" | "dateEntered">
-type ViewFilter = "active" | "archived" | "all"
-
-interface ColDef {
-  id: string
-  label: string
-  sortable: boolean
-  right?: boolean
-  defaultVisible: boolean
-}
-
-// ── Column definitions ────────────────────────────────────────────────────────
-
-const ALL_COLUMNS: ColDef[] = [
-  { id: "status",        label: "Status",           sortable: false, defaultVisible: true  },
-  { id: "label",         label: "Label",            sortable: true,  defaultVisible: true  },
-  { id: "asset",         label: "Asset",            sortable: true,  defaultVisible: true  },
-  { id: "appraisalYear", label: "Appraisal year",   sortable: true,  defaultVisible: true  },
-  { id: "floor",         label: "Floor",            sortable: true,  defaultVisible: true  },
-  { id: "space",         label: "Space",            sortable: true,  defaultVisible: true  },
-  { id: "size",          label: "Size",             sortable: true,  right: true, defaultVisible: true  },
-  { id: "startDate",     label: "Start date",       sortable: true,  defaultVisible: true  },
-  { id: "term",          label: "Term (Mo.)",       sortable: true,  right: true, defaultVisible: true  },
-  { id: "baseRent",      label: "Base rent",        sortable: true,  right: true, defaultVisible: true  },
-  { id: "esca",          label: "ESCA",             sortable: true,  defaultVisible: false },
-  { id: "ti",            label: "TI",               sortable: true,  right: true, defaultVisible: true  },
-  { id: "freeRent",      label: "Free rent (Mo.)",  sortable: true,  right: true, defaultVisible: false },
-  { id: "nerSizeYr",     label: "NER/size/yr",      sortable: true,  right: true, defaultVisible: true  },
-  { id: "dateEntered",   label: "Date entered",     sortable: true,  defaultVisible: true  },
-  { id: "actions",       label: "",                 sortable: false, defaultVisible: true  },
-]
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -139,73 +98,100 @@ function fmtRent(n: number) { return `$${n.toFixed(2)}` }
 function fmtNer(n: number)  { return `$${n.toFixed(2)}` }
 function fmtSize(n: number) { return n.toLocaleString() }
 
-// ── Column manager ────────────────────────────────────────────────────────────
+// ── Columns ───────────────────────────────────────────────────────────────────
 
-function ColumnManager({
-  columns, visible, order, onToggle, onReorder,
-}: {
-  columns: ColDef[]
-  visible: Set<string>
-  order: string[]
-  onToggle: (id: string) => void
-  onReorder: (next: string[]) => void
-}) {
-  const [dragging, setDragging] = React.useState<string | null>(null)
-  const [dragOver, setDragOver] = React.useState<string | null>(null)
+const Dash = () => <span className="text-muted-foreground/40">Not set</span>
 
-  const colMap = Object.fromEntries(columns.map(c => [c.id, c]))
-  const manageable = order.filter(id => colMap[id]?.label)
+function textHeader(title: string): ColumnDef<Appraisal>["header"] {
+  return ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} />
+}
+function numHeader(title: string): ColumnDef<Appraisal>["header"] {
+  return ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className="justify-end" />
+}
+function NumCell({ children }: { children: React.ReactNode }) {
+  return <div className="text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{children}</div>
+}
+function TextCell({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
+  return <span className={cn("text-sm whitespace-nowrap", strong ? "text-foreground" : "text-muted-foreground")}>{children}</span>
+}
 
-  function onDragStart(id: string) { setDragging(id) }
-  function onDragEnd() { setDragging(null); setDragOver(null) }
-  function onDropItem(targetId: string) {
-    if (!dragging || dragging === targetId) return
-    const next = [...order]
-    const from = next.indexOf(dragging)
-    const to   = next.indexOf(targetId)
-    next.splice(from, 1)
-    next.splice(to, 0, dragging)
-    onReorder(next)
-    setDragging(null); setDragOver(null)
-  }
-
-  return (
-    <Popover>
-      <PopoverTrigger className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-primary text-primary text-xs font-medium bg-transparent hover:bg-primary/10 transition-colors">
-        <Settings2 className="h-3.5 w-3.5" />
-        Columns
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Drag to reorder</p>
-        <div className="flex flex-col gap-0.5">
-          {manageable.map(id => {
-            const col = colMap[id]
-            if (!col) return null
-            const isVisible = visible.has(id)
-            return (
-              <div
-                key={id}
-                draggable
-                onDragStart={() => onDragStart(id)}
-                onDragEnd={onDragEnd}
-                onDragOver={e => { e.preventDefault(); setDragOver(id) }}
-                onDrop={() => onDropItem(id)}
-                className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-grab active:cursor-grabbing select-none",
-                  dragOver === id && dragging !== id ? "bg-primary/10" : "hover:bg-muted/60"
-                )}
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                <span className="flex-1 text-sm text-foreground">{col.label}</span>
-                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onToggle(id)}>
-                  {isVisible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-            )
-          })}
+const COLUMNS: ColumnDef<Appraisal>[] = [
+  {
+    id: "status",
+    accessorFn: a => (a.archived ? "Archived" : "Active"),
+    header: textHeader("Status"),
+    meta: { label: "Status" },
+    enableSorting: false,
+    cell: ({ row }) => (
+      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        row.original.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"
+      )}>
+        {row.original.archived ? "Archived" : "Active"}
+      </span>
+    ),
+  },
+  { accessorKey: "label", header: textHeader("Label"), meta: { label: "Label" }, cell: ({ row }) => <TextCell strong>{row.original.label || <Dash />}</TextCell> },
+  { accessorKey: "asset", header: textHeader("Asset"), meta: { label: "Asset" }, cell: ({ row }) => <TextCell>{row.original.asset}</TextCell> },
+  { accessorKey: "appraisalYear", header: textHeader("Appraisal year"), meta: { label: "Appraisal year" }, cell: ({ row }) => <TextCell>{row.original.appraisalYear ?? <Dash />}</TextCell> },
+  { accessorKey: "floor", header: textHeader("Floor"), meta: { label: "Floor" }, cell: ({ row }) => <TextCell>{row.original.floor}</TextCell> },
+  { accessorKey: "space", header: textHeader("Space"), meta: { label: "Space" }, cell: ({ row }) => <TextCell>{row.original.space}</TextCell> },
+  { accessorKey: "size", header: numHeader("Size"), meta: { label: "Size" }, cell: ({ row }) => <NumCell>{fmtSize(row.original.size)}</NumCell> },
+  { accessorKey: "startDate", header: textHeader("Start date"), meta: { label: "Start date" }, cell: ({ row }) => <TextCell>{row.original.startDate}</TextCell> },
+  { accessorKey: "term", header: numHeader("Term (Mo.)"), meta: { label: "Term (Mo.)" }, cell: ({ row }) => <NumCell>{row.original.term}</NumCell> },
+  {
+    accessorKey: "baseRent",
+    header: numHeader("Base rent"),
+    meta: { label: "Base rent" },
+    cell: ({ row }) => {
+      const a = row.original
+      return (
+        <NumCell>
+          <div>{fmtRent(a.baseRent)}</div>
+          {a.baseRentStep && <div className="text-xs text-muted-foreground/60">{a.baseRentStep.month} - {a.term}: {fmtRent(a.baseRentStep.rent)}</div>}
+        </NumCell>
+      )
+    },
+  },
+  { accessorKey: "esca", header: textHeader("ESCA"), meta: { label: "ESCA" }, cell: ({ row }) => <TextCell>{row.original.esca ?? <Dash />}</TextCell> },
+  { accessorKey: "ti", header: numHeader("TI"), meta: { label: "TI" }, cell: ({ row }) => <NumCell>{fmtRent(row.original.ti)}</NumCell> },
+  { accessorKey: "freeRent", header: numHeader("Free rent (Mo.)"), meta: { label: "Free rent (Mo.)" }, cell: ({ row }) => <NumCell>{row.original.freeRent}</NumCell> },
+  { accessorKey: "nerSizeYr", header: numHeader("NER/size/yr"), meta: { label: "NER/size/yr" }, cell: ({ row }) => <NumCell>{fmtNer(row.original.nerSizeYr)}</NumCell> },
+  { accessorKey: "dateEntered", header: textHeader("Date entered"), meta: { label: "Date entered" }, cell: ({ row }) => <TextCell>{row.original.dateEntered}</TextCell> },
+  {
+    id: "actions",
+    header: () => null,
+    enableSorting: false,
+    enableHiding: false,
+    cell: ({ row }) => {
+      const a = row.original
+      return (
+        <div className="flex items-center justify-end gap-1">
+          <AgentBtn entity="Appraisal" label={`${a.label || "Unlabeled"} · ${a.asset} · ${a.floor} · ${a.space} · ${a.size.toLocaleString()} sf · base rent ${fmtRent(a.baseRent)} · NER ${fmtNer(a.nerSizeYr)}/sf/yr`} />
+          <DataTableRowActions row={row} actions={[
+            { label: a.archived ? "Unarchive" : "Archive", onClick: () => undefined },
+            { label: "Edit", onClick: () => undefined },
+            { label: "Duplicate", onClick: () => undefined },
+          ]} />
         </div>
-      </PopoverContent>
-    </Popover>
+      )
+    },
+  },
+]
+
+// ── Bulk action bar ───────────────────────────────────────────────────────────
+
+function BulkBar({ table }: { table: TanTable<Appraisal> }) {
+  const count = table.getSelectedRowModel().rows.length
+  if (count === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
+        {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
+      </Button>
+      <Button size="sm" variant="outline">Archive</Button>
+      <Button size="sm" variant="outline">Duplicate</Button>
+      <Button size="sm" variant="outline" disabled>Edit</Button>
+    </div>
   )
 }
 
@@ -216,82 +202,34 @@ const UNIQUE_FLOORS  = Array.from(new Set(APPRAISALS.map(a => a.floor))).sort()
 const UNIQUE_YEARS   = Array.from(new Set(APPRAISALS.map(a => a.appraisalYear).filter(Boolean))).sort() as number[]
 
 const FILTER_DEFS = [
+  { key: "_status", label: "Status", options: [{ label: "Active", value: "Active" }, { label: "Archived", value: "Archived" }] },
   { key: "asset",         label: "Asset",          options: UNIQUE_ASSETS.map(v => ({ label: v, value: v })) },
   { key: "floor",         label: "Floor",          options: UNIQUE_FLOORS.map(v => ({ label: v, value: v })) },
   { key: "appraisalYear", label: "Appraisal year", options: UNIQUE_YEARS.map(v => ({ label: String(v), value: String(v) })) },
 ]
 
+const INITIAL_VISIBILITY = { esca: false, freeRent: false }
+
 // ── Main component ────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 15
-
 export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
-  const { sortKey, sortDir, handleSort: _handleSort } = useSortState<SortKey>("label")
   const [search, setSearch] = React.useState("")
-  const [viewFilter, setViewFilter] = React.useState<ViewFilter>("active")
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
-  const [page, setPage] = React.useState(1)
+  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ _status: ["Active"] })
 
-  function handleSort(key: SortKey) { _handleSort(key); setPage(1) }
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)); setPage(1) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)); setPage(1) }
-  function onClearAll() { setActiveFilters({}); setPage(1) }
-
-  const [visible, setVisible] = React.useState<Set<string>>(
-    () => new Set(ALL_COLUMNS.filter(c => c.defaultVisible).map(c => c.id))
-  )
-  const [colOrder, setColOrder] = React.useState<string[]>(ALL_COLUMNS.map(c => c.id))
-
-  function toggleCol(id: string) {
-    setVisible(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
-  }
-
-  const orderedCols = colOrder
-    .map(id => ALL_COLUMNS.find(c => c.id === id))
-    .filter((c): c is ColDef => !!c && (c.id === "actions" || visible.has(c.id)))
+  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
+  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
+  function onClearAll() { setActiveFilters({}) }
 
   const filtered = React.useMemo(() => {
     let r = assetFilter?.length ? APPRAISALS.filter(a => assetFilter.includes(a.asset)) : [...APPRAISALS]
-    if (viewFilter === "active")   r = r.filter(a => !a.archived)
-    if (viewFilter === "archived") r = r.filter(a => a.archived)
-    if (search) {
-      const q = search.toLowerCase()
-      r = r.filter(a =>
-        a.label.toLowerCase().includes(q) ||
-        a.asset.toLowerCase().includes(q) ||
-        a.floor.toLowerCase().includes(q) ||
-        a.space.toLowerCase().includes(q)
-      )
-    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
+      if (key === "_status") { r = r.filter(a => values.includes(a.archived ? "Archived" : "Active")); continue }
       r = r.filter(a => values.includes(String(a[key as keyof Appraisal] ?? "")))
     }
-    r.sort((a, b) => {
-      const av = a[sortKey] ?? ""
-      const bv = b[sortKey] ?? ""
-      const cmp = av < bv ? -1 : av > bv ? 1 : 0
-      return sortDir === "asc" ? cmp : -cmp
-    })
+    if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [search, viewFilter, activeFilters, sortKey, sortDir])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  const allOnPage = paginated.length > 0 && paginated.every(a => selected.has(a.id))
-  function toggleAll() {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (allOnPage) paginated.forEach(a => next.delete(a.id))
-      else paginated.forEach(a => next.add(a.id))
-      return next
-    })
-  }
-  function toggleRow(id: string) {
-    setSelected(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
-  }
+  }, [assetFilter, activeFilters, search])
 
   const activeAppraisals   = filtered.filter(a => !a.archived)
   const archivedAppraisals = filtered.filter(a => a.archived)
@@ -304,78 +242,10 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
     { label: "Avg NER/sf/yr",      value: activeAppraisals.length ? fmtNer(avgNer) : "$–" },
   ]
 
-  const VIEW_LABELS: Record<ViewFilter, string> = {
-    active:   "Active appraisals",
-    archived: "Archived appraisals",
-    all:      "All appraisals",
-  }
-
-  function renderCell(col: ColDef, a: Appraisal) {
-    switch (col.id) {
-      case "status": return (
-        <TableCell key={col.id} className="py-3 whitespace-nowrap">
-          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-            a.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success"
-          )}>
-            {a.archived ? "Archived" : "Active"}
-          </span>
-        </TableCell>
-      )
-      case "label":        return <TableCell key={col.id} className="py-3 text-sm text-foreground whitespace-nowrap">{a.label || <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "asset":        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.asset}</TableCell>
-      case "appraisalYear":return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.appraisalYear ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "floor":        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.floor}</TableCell>
-      case "space":        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.space}</TableCell>
-      case "size":         return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtSize(a.size)}</TableCell>
-      case "startDate":    return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.startDate}</TableCell>
-      case "term":         return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{a.term}</TableCell>
-      case "baseRent":     return (
-        <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">
-          <div>{fmtRent(a.baseRent)}</div>
-          {a.baseRentStep && <div className="text-xs text-muted-foreground/60">{a.baseRentStep.month} - {a.term}: {fmtRent(a.baseRentStep.rent)}</div>}
-        </TableCell>
-      )
-      case "esca":         return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.esca ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "ti":           return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(a.ti)}</TableCell>
-      case "freeRent":     return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{a.freeRent}</TableCell>
-      case "nerSizeYr":    return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtNer(a.nerSizeYr)}</TableCell>
-      case "dateEntered":  return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{a.dateEntered}</TableCell>
-      case "actions": return (
-        <TableCell key={col.id} className="py-3 pl-1">
-          <div className="flex items-center gap-1">
-            <AgentBtn entity="Appraisal" label={`${a.label || "Unlabeled"} · ${a.asset} · ${a.floor} · ${a.space} · ${a.size.toLocaleString()} sf · base rent ${fmtRent(a.baseRent)} · NER ${fmtNer(a.nerSizeYr)}/sf/yr`} />
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground"><MoreHorizontal className="h-3.5 w-3.5" /></Button>} />
-              <DropdownMenuContent align="end" className="w-36">
-                <DropdownMenuItem>{a.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
-                <DropdownMenuItem>Edit</DropdownMenuItem>
-                <DropdownMenuItem>Duplicate</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </TableCell>
-      )
-      default: return null
-    }
-  }
-
   return (
     <div className="space-y-4">
-      {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium">{VIEW_LABELS[viewFilter]}<ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /></Button>} />
-          <DropdownMenuContent align="start" className="w-52">
-            {(["active", "archived", "all"] as ViewFilter[]).map(v => (
-              <DropdownMenuItem key={v} onClick={() => { setViewFilter(v); setPage(1) }}
-                className="flex items-center justify-between">
-                {VIEW_LABELS[v]}
-                {viewFilter === v && <Check className="h-3.5 w-3.5 text-primary" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <FilterBar
+<FilterBar search={search} onSearchChange={setSearch}
           filters={FILTER_DEFS}
           active={activeFilters}
           onToggle={onToggle}
@@ -385,7 +255,7 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
         />
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
               <ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -396,7 +266,7 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium">
+          <Button>
             <Plus className="h-3.5 w-3.5" />Add appraisal
           </Button>
         </div>
@@ -404,106 +274,21 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
 
       <KpiBar kpis={kpis} />
 
-      <div className={cardBase}>
-        {/* Search + columns inside card */}
-        <div className={cn("flex items-center gap-2 mb-4", selected.size > 0 && "hidden")}>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1) }}
-              placeholder="Search appraisals..."
-              className="pl-8 h-8 text-sm w-48"
-            />
-          </div>
-          <div className="ml-auto">
-            <ColumnManager columns={ALL_COLUMNS} visible={visible} order={colOrder} onToggle={toggleCol} onReorder={setColOrder} />
-          </div>
-        </div>
-
-        {/* Selection bar */}
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-sm font-medium" onClick={() => setSelected(new Set())}>
-              <span>{selected.size} selected</span>
-              <X className="h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Archive</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Duplicate</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs" disabled>Edit</Button>
-          </div>
-        )}
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <Table className="border-collapse">
-            <TableHeader>
-              <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
-                <th className="pb-2 pt-0 w-8 pr-2 text-left">
-                  <Checkbox checked={allOnPage} onCheckedChange={toggleAll} className="h-3.5 w-3.5" />
-                </th>
-                {orderedCols.map(col => col.id === "actions" ? (
-                  <th key="actions" className="pb-2 pt-0 w-8" />
-                ) : col.id === "status" ? (
-                  <th key="status" className="pb-2 pt-0 text-xs font-medium text-muted-foreground text-left pr-4">Status</th>
-                ) : (
-                  <SortableHead
-                    key={col.id}
-                    col={col.sortable ? col.id as SortKey : null}
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onSort={handleSort}
-                    right={col.right}
-                  >
-                    {col.label}
-                  </SortableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={orderedCols.length + 1} className="py-10 text-center text-sm text-muted-foreground">
-                    No appraisals match your filters.
-                  </TableCell>
-                </TableRow>
-              )}
-              {paginated.map((a, i) => (
-                <TableRow
-                  key={a.id}
-                  className={cn(
-                    "transition-colors hover:bg-muted/40",
-                    i > 0 ? "border-t border-border/40" : "border-0",
-                    selected.has(a.id) && "bg-primary/5"
-                  )}
-                >
-                  <td className="py-3 pr-2 w-8">
-                    <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleRow(a.id)} className="h-3.5 w-3.5" />
-                  </td>
-                  {orderedCols.map(col => renderCell(col, a))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Pagination */}
-        <div className="flex items-center justify-between pt-4 mt-4 border-t border-border/40">
-          <span className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "0 appraisals" : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <Button key={p} variant={p === page ? "default" : "outline"} size="sm" className="h-7 w-7 p-0 text-xs" onClick={() => setPage(p)}>{p}</Button>
-            ))}
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+      <div className={cn(cardBase, "min-w-0")}>
+        <DataTable
+          data={{
+            columns: COLUMNS,
+            rows: filtered,
+            getRowId: a => a.id,
+            initialSorting: [{ id: "label", desc: false }],
+            pageSize: 15,
+            pageSizeOptions: [15, 30, 50],
+            emptyMessage: "No appraisals match your filters.",
+            features: { globalFilter: false, rowSelection: true, columnFilters: false, columnOrdering: true },
+            initialState: { columnVisibility: INITIAL_VISIBILITY },
+          }}
+          toolbar={table => <BulkBar table={table} />}
+        />
       </div>
     </div>
   )

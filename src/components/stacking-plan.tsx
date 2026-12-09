@@ -1,10 +1,11 @@
 import React, { useState, forwardRef, useImperativeHandle } from "react"
+import { Slider } from "@/components/ui/slider"
 import { FLOORS_BY_ASSET as _FLOORS_BY_ASSET_EXT } from "@/lib/floors-by-asset"
 import { Settings2Icon, DownloadIcon, ChevronDownIcon, ConstructionIcon, HandshakeIcon, FileCheckIcon, CheckIcon } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { cn } from "@/lib/utils"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { AgentBtn } from "@/components/agent-btn"
@@ -432,7 +433,7 @@ function buildSpaceLabel(space: Space, floorNumber: number): string {
 function ExpirationModePopover({ mode, onSelect }: { mode: ExpirationMode; onSelect: (m: ExpirationMode) => void }) {
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="mr-2 shrink-0 gap-1 font-normal whitespace-nowrap" />}>
+      <PopoverTrigger render={<Button variant="outline" size="sm" className="mr-2 shrink-0 gap-1 whitespace-nowrap" />}>
         <span>{EXPIRATION_MODE_LABELS[mode]}</span>
         <ChevronDownIcon data-icon="inline-end" className="shrink-0" />
       </PopoverTrigger>
@@ -441,7 +442,7 @@ function ExpirationModePopover({ mode, onSelect }: { mode: ExpirationMode; onSel
         <div className="flex flex-col gap-0.5">
           {(["lease-abstract-in-place", "lease-abstract-committed", "in-place", "in-place-committed"] as ExpirationMode[]).map((m) => (
             <Button key={m} variant="ghost" size="sm" onClick={() => onSelect(m)}
-              className={cn("w-full justify-start gap-2 h-auto py-2 font-normal", mode === m && "bg-primary/10 text-primary font-medium")}>
+              className={cn("w-full justify-start gap-2 h-auto py-2", mode === m &&"bg-primary/10 text-primary")}>
               <span>{EXPIRATION_MODE_LABELS[m]}</span>
             </Button>
           ))}
@@ -658,7 +659,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
               const isActive = (activeFilters.expBucket ?? []).includes(key)
               return (
                 <Button key={key} variant="ghost" onClick={() => toggleFilter("expBucket", key)}
-                  className={cn("flex items-center gap-2 px-3 py-2 rounded-none border-0 border-r border-border last:border-r-0 shrink-0 h-full font-normal", isActive && "bg-primary/10")}>
+                  className={cn("flex items-center gap-2 px-3 py-2 rounded-none border-0 border-r border-border last:border-r-0 shrink-0 h-full", isActive &&"bg-primary/10")}>
                   <div className="size-3 rounded-sm shrink-0" style={{
                     background: c.dashed ? "transparent" : c.bg,
                     border: c.dashed ? "1.5px dashed var(--color-border)" : "none",
@@ -688,7 +689,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
             const isActive = (activeFilters.expBucket ?? []).includes(key)
             return (
               <Button key={key} variant="ghost" onClick={() => toggleFilter("expBucket", key)}
-                className={cn("flex items-center gap-2 px-3 py-2 rounded-none border-0 border-r border-border last:border-r-0 shrink-0 h-auto font-normal", isActive && "bg-primary/10")}>
+                className={cn("flex items-center gap-2 px-3 py-2 rounded-none border-0 border-r border-border last:border-r-0 shrink-0 h-auto", isActive &&"bg-primary/10")}>
                 <div className="size-3 rounded-sm shrink-0" style={{
                   background: c.dashed ? "transparent" : c.bg,
                   border: c.dashed ? "1.5px dashed var(--color-border)" : "none",
@@ -707,9 +708,8 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
         {showSlider && (
           <div className="flex items-center gap-3 px-4 py-3 border-t border-border bg-muted/20">
             <span className="text-xs text-muted-foreground shrink-0">{formatSliderDate(sliderMinDate)}</span>
-            <input type="range" min={0} max={sliderTotalMonths} step={1} value={sliderMonths}
-              onChange={(e) => setSliderMonths(Number(e.target.value))}
-              className="flex-1 accent-primary cursor-pointer" />
+            <Slider className="flex-1" aria-label="Timeline" min={0} max={sliderTotalMonths} step={1} value={[sliderMonths]}
+              onValueChange={(v) => setSliderMonths(Array.isArray(v) ? v[0] : v)} />
             <span className="text-xs text-muted-foreground shrink-0">{formatSliderDate(sliderMaxDate)}</span>
             <span className="text-xs font-semibold shrink-0 min-w-[80px] text-center rounded-md px-2 py-1 border border-border bg-background text-primary">
               {formatSliderDate(sliderDate)}

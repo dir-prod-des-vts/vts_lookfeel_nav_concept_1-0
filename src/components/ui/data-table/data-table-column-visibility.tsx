@@ -119,7 +119,7 @@ export function DataTableColumnVisibility<TData>({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}
+        render={<Button variant="outline" />}
       >
         <Columns3 className="size-3.5" />
         {MESSAGES.columns}

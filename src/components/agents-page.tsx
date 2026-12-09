@@ -1504,7 +1504,7 @@ function AboutTab({ agent, onCopy, copied }: { agent: AgentDef; onCopy?: () => v
         <div className="flex items-center justify-between mb-3">
           <p className="text-lg font-semibold text-foreground">About</p>
           {onCopy && (
-            <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onCopy}>
+            <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={onCopy}>
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied" : "Copy"}
             </Button>
@@ -1565,7 +1565,7 @@ function RunRow({ run, defaultOpen = false }: { run: AgentRun; defaultOpen?: boo
           <p className="text-sm font-medium text-foreground leading-snug">{run.title}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">
             {run.dealId ? (
-              <Button variant="link" size="sm" className="h-auto p-0 text-sm" onClick={e => { e.stopPropagation(); window.location.hash = `#/deals?deal=${run.dealId}` }}>{run.asset}</Button>
+              <Button variant="link" size="sm" className="h-auto p-0" onClick={e => { e.stopPropagation(); window.location.hash = `#/deals?deal=${run.dealId}` }}>{run.asset}</Button>
             ) : run.asset}
             {" · "}{run.time}
           </p>
@@ -1591,10 +1591,10 @@ function RunRow({ run, defaultOpen = false }: { run: AgentRun; defaultOpen?: boo
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    className={cn("gap-1.5 text-xs h-7 px-3", run.actionKind === "confirm" && "bg-primary")}
+                    className={cn("gap-1.5 h-7 px-3", run.actionKind ==="confirm"&&"bg-primary")}
                     onClick={() => { if (run.dealId) window.location.hash = `#/deals?deal=${run.dealId}` }}
                   >{run.actionLabel}</Button>
-                  {run.actionKind !== "review" && <Button size="sm" variant="outline" className="text-xs h-7 px-3">Dismiss</Button>}
+                  {run.actionKind !== "review" && <Button size="sm" variant="outline" className="h-7 px-3">Dismiss</Button>}
                 </div>
               )}
             </div>
@@ -1663,7 +1663,7 @@ export function AgentDetailPanel({ agent }: { agent: AgentDef }) {
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-xl font-semibold text-foreground">{agent.name}</p>
             {agent.active && (
-              <Badge className="bg-success/15 text-success border-success/20 text-xs h-5 px-2">Active</Badge>
+              <Badge className="bg-success/15 text-success-text border-success/20 text-xs h-5 px-2">Active</Badge>
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">{agent.tagline}</p>
@@ -1801,7 +1801,7 @@ function AgentGridCard({ agent, onClick }: { agent: AgentDef; onClick: () => voi
           <Icon className="h-5 w-5 text-primary" />
         </div>
         {agent.active && (
-          <Badge className="bg-success/15 text-success border-success/20 text-xs h-5 px-2 shrink-0">Active</Badge>
+          <Badge className="bg-success/15 text-success-text border-success/20 text-xs h-5 px-2 shrink-0">Active</Badge>
         )}
         {!agent.available && (
           <Badge variant="secondary" className="text-xs h-5 px-2 shrink-0 gap-1">
@@ -1850,7 +1850,7 @@ function AgentModal({ agent, onClose }: { agent: AgentDef; onClose: () => void }
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-base font-semibold text-foreground">{agent.name}</p>
-                {agent.active && <Badge className="bg-success/15 text-success border-success/20 text-xs h-5 px-2">Active</Badge>}
+                {agent.active && <Badge className="bg-success/15 text-success-text border-success/20 text-xs h-5 px-2">Active</Badge>}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">{agent.tagline}</p>
             </div>

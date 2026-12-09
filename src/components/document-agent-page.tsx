@@ -474,7 +474,7 @@ function FileRail({ onSelectDoc, onNewFromTemplate, onNewDoc, activeDocId, colla
                 </DropdownMenu>
               </div>
             ))}
-            <Button variant="ghost" size="sm" className="w-full justify-start px-3 text-muted-foreground text-xs h-8 mt-0.5">
+            <Button variant="ghost" className="w-full justify-start px-3 text-muted-foreground mt-0.5">
               More
             </Button>
           </CollapsibleContent>
@@ -781,7 +781,7 @@ function DocumentEditor({ title: _title, content }: { title: string; content: st
 
         {/* Style picker */}
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground gap-1 shrink-0 w-[100px] justify-between" />}>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground gap-1 shrink-0 w-[100px] justify-between" />}>
             Normal text <ChevronDown className="h-3 w-3" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-44">
@@ -828,7 +828,7 @@ function DocumentEditor({ title: _title, content }: { title: string; content: st
         <Sep />
 
         {/* AI */}
-        <Button variant="ghost" size="sm" className="h-7 px-2 gap-1 text-xs text-muted-foreground shrink-0">
+        <Button variant="ghost" size="sm" className="h-7 px-2 gap-1 text-muted-foreground shrink-0">
           <Sparkle className="h-3 w-3 text-primary" />AI edit
         </Button>
       </div>
@@ -858,7 +858,7 @@ function EmptyDocState({ onSelect }: { onSelect: (t: DocTemplate) => void }) {
       <div className="flex flex-wrap gap-2 justify-center max-w-lg">
         {TEMPLATES.map(t => (
           <Button key={t.id} variant="outline" onClick={() => onSelect(t)}
-            className="rounded-full border-border px-4 py-2 text-sm text-primary font-medium hover:bg-muted/60 transition-colors h-auto">
+            className="rounded-full border-border px-4 py-2 text-primary hover:bg-muted/60 transition-colors h-auto">
             {t.name}
           </Button>
         ))}
@@ -1006,7 +1006,7 @@ export function DocumentAgentPage({ className, isDark = false, onToggleDark }: {
           <div className="flex items-center gap-2 shrink-0">
             {activeDoc && (<>
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-1.5 text-xs h-7" />}>
+                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-1.5 h-7" />}>
                   <Download className="h-3.5 w-3.5" />Export
                   <ChevronDown className="h-3 w-3 text-muted-foreground" />
                 </DropdownMenuTrigger>
@@ -1018,10 +1018,10 @@ export function DocumentAgentPage({ className, isDark = false, onToggleDark }: {
                   <DropdownMenuItem className="gap-2 text-sm"><ExternalLink className="h-3.5 w-3.5" />Open in Word Online</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7">
+              <Button variant="outline" size="sm" className="gap-1.5 h-7">
                 <Mail className="h-3.5 w-3.5" />Email
               </Button>
-              <Button size="sm" className="gap-1.5 text-xs h-7">
+              <Button size="sm" className="gap-1.5 h-7">
                 <Share2 className="h-3.5 w-3.5" />Share
               </Button>
               <div className="w-px h-4 bg-border/60 mx-1" />

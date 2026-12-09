@@ -244,7 +244,7 @@ export function ChatSideOver() {
             rows={1}
           />
           <div className="flex items-center justify-between mt-2">
-            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground h-7 px-2 text-xs">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground h-7 px-2">
               <Plus className="h-3.5 w-3.5" />
               Add
             </Button>

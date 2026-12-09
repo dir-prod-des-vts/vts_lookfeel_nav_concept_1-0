@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef,
@@ -63,7 +63,7 @@ function AgentCardShell({ agent, lastRun, manageLabel, kpis, className, children
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <span className="whitespace-nowrap text-xs text-muted-foreground">{running ? "Running" : `Ran ${ranLabel}`}</span>
-            <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={running} onClick={() => setRunning(true)}>
+            <Button variant="outline" size="sm" className="h-7 gap-1.5" disabled={running} onClick={() => setRunning(true)}>
               <RefreshCw className={cn("h-3.5 w-3.5", running && "animate-spin")} />
               Run again
             </Button>
@@ -291,7 +291,7 @@ export function DealMonitorCard({ deals, className }: {
         }
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button size="sm" className="h-7 text-xs" onClick={() => setDraftFor(r)}>Draft update</Button>
+            <Button size="sm" className="h-7" onClick={() => setDraftFor(r)}>Draft update</Button>
             <DataTableRowActions row={row} actions={[
               { label: "Snooze 1 week",  onClick: () => setState(id, { kind: "snoozed", weeks: 1 }) },
               { label: "Snooze 2 weeks", onClick: () => setState(id, { kind: "snoozed", weeks: 2 }) },
@@ -437,7 +437,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
       enableHiding: false,
       cell: ({ row }) => (
         <div className="flex justify-end">
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setKept(prev => [...prev, row.original.id])}>Keep</Button>
+          <Button variant="outline" size="sm" className="h-7" onClick={() => setKept(prev => [...prev, row.original.id])}>Keep</Button>
         </div>
       ),
     },
@@ -480,11 +480,11 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
         return (
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {[pair.a, pair.b].map((d, i) => (
-              <Button key={i} variant="outline" size="sm" className="h-7 text-xs" onClick={() => setPairs(p => ({ ...p, [pair.id]: `Kept ${d.created}` }))}>
+              <Button key={i} variant="outline" size="sm" className="h-7" onClick={() => setPairs(p => ({ ...p, [pair.id]: `Kept ${d.created}` }))}>
                 Keep {d.created} ({d.stage})
               </Button>
             ))}
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPairs(p => ({ ...p, [pair.id]: "Not a duplicate" }))}>Not a duplicate</Button>
+            <Button variant="ghost" size="sm" className="h-7" onClick={() => setPairs(p => ({ ...p, [pair.id]: "Not a duplicate" }))}>Not a duplicate</Button>
           </div>
         )
       },
@@ -572,7 +572,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
                 <Undo2 className="h-3.5 w-3.5" />
               </Button>
             )}
-            <Button size="sm" className="h-7 text-xs" disabled={selected.length === 0} onClick={() => setMassEditOpen(true)}>
+            <Button size="sm" className="h-7" disabled={selected.length === 0} onClick={() => setMassEditOpen(true)}>
               {selected.length ? `Close ${selected.length}` : "Close selected"}
             </Button>
           </div>

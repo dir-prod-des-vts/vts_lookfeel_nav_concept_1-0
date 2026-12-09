@@ -2,10 +2,12 @@ import * as React from "react"
 import { ChevronDownIcon, XIcon, SlidersHorizontal } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { cn, TOGGLE_INACTIVE, TOGGLE_HOVER } from "@/lib/utils"
+import { FilterMenu, type FilterMenuData, type FilterMenuValue } from "@/components/blocks/filter-menu"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -42,12 +44,11 @@ export function FilterChip({ filter, selected, onToggle, onClear, onSelectAll, t
     <Popover>
       <PopoverTrigger render={<Button
         variant="outline"
-        size="sm"
         className={cn(
-          "h-8 gap-1 font-normal whitespace-nowrap",
-          isActive && "border-primary bg-primary/10 text-primary font-medium",
-          triggerClassName
-        )}
+"whitespace-nowrap",
+ isActive &&"border-primary bg-primary/10 text-primary",
+ triggerClassName
+ )}
       />}>
         {filter.label}
         {isActive && (
@@ -66,7 +67,7 @@ export function FilterChip({ filter, selected, onToggle, onClear, onSelectAll, t
                 variant="ghost"
                 size="sm"
                 onClick={() => onSelectAll(allValues)}
-                className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground"
+                className="h-auto px-1.5 py-0.5 text-muted-foreground"
               >
                 All
               </Button>
@@ -76,7 +77,7 @@ export function FilterChip({ filter, selected, onToggle, onClear, onSelectAll, t
                 variant="ghost"
                 size="sm"
                 onClick={onClear}
-                className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground"
+                className="h-auto px-1.5 py-0.5 text-muted-foreground"
               >
                 <XIcon data-icon="inline-start" /> Clear
               </Button>
@@ -117,6 +118,8 @@ export function FilterChip({ filter, selected, onToggle, onClear, onSelectAll, t
   )
 }
 
+const SEARCH_ID = "_search"
+
 // ── FilterBar ─────────────────────────────────────────────────────────────────
 // Renders a row of FilterChips with show-more / show-less and a Clear all link.
 // Pass `visibleCount` to control how many chips show before "+N more".
@@ -131,6 +134,9 @@ interface FilterBarProps {
   visibleCount?: number
   className?: string
   chipClassName?: string
+  /** Keyword search shown as the first field. Pass both to turn it on. */
+  search?: string
+  onSearchChange?: (value: string) => void
 }
 
 export function FilterBar({
@@ -138,47 +144,67 @@ export function FilterBar({
   active,
   onToggle,
   onClear,
-  onClearAll,
-  onSelectAll,
   visibleCount = 4,
   className,
-  chipClassName,
+  search,
+  onSearchChange,
 }: FilterBarProps) {
-  const [showAll, setShowAll] = React.useState(false)
-  const hasAny = Object.values(active).some((v) => v.length > 0)
-  const visible = showAll ? filters : filters.slice(0, visibleCount)
-  const hidden = filters.length - visibleCount
+  const hasSearch = onSearchChange !== undefined
+  const data = React.useMemo<FilterMenuData>(
+    () => ({
+      groups: [
+        {
+          label: "Filters",
+          fields: [
+            ...(hasSearch ? [{ type: "keyword" as const, id: SEARCH_ID, label: "Search", placeholder: "Search..." }] : []),
+            ...filters.map((f) => ({
+            type: "options" as const,
+            id: f.key,
+            label: f.label,
+            options: f.options.map((o) => ({ id: o.value, label: o.label })),
+          })),
+          ],
+        },
+      ],
+      savedViews: [],
+    }),
+    [filters, hasSearch],
+  )
+  const value = React.useMemo<FilterMenuValue>(
+    () => ({
+      ...Object.fromEntries(Object.entries(active).filter(([, v]) => v.length > 0)),
+      ...(search ? { [SEARCH_ID]: search } : {}),
+    }),
+    [active, search],
+  )
+  const pinnedFields = React.useMemo(
+    () => [...(hasSearch ? [SEARCH_ID] : []), ...filters.slice(0, visibleCount).map((f) => f.key)],
+    [filters, visibleCount, hasSearch],
+  )
+
+  // The design-system menu reports the whole next value; translate it to the toggle and clear
+  // callbacks that the pages already use.
+  function handleValueChange(next: FilterMenuValue) {
+    if (hasSearch) {
+      const text = next[SEARCH_ID]
+      onSearchChange(typeof text === "string" ? text : "")
+    }
+    for (const f of filters) {
+      const prev = active[f.key] ?? []
+      const raw = next[f.key]
+      const nxt = Array.isArray(raw) ? raw : []
+      if (nxt.length === 0) {
+        if (prev.length > 0) onClear(f.key)
+        continue
+      }
+      for (const v of nxt) if (!prev.includes(v)) onToggle(f.key, v)
+      for (const v of prev) if (!nxt.includes(v)) onToggle(f.key, v)
+    }
+  }
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      {visible.map((f) => (
-        <FilterChip
-          key={f.key}
-          filter={f}
-          selected={active[f.key] ?? []}
-          onToggle={(v) => onToggle(f.key, v)}
-          onClear={() => onClear(f.key)}
-          onSelectAll={onSelectAll ? (vals) => onSelectAll(f.key, vals) : undefined}
-          triggerClassName={chipClassName}
-        />
-      ))}
-
-      {!showAll && hidden > 0 && (
-        <Button variant="ghost" size="sm" className="text-sm text-muted-foreground" onClick={() => setShowAll(true)}>
-          +{hidden} more
-        </Button>
-      )}
-      {showAll && (
-        <Button variant="ghost" size="sm" className="text-sm text-muted-foreground" onClick={() => setShowAll(false)}>
-          Show less
-        </Button>
-      )}
-
-      {hasAny && (
-        <Button variant="ghost" size="sm" className="ml-auto text-sm font-medium" onClick={onClearAll}>
-          Clear all
-        </Button>
-      )}
+    <div className={cn("@container min-w-0 flex-1 *:min-w-0 *:flex-1", className)}>
+      <FilterMenu data={data} value={value} onValueChange={handleValueChange} pinnedFields={pinnedFields} />
     </div>
   )
 }
@@ -193,13 +219,15 @@ export function MobileFilterSheet({
   onClear,
   onClearAll,
   onSelectAll,
+  search,
+  onSearchChange,
 }: Omit<FilterBarProps, "visibleCount" | "className" | "chipClassName">) {
-  const activeCount = Object.values(active).reduce((s, v) => s + v.length, 0)
+  const activeCount = Object.values(active).reduce((s, v) => s + v.length, 0) + (search ? 1 : 0)
   const hasAny = activeCount > 0
 
   return (
     <Sheet>
-      <SheetTrigger render={<Button variant="outline" size="sm" className={cn("h-8 gap-1.5 font-medium", hasAny && "border-primary bg-primary/10 text-primary")} />}>
+      <SheetTrigger render={<Button variant="outline" className={cn("", hasAny &&"border-primary bg-primary/10 text-primary")} />}>
         <SlidersHorizontal className="h-3.5 w-3.5" />
         Filters
         {hasAny && (
@@ -211,13 +239,22 @@ export function MobileFilterSheet({
           <div className="flex items-center justify-between">
             <SheetTitle>Filters</SheetTitle>
             {hasAny && (
-              <Button variant="ghost" size="sm" className="text-sm font-medium text-muted-foreground mr-8" onClick={onClearAll}>
+              <Button variant="ghost" size="sm" className="text-muted-foreground mr-8" onClick={() => { onClearAll(); onSearchChange?.("") }}>
                 Clear all
               </Button>
             )}
           </div>
         </SheetHeader>
         <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-8 pt-2">
+          {onSearchChange && (
+            <Input
+              type="search"
+              aria-label="Search"
+              placeholder="Search..."
+              value={search ?? ""}
+              onChange={e => onSearchChange(e.target.value)}
+            />
+          )}
           {filters.map(f => {
             const selected = active[f.key] ?? []
             return (
@@ -226,13 +263,13 @@ export function MobileFilterSheet({
                   <span className="text-sm font-semibold">{f.label}</span>
                   <div className="flex items-center gap-1">
                     {onSelectAll && !f.options.every(o => selected.includes(o.value)) && (
-                      <Button variant="ghost" size="sm" className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground"
+                      <Button variant="ghost" size="sm" className="h-auto px-1.5 py-0.5 text-muted-foreground"
                         onClick={() => onSelectAll(f.key, f.options.map(o => o.value))}>
                         All
                       </Button>
                     )}
                     {selected.length > 0 && (
-                      <Button variant="ghost" size="sm" className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground" onClick={() => onClear(f.key)}>
+                      <Button variant="ghost" size="sm" className="h-auto px-1.5 py-0.5 text-muted-foreground" onClick={() => onClear(f.key)}>
                         Clear
                       </Button>
                     )}

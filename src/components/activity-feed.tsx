@@ -32,9 +32,9 @@ export interface FeedEntry {
 const REACTIONS = ["👍", "👏", "🎉", "❤️"]
 
 const SENTIMENT_TAG: Record<FeedSentiment, string> = {
-  positive: "bg-success/10 text-success",
-  neutral: "bg-warning/15 text-warning",
-  negative: "bg-destructive/10 text-destructive",
+  positive: "bg-success/10 text-success-text",
+  neutral: "bg-warning/15 text-warning-text",
+  negative: "bg-destructive/10 text-destructive-text",
 }
 
 const SENTIMENT_TEXT: Record<FeedSentiment, string> = {
@@ -145,7 +145,7 @@ export function UpdateCard({ entry }: { entry: FeedEntry }) {
       <div className="flex items-center gap-1.5 pt-1 border-t border-border/50">
         {REACTIONS.filter(r => reactions[r]).map(r => (
           <Button key={r} variant="ghost" size="xs" onClick={() => toggle(r)} aria-pressed aria-label={`Remove ${r} reaction`}
-            className="h-7 rounded-md text-sm bg-primary/10 text-primary">
+            className="h-7 rounded-md bg-primary/10 text-primary">
             {r}<span className="text-xs font-medium">{reactions[r]}</span>
           </Button>
         ))}
@@ -222,12 +222,12 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true }: {
               <Zap className="h-3.5 w-3.5" />
               Draft
             </Button>
-            <Button size="sm" variant="outline" aria-label="Attach a file" className="text-primary border-primary/30 hover:bg-primary/5 h-8 w-8 p-0 rounded-full"
+            <Button variant="outline" aria-label="Attach a file" className="text-primary border-primary/30 hover:bg-primary/5 w-8 p-0 rounded-full"
               onClick={() => fileRef.current?.click()}>
               <Paperclip className="h-3.5 w-3.5" />
             </Button>
             <Input ref={fileRef} type="file" tabIndex={-1} aria-hidden className="sr-only" />
-            <Button size="sm" variant="outline" aria-label="Set update date" className="text-primary border-primary/30 hover:bg-primary/5 h-8 w-8 p-0 rounded-full"
+            <Button variant="outline" aria-label="Set update date" className="text-primary border-primary/30 hover:bg-primary/5 w-8 p-0 rounded-full"
               onClick={() => (dateRef.current as HTMLInputElement & { showPicker?: () => void } | null)?.showPicker?.()}>
               <Calendar className="h-3.5 w-3.5" />
             </Button>
@@ -235,13 +235,12 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true }: {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button
-                    size="sm" variant="outline"
+                  <Button variant="outline"
                     aria-label={sentiment ? `Sentiment: ${SENTIMENT_LABEL[sentiment]}` : "Add sentiment"}
                     className={cn(
-                      "h-8 w-8 p-0 rounded-full border-primary/30 hover:bg-primary/5",
-                      sentiment ? SENTIMENT_TAG[sentiment] : "text-primary",
-                    )}
+"w-8 p-0 rounded-full border-primary/30 hover:bg-primary/5",
+ sentiment ? SENTIMENT_TAG[sentiment] :"text-primary",
+ )}
                   />
                 }
               >

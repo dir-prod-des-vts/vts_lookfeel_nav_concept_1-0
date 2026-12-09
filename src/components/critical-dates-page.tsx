@@ -1,8 +1,8 @@
 import * as React from "react"
-import { cn, cardBase } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -11,16 +11,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
-  Search, ChevronLeft, ChevronRight, Settings2, GripVertical, Eye, EyeOff,
-  AlertTriangle, Clock, Bell, CheckCircle2, FileText, History, MoreHorizontal, ExternalLink,
+  Clock, Bell, CheckCircle2, FileText, History, MoreHorizontal, ExternalLink,
   Download, FileType2, FileSpreadsheet, ChevronDown,
 } from "lucide-react"
 import { TenantAvatar } from "@/components/tenant-avatar"
+import { KpiBar } from "@/components/kpi-bar"
+import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { ADDITIONAL_CRITICAL_DATES } from "@/lib/critical-dates-new"
-import {
-  Table, TableHeader, TableBody, TableRow, TableCell, TableHead,
-  SortableHead, useSortState,
-} from "@/components/sortable-table"
+
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -57,7 +55,6 @@ interface CriticalDateRow {
   activityLog: ActivityEntry[]
 }
 
-type SortKey = "asset" | "tenant" | "suite" | "sf" | "dateType" | "date" | "monthsOut" | "responsible" | "status"
 
 interface AssetRef { id: string; name: string }
 
@@ -222,41 +219,27 @@ const ROWS: CriticalDateRow[] = [
   ...ADDITIONAL_CRITICAL_DATES,
 ]
 
-const PAGE_SIZE = 15
-
 // ── Column definitions ─────────────────────────────────────────────────────────
 
-interface ColDef {
-  id: SortKey | "noticePeriod" | "noticeDeadline" | "notes" | "responsible" | "status"
-  label: string
-  sortable: boolean
-  right?: boolean
-  defaultVisible: boolean
+const COLUMN_LABELS: Record<string, string> = {
+  asset: "Asset", tenant: "Tenant", suite: "Space", sf: "SF", dateType: "Date type", status: "Status",
+  date: "Date", monthsOut: "Months out", noticeDeadline: "Notice deadline", noticePeriod: "Notice period",
+  responsible: "Responsible", notes: "Notes",
 }
 
-const ALL_COLUMNS: ColDef[] = [
-  { id: "asset",          label: "Asset",            sortable: true,  defaultVisible: true  },
-  { id: "tenant",         label: "Tenant",           sortable: true,  defaultVisible: true  },
-  { id: "suite",          label: "Space",            sortable: true,  defaultVisible: true  },
-  { id: "sf",             label: "SF",               sortable: true,  right: true, defaultVisible: true  },
-  { id: "dateType",       label: "Date type",        sortable: true,  defaultVisible: true  },
-  { id: "status",         label: "Status",           sortable: true,  defaultVisible: true  },
-  { id: "date",           label: "Date",             sortable: true,  defaultVisible: true  },
-  { id: "monthsOut",      label: "Months out",       sortable: true,  right: true, defaultVisible: true  },
-  { id: "noticeDeadline", label: "Notice deadline",  sortable: false, defaultVisible: true  },
-  { id: "noticePeriod",   label: "Notice period",    sortable: false, defaultVisible: false },
-  { id: "responsible",    label: "Responsible",      sortable: true,  defaultVisible: true  },
-  { id: "notes",          label: "Notes",            sortable: false, defaultVisible: false },
-]
+const header = (title: string, right = false): ColumnDef<CriticalDateRow>["header"] =>
+  ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className={right ? "justify-end" : undefined} />
+
+const Dash = () => <span className="text-muted-foreground/50">-</span>
 
 // ── Badge styles ──────────────────────────────────────────────────────────────
 
 const TYPE_CLS: Record<DateCategory, string> = {
-  "Expiring":          "bg-destructive/10 text-destructive",
-  "Renewal":           "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  "Option":            "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  "Rent commencement": "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  "TI deadline":       "bg-orange-500/10 text-orange-600 dark:text-orange-400",
+  "Expiring":          "bg-destructive/10 text-destructive-text",
+  "Renewal":           "bg-primary/10 text-primary",
+  "Option":            "bg-declined/10 text-declined-text",
+  "Rent commencement": "bg-success/10 text-success-text",
+  "TI deadline":       "bg-warning/10 text-warning-text",
   "Inspection":        "bg-muted text-muted-foreground",
   "Notice":            "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400",
 }
@@ -264,41 +247,8 @@ const TYPE_CLS: Record<DateCategory, string> = {
 const STATUS_CLS: Record<ActionStatus, string> = {
   "Pending":           "bg-muted text-muted-foreground",
   "Notice sent":       "bg-primary/10 text-primary",
-  "Awaiting response": "bg-warning/10 text-warning",
-  "Resolved":          "bg-success/10 text-success",
-}
-
-// ── KPI bar ───────────────────────────────────────────────────────────────────
-
-function CriticalDatesKpi({ rows }: { rows: CriticalDateRow[] }) {
-  const actionRequired = rows.filter(r => r.status === "Pending").length
-  const next90         = rows.filter(r => r.monthsOut <= 3).length
-  const expiringSf     = rows.filter(r => r.dateType === "Expiring").reduce((s, r) => s + r.sf, 0)
-  const awaiting       = rows.filter(r => r.status === "Awaiting response").length
-
-  const kpis = [
-    { label: "Action required",    value: String(actionRequired), sub: "Pending dates",          trend: actionRequired > 0 ? "warn" as const : undefined },
-    { label: "Due within 90 days", value: String(next90),         sub: "Immediate attention",    trend: next90 > 0 ? "warn" as const : undefined },
-    { label: "Awaiting response",  value: String(awaiting),       sub: "Notice sent, no reply",  trend: awaiting > 0 ? "warn" as const : undefined },
-    { label: "Expiring lease SF",  value: `${(expiringSf / 1000).toFixed(0)}K sf`, sub: "Across expiring dates" },
-  ]
-
-  return (
-    <div className={cn(cardBase, "!p-0 overflow-hidden flex flex-wrap divide-x divide-border/60")}>
-      {kpis.map(k => (
-        <div key={k.label} className="flex-1 min-w-[120px] px-5 py-4">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{k.label}</p>
-          <p className="text-2xl font-medium text-foreground">{k.value}</p>
-          <p className={cn("text-xs font-medium mt-1.5 flex items-center gap-1",
-            k.trend === "warn" ? "text-warning" : "text-muted-foreground"
-          )}>
-            {k.trend === "warn" && <AlertTriangle className="h-3 w-3 shrink-0" />}
-            {k.sub}
-          </p>
-        </div>
-      ))}
-    </div>
-  )
+  "Awaiting response": "bg-warning/10 text-warning-text",
+  "Resolved":          "bg-success/10 text-success-text",
 }
 
 // ── Activity log dialog ───────────────────────────────────────────────────────
@@ -415,62 +365,6 @@ function ReminderDialog({ row, onClose }: { row: CriticalDateRow; onClose: () =>
   )
 }
 
-// ── Column manager ────────────────────────────────────────────────────────────
-
-function ColumnManager({
-  columns, visible, order, onToggle, onReorder,
-}: {
-  columns: ColDef[]; visible: Set<string>; order: string[]
-  onToggle: (id: string) => void; onReorder: (next: string[]) => void
-}) {
-  const [dragging, setDragging] = React.useState<string | null>(null)
-  const [dragOver, setDragOver] = React.useState<string | null>(null)
-  const colMap = Object.fromEntries(columns.map(c => [c.id, c]))
-
-  function onDropItem(targetId: string) {
-    if (!dragging || dragging === targetId) return
-    const next = [...order]
-    const from = next.indexOf(dragging); const to = next.indexOf(targetId)
-    next.splice(from, 1); next.splice(to, 0, dragging)
-    onReorder(next); setDragging(null); setDragOver(null)
-  }
-
-  return (
-    <Popover>
-      <PopoverTrigger className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-primary text-primary text-xs font-medium bg-transparent hover:bg-primary/10 transition-colors">
-        <Settings2 className="h-3.5 w-3.5" />
-        Columns
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Drag to reorder</p>
-        <div className="flex flex-col gap-0.5">
-          {order.map(id => {
-            const col = colMap[id]; if (!col) return null
-            return (
-              <div key={id} draggable
-                onDragStart={() => setDragging(id)}
-                onDragEnd={() => { setDragging(null); setDragOver(null) }}
-                onDragOver={e => { e.preventDefault(); setDragOver(id) }}
-                onDrop={() => onDropItem(id)}
-                className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-grab active:cursor-grabbing select-none",
-                  dragOver === id && dragging !== id ? "bg-primary/10" : "hover:bg-muted/60"
-                )}
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                <span className="flex-1 text-sm text-foreground">{col.label}</span>
-                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onToggle(id)}>
-                  {visible.has(id) ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-            )
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
 // ── Filter defs ───────────────────────────────────────────────────────────────
 
 const DATE_TYPES: DateCategory[] = ["Expiring", "Renewal", "Option", "Rent commencement", "TI deadline", "Inspection", "Notice"]
@@ -490,9 +384,7 @@ const BASE_FILTER_DEFS = [
 
 export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[]; onRowClick?: (tenant: string) => void }) {
   const isMultiAsset = (assets?.length ?? 0) > 1
-  const { sortKey, sortDir, handleSort: _handleSort } = useSortState<SortKey>("date")
-  const [page, setPage]         = React.useState(1)
-  const [search, setSearch]     = React.useState("")
+  const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
 
   // Per-row overrideable state (status + extra activity entries)
@@ -507,28 +399,15 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
     if (!isMultiAsset) setActiveFilters(prev => { const n = {...prev}; delete n.asset; return n })
   }, [isMultiAsset])
 
-  const COLUMNS = React.useMemo(
-    () => isMultiAsset ? ALL_COLUMNS : ALL_COLUMNS.filter(c => c.id !== "asset"),
-    [isMultiAsset]
-  )
-
   const FILTER_DEFS = React.useMemo(() => {
     if (!isMultiAsset || !assets?.length) return BASE_FILTER_DEFS
     return [{ key: "asset", label: "Asset", options: assets.map(a => ({ label: a.name, value: a.name })) }, ...BASE_FILTER_DEFS]
   }, [isMultiAsset, assets])
 
-  const [visible, setVisible] = React.useState<Set<string>>(
-    () => new Set(ALL_COLUMNS.filter(c => c.defaultVisible).map(c => c.id))
-  )
-  const [colOrder, setColOrder] = React.useState<string[]>(() => ALL_COLUMNS.map(c => c.id))
+  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
+  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
+  function onClearAll() { setActiveFilters({}) }
 
-  function handleSort(key: SortKey) { _handleSort(key); setPage(1) }
-  function toggleCol(id: string) {
-    setVisible(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
-  }
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)); setPage(1) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)); setPage(1) }
-  function onClearAll() { setActiveFilters({}); setPage(1) }
 
   function markNoticeSent(r: CriticalDateRow) {
     setRowStatus(prev => ({ ...prev, [r.id]: "Notice sent" }))
@@ -566,16 +445,11 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
     }
     setRowActivity(prev => ({ ...prev, [r.id]: [...(prev[r.id] ?? []), entry] }))
   }
-
   const assetNames = React.useMemo(() => assets?.map(a => a.name), [assets])
 
   const filtered = React.useMemo(() => {
     let r = ROWS.map(row => ({ ...row, status: rowStatus[row.id] ?? row.status }))
     if (assetNames?.length) r = r.filter(row => assetNames.includes(row.asset))
-    if (search) {
-      const q = search.toLowerCase()
-      r = r.filter(s => s.tenant.toLowerCase().includes(q) || s.suite.toLowerCase().includes(q) || s.dateType.toLowerCase().includes(q))
-    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
       if (key === "timeframe") {
@@ -586,30 +460,182 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
         r = r.filter(s => values.includes(String(s[key as keyof CriticalDateRow])))
       }
     }
-    r.sort((a, b) => {
-      let av: string | number
-      let bv: string | number
-      if (sortKey === "sf")             { av = a.sf; bv = b.sf }
-      else if (sortKey === "monthsOut") { av = a.monthsOut; bv = b.monthsOut }
-      else if (sortKey === "date")      { av = a.dateSortable; bv = b.dateSortable }
-      else { av = (a[sortKey as keyof CriticalDateRow] as string ?? "").toString().toLowerCase(); bv = (b[sortKey as keyof CriticalDateRow] as string ?? "").toString().toLowerCase() }
-      const cmp = av < bv ? -1 : av > bv ? 1 : 0
-      return sortDir === "asc" ? cmp : -cmp
-    })
+    if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [search, activeFilters, sortKey, sortDir, rowStatus])
+  }, [activeFilters, rowStatus, assetNames, search])
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  const orderedCols = colOrder
-    .map(id => COLUMNS.find(c => c.id === id))
-    .filter((c): c is ColDef => !!c && visible.has(c.id))
+  const actionRequired = filtered.filter(r => r.status === "Pending").length
+  const next90         = filtered.filter(r => r.monthsOut <= 3).length
+  const expiringSf     = filtered.filter(r => r.dateType === "Expiring").reduce((s, r) => s + r.sf, 0)
+  const awaiting       = filtered.filter(r => r.status === "Awaiting response").length
+
+  const columns = React.useMemo<ColumnDef<CriticalDateRow>[]>(() => {
+    const defs: ColumnDef<CriticalDateRow>[] = [
+      ...(isMultiAsset ? [{
+        id: "asset",
+        accessorFn: (r: CriticalDateRow) => r.asset.toLowerCase(),
+        header: header("Asset"),
+        cell: ({ row }: { row: { original: CriticalDateRow } }) => <span className="text-sm font-medium text-foreground">{row.original.asset}</span>,
+      }] : []),
+      {
+        id: "tenant",
+        accessorFn: r => r.tenant.toLowerCase(),
+        header: header("Tenant"),
+        enableHiding: false,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5">
+            <TenantAvatar name={row.original.tenant} />
+            <span className="text-sm font-medium text-foreground">{row.original.tenant}</span>
+            {row.original.leaseId && <ExternalLink className="h-3 w-3 text-muted-foreground/50" />}
+          </div>
+        ),
+      },
+      {
+        id: "suite",
+        accessorFn: r => r.suite.toLowerCase(),
+        header: header("Space"),
+        cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.suite}</span>,
+      },
+      {
+        id: "sf",
+        accessorFn: r => r.sf,
+        header: header("SF", true),
+        cell: ({ row }) => <span className="block text-right text-sm tabular-nums text-foreground">{row.original.sf.toLocaleString()} sf</span>,
+      },
+      {
+        id: "dateType",
+        accessorFn: r => r.dateType.toLowerCase(),
+        header: header("Date type"),
+        cell: ({ row }) => (
+          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", TYPE_CLS[row.original.dateType])}>
+            {row.original.dateType}
+          </span>
+        ),
+      },
+      {
+        id: "status",
+        accessorFn: r => r.status.toLowerCase(),
+        header: header("Status"),
+        cell: ({ row }) => (
+          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", STATUS_CLS[row.original.status])}>
+            {row.original.status}
+          </span>
+        ),
+      },
+      {
+        id: "date",
+        accessorFn: r => r.dateSortable,
+        header: header("Date"),
+        cell: ({ row }) => <span className="text-sm tabular-nums text-foreground">{row.original.date}</span>,
+      },
+      {
+        id: "monthsOut",
+        accessorFn: r => r.monthsOut,
+        header: header("Months out", true),
+        cell: ({ row }) => (
+          <span className={cn("block text-right text-sm font-medium tabular-nums",
+            row.original.monthsOut <= 3 ? "text-destructive" : row.original.monthsOut <= 6 ? "text-warning" : "text-muted-foreground"
+          )}>
+            {row.original.monthsOut} mo
+          </span>
+        ),
+      },
+      {
+        id: "noticeDeadline",
+        accessorFn: r => r.noticeDeadline ?? "",
+        header: header("Notice deadline"),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const r = row.original
+          return (
+            <span className="text-sm text-muted-foreground">
+              {r.noticeDeadline
+                ? <span className={cn(r.noticePeriod !== "N/A" && r.monthsOut <= 3 && "font-medium text-destructive")}>{r.noticeDeadline}</span>
+                : <span className="text-muted-foreground/50">N/A</span>}
+            </span>
+          )
+        },
+      },
+      {
+        id: "noticePeriod",
+        accessorFn: r => r.noticePeriod,
+        header: header("Notice period"),
+        enableSorting: false,
+        cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.noticePeriod}</span>,
+      },
+      {
+        id: "responsible",
+        accessorFn: r => r.responsible.toLowerCase(),
+        header: header("Responsible"),
+        cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.responsible}</span>,
+      },
+      {
+        id: "notes",
+        accessorFn: r => r.notes,
+        header: header("Notes"),
+        enableSorting: false,
+        cell: ({ row }) => <span className="block max-w-60 truncate text-xs text-muted-foreground">{row.original.notes || <Dash />}</span>,
+      },
+      {
+        id: "actions",
+        header: () => null,
+        enableSorting: false,
+        enableHiding: false,
+        size: 48,
+        cell: ({ row }) => {
+          const r = row.original
+          const status = r.status
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={`Actions for ${r.tenant}`} />}>
+                <MoreHorizontal className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onClick={() => markNoticeSent(r)} disabled={status === "Notice sent" || status === "Resolved"}>
+                  <CheckCircle2 className="h-3.5 w-3.5 mr-2" />
+                  Mark notice sent
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => markAwaiting(r)} disabled={status !== "Notice sent"}>
+                  <Clock className="h-3.5 w-3.5 mr-2" />
+                  Move to awaiting response
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => markResolved(r)} disabled={status === "Resolved"}>
+                  <CheckCircle2 className="h-3.5 w-3.5 mr-2 text-success" />
+                  Mark resolved
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setReminderRow(r)}>
+                  <Bell className="h-3.5 w-3.5 mr-2" />
+                  Set reminder
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setActivityRow(r)}>
+                  <History className="h-3.5 w-3.5 mr-2" />
+                  View activity log
+                </DropdownMenuItem>
+                {r.draftAction && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem>
+                      <FileText className="h-3.5 w-3.5 mr-2" />
+                      {r.draftAction}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        },
+      },
+    ]
+    return defs.map(c => ({ ...c, meta: { label: COLUMN_LABELS[c.id ?? ""] ?? "Actions" } }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMultiAsset])
 
   return (
     <div className="space-y-4">
       {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar
+        <FilterBar search={search} onSearchChange={setSearch}
           filters={FILTER_DEFS}
           active={activeFilters}
           onToggle={onToggle}
@@ -619,7 +645,7 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
         />
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
               <ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -633,185 +659,28 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
         </div>
       </div>
 
-      <CriticalDatesKpi rows={filtered} />
+      <KpiBar kpis={[
+        { label: "Action required",    value: String(actionRequired), subtitle: "Pending dates",         trend: actionRequired > 0 ? "down" : undefined },
+        { label: "Due within 90 days", value: String(next90),         subtitle: "Immediate attention",   trend: next90 > 0 ? "down" : undefined },
+        { label: "Awaiting response",  value: String(awaiting),       subtitle: "Notice sent, no reply", trend: awaiting > 0 ? "down" : undefined },
+        { label: "Expiring lease SF",  value: `${(expiringSf / 1000).toFixed(0)}K sf`, subtitle: "Across expiring dates" },
+      ]} />
 
-      <div className={cardBase}>
-        {/* Search + columns inside card */}
-        <div className="flex items-center gap-2 mb-4">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1) }}
-              placeholder="Search dates..."
-              className="pl-8 h-8 text-sm w-48"
-            />
-          </div>
-          <div className="ml-auto">
-            <ColumnManager columns={COLUMNS} visible={visible} order={colOrder} onToggle={toggleCol} onReorder={setColOrder} />
-          </div>
-        </div>
-
-        <Table className="border-collapse">
-          <TableHeader>
-            <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
-              {orderedCols.map(col => (
-                <SortableHead
-                  key={col.id}
-                  col={col.sortable ? col.id as SortKey : null}
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  onSort={handleSort}
-                  right={col.right}
-                >
-                  {col.label}
-                </SortableHead>
-              ))}
-              <TableHead className="pb-2 pt-0 w-8" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginated.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={orderedCols.length + 1} className="py-10 text-center text-sm text-muted-foreground">
-                  No critical dates match your filters.
-                </TableCell>
-              </TableRow>
-            )}
-            {paginated.map((r, i) => {
-              const status = r.status
-              return (
-                <TableRow key={r.id} className={cn(
-                  "transition-colors cursor-pointer hover:bg-muted/60",
-                  i > 0 ? "border-t border-border/40" : "border-0",
-                )} onClick={() => onRowClick?.(r.tenant)}>
-                  {orderedCols.map(col => {
-                    switch (col.id) {
-                      case "status":
-                        return (
-                          <TableCell key="status" className="py-2.5 whitespace-nowrap">
-                            <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", STATUS_CLS[status])}>
-                              {status}
-                            </span>
-                          </TableCell>
-                        )
-                      case "asset":
-                        return <TableCell key="asset" className="py-2.5 text-sm font-medium text-foreground whitespace-nowrap">{r.asset}</TableCell>
-                      case "tenant":
-                        return (
-                          <TableCell key="tenant" className="py-2.5 whitespace-nowrap">
-                            <div className="flex items-center gap-2.5">
-                              <TenantAvatar name={r.tenant} />
-                              <span className="text-sm font-medium text-foreground">{r.tenant}</span>
-                              {r.leaseId && <ExternalLink className="h-3 w-3 text-muted-foreground/50" />}
-                            </div>
-                          </TableCell>
-                        )
-                      case "suite":
-                        return <TableCell key="suite" className="py-2.5 text-sm text-muted-foreground whitespace-nowrap">{r.suite}</TableCell>
-                      case "sf":
-                        return <TableCell key="sf" className="py-2.5 text-right tabular-nums text-sm text-foreground whitespace-nowrap">{r.sf.toLocaleString()} sf</TableCell>
-                      case "dateType":
-                        return (
-                          <TableCell key="dateType" className="py-2.5 whitespace-nowrap">
-                            <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", TYPE_CLS[r.dateType])}>
-                              {r.dateType}
-                            </span>
-                          </TableCell>
-                        )
-                      case "date":
-                        return <TableCell key="date" className="py-2.5 text-sm text-foreground whitespace-nowrap tabular-nums">{r.date}</TableCell>
-                      case "monthsOut":
-                        return (
-                          <TableCell key="monthsOut" className="py-2.5 text-right tabular-nums whitespace-nowrap">
-                            <span className={cn("text-sm font-medium",
-                              r.monthsOut <= 3 ? "text-destructive" : r.monthsOut <= 6 ? "text-warning" : "text-muted-foreground"
-                            )}>
-                              {r.monthsOut} mo
-                            </span>
-                          </TableCell>
-                        )
-                      case "noticeDeadline":
-                        return (
-                          <TableCell key="noticeDeadline" className="py-2.5 text-sm text-muted-foreground whitespace-nowrap">
-                            {r.noticeDeadline
-                              ? <span className={cn(r.noticePeriod !== "N/A" && r.monthsOut <= 3 ? "text-destructive font-medium" : "")}>{r.noticeDeadline}</span>
-                              : <span className="text-muted-foreground/40">N/A</span>
-                            }
-                          </TableCell>
-                        )
-                      case "noticePeriod":
-                        return <TableCell key="noticePeriod" className="py-2.5 text-sm text-muted-foreground whitespace-nowrap">{r.noticePeriod}</TableCell>
-                      case "responsible":
-                        return <TableCell key="responsible" className="py-2.5 text-sm text-muted-foreground whitespace-nowrap">{r.responsible}</TableCell>
-                      case "notes":
-                        return <TableCell key="notes" className="py-2.5 text-xs text-muted-foreground max-w-[240px] truncate">{r.notes || <span className="text-muted-foreground/40">--</span>}</TableCell>
-                      default:
-                        return null
-                    }
-                  })}
-                  <TableCell className="py-2.5 pl-2" onClick={e => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger className="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus:outline-none">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => markNoticeSent(r)} disabled={status === "Notice sent" || status === "Resolved"}>
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-2" />
-                          Mark notice sent
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => markAwaiting(r)} disabled={status !== "Notice sent"}>
-                          <Clock className="h-3.5 w-3.5 mr-2" />
-                          Move to awaiting response
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => markResolved(r)} disabled={status === "Resolved"}>
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-2 text-success" />
-                          Mark resolved
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setReminderRow(r)}>
-                          <Bell className="h-3.5 w-3.5 mr-2" />
-                          Set reminder
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setActivityRow(r)}>
-                          <History className="h-3.5 w-3.5 mr-2" />
-                          View activity log
-                        </DropdownMenuItem>
-                        {r.draftAction && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem>
-                              <FileText className="h-3.5 w-3.5 mr-2" />
-                              {r.draftAction}
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-
-        <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/40">
-          <span className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "0 dates" : `${(page - 1) * PAGE_SIZE + 1}--${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <Button key={p} variant={p === page ? "default" : "outline"} size="sm" className="h-7 w-7 p-0 text-xs" onClick={() => setPage(p)}>{p}</Button>
-            ))}
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DataTable
+        data={{
+          columns,
+          rows: filtered,
+          getRowId: r => r.id,
+          initialSorting: [{ id: "date", desc: false }],
+          initialState: { columnVisibility: { noticePeriod: false, notes: false } },
+          pageSize: 15,
+          pageSizeOptions: [15, 30, 50],
+          emptyMessage: "No critical dates match your filters.",
+            features: { globalFilter: false, columnFilters: false, columnOrdering: true },
+        }}
+        onRowClick={onRowClick ? r => onRowClick(r.tenant) : undefined}
+        getRowLabel={r => `Open ${r.tenant}`}
+      />
 
       {activityRow && (
         <ActivityLogDialog

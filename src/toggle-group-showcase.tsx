@@ -2,7 +2,7 @@ import React from "react"
 import ReactDOM from "react-dom/client"
 import "./index.css"
 import { Button } from "@/components/ui/button"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { List, Grid3x3, Map, Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight } from "lucide-react"
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
