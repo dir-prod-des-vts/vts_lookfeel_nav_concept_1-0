@@ -22,7 +22,7 @@ import { FilterMenu } from "@/components/filter-menu"
 import { AgentPrinciples } from "@/components/agent-principles"
 import { StackingPlan, type StackingPlanSpaceRef, type StackingPlanHandle, type StackingPlanCommand } from "@/components/stacking-plan"
 import { SpacesPage, type Space as SpacesPageSpace } from "@/components/spaces-page"
-import { SpaceDetailPage, SpaceStatusBadge, type SpaceRef, type SpaceStatus } from "@/components/space-detail-page"
+import { SpaceDetailPage, type SpaceRef, type SpaceStatus } from "@/components/space-detail-page"
 import { PageBreadcrumb } from "@/components/page-breadcrumb"
 import { LeasesPage, LEASES, type Lease } from "@/components/leases-page"
 import { LeaseDetailPage, LeaseStatusBadge, type LeaseStatus } from "@/components/lease-detail-page"
@@ -1354,9 +1354,6 @@ export default function App() {
         const spaceHeader = {
           ...pagedHeaderProps,
           pageName: selectedSpace.suite,
-          actions: (
-            <SpaceStatusBadge status={selectedSpaceStatus} onChange={setSelectedSpaceStatus} />
-          ),
         }
         return (
           <div className="flex flex-col gap-4 min-h-[calc(100vh-2rem)]">
@@ -1365,7 +1362,7 @@ export default function App() {
               { label: "Spaces", onClick: () => setSelectedSpace(null) },
               { label: selectedSpace.suite },
             ]} />
-            <SpaceDetailPage space={selectedSpace} onBack={() => setSelectedSpace(null)} />
+            <SpaceDetailPage space={selectedSpace} onBack={() => setSelectedSpace(null)} status={selectedSpaceStatus} onStatusChange={setSelectedSpaceStatus} />
           </div>
         )
       }
