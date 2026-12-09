@@ -291,8 +291,8 @@ function TodoCard({ enc, first, state, compact = false, onRespond, onLetter }: {
       </div>
       <div className={cn("flex flex-col", sm ? "ml-6 gap-2" : "ml-9 gap-3")}>
         <div className={cn("flex items-center", sm ? "gap-3" : "gap-4")}>
-          <Button variant="link" size="sm" className={cn("h-auto px-0 text-primary", sm ? "text-xs" : "text-sm")}>View in abstract</Button>
-          <Button variant="link" size="sm" className={cn("h-auto px-0 text-primary", sm ? "text-xs" : "text-sm")}>View in lease</Button>
+          <Button variant="link" size="sm" className={cn("h-auto px-0 text-primary", sm ?"":"")}>View in abstract</Button>
+          <Button variant="link" size="sm" className={cn("h-auto px-0 text-primary", sm ?"":"")}>View in lease</Button>
         </div>
         <div className="overflow-hidden rounded-md border border-border">
           {rows.map(({ label, value }, fi) => (
@@ -314,9 +314,9 @@ function TodoCard({ enc, first, state, compact = false, onRespond, onLetter }: {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button size={sm ? "sm" : "default"} className={sm ? "h-7 text-xs" : undefined} onClick={onRespond}>Submit response</Button>
+          <Button size={sm ? "sm" : "default"} className={sm ?"h-7": undefined} onClick={onRespond}>Submit response</Button>
           {NEEDS_NOTICE.has(enc.optionType) && (
-            <Button variant="ghost" size={sm ? "sm" : "default"} className={cn("gap-1.5", sm && "h-7 text-xs")} onClick={onLetter}>
+            <Button variant="ghost" size={sm ? "sm" : "default"} className={cn("gap-1.5", sm &&"h-7")} onClick={onLetter}>
               <FileText className={sm ? "h-3.5 w-3.5" : "h-4 w-4"} />{state.noticeSentOn ? "View notice letter" : "Generate notice letter"}
             </Button>
           )}
@@ -348,7 +348,7 @@ function History({ records, onView, compact = false }: { records: HistoryRecord[
                   <p className={cn("text-foreground", compact ? "text-xs" : "text-sm")}><span className="font-semibold">{fmt(r.date)}:</span> {r.reference}</p>
                   <p className={cn("mt-0.5 text-muted-foreground", compact ? "text-xs" : "text-sm")}>{RESPONSE_LABEL[r.response]}</p>
                 </div>
-                <Button variant="outline" size="sm" className={compact ? "h-7 text-xs" : undefined} onClick={() => onView(r)}>View record</Button>
+                <Button variant="outline" size="sm" className={compact ?"h-7": undefined} onClick={() => onView(r)}>View record</Button>
               </li>
             ))}
           </ul>
@@ -432,7 +432,7 @@ export function ClearingPanel({ scope, items, clearing, compact = false, inset =
       <section aria-label="Open encumbrances">{list}</section>
       {sorted.length > 0 && (compact ? (
         <section aria-label="History" className={cn("border-t border-border pt-3", pad, inset && "pb-3")}>
-          <Button variant="ghost" size="sm" className="h-7 px-0 text-xs text-primary hover:bg-transparent" onClick={() => setHistoryOpen(v => !v)}>
+          <Button variant="ghost" size="sm" className="h-7 px-0 text-primary hover:bg-transparent" onClick={() => setHistoryOpen(v => !v)}>
             {historyOpen ? "Hide history" : `Show history (${history.length})`}
           </Button>
           <Collapsible open={historyOpen}>

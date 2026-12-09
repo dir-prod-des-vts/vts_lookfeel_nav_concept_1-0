@@ -62,11 +62,10 @@ function NudgeBtn({ onClick }: { onClick: () => void }) {
         render={
           <Button
             variant="secondary"
-            size="sm"
             onClick={e => { e.stopPropagation(); onClick() }}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
-            className={cn(agentIconBtn, "relative h-8 gap-1.5 overflow-visible font-normal transition-all duration-300", hovered && "agent-btn-active scale-105", "active:scale-95")}
+            className={cn(agentIconBtn,"relative overflow-visible transition-all duration-300", hovered &&"agent-btn-active scale-105","active:scale-95")}
           />
         }
       >
@@ -145,7 +144,7 @@ function UpdateCell({ deal, extra, onPost }: { deal: Deal; extra: Entry[]; onPos
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" className="h-auto w-full min-w-0 flex-col items-start gap-0.5 px-0 py-0 text-left font-normal whitespace-normal hover:bg-transparent" />}>
+      <PopoverTrigger render={<Button variant="ghost" className="h-auto w-full min-w-0 flex-col items-start gap-0.5 px-0 py-0 text-left whitespace-normal hover:bg-transparent" />}>
         {shown ? (
           <>
             <span className="flex w-full items-baseline justify-between gap-2">
@@ -358,7 +357,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           }
           return (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 w-full min-w-30 justify-between gap-1.5 font-normal" />}>
+              <DropdownMenuTrigger render={<Button variant="outline" className="w-full min-w-30 justify-between" />}>
                 <span className="truncate">{d.stage}</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </DropdownMenuTrigger>
@@ -619,7 +618,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
   return (
     <>
       <DataTable
-        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: { columnVisibility: {
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: { columnVisibility: {
           dealType: false, floor: false, seekingSf: false, nerMonth: false, baseYear: false,
           baseMonth: false, totalBase: false, grossYear: false, grossMonth: false, encumbrances: true,
           inStage: false, over: false, status: false,

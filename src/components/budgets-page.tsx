@@ -1,27 +1,20 @@
 import * as React from "react"
 import { type BudgetInputs } from "@/lib/budget-profile-data"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { KpiBar } from "@/components/kpi-bar"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  Search, ChevronLeft, ChevronRight, ChevronDown, Check,
-  MoreHorizontal, Plus, Settings2, GripVertical, Eye, EyeOff, X,
-  Download, FileType2, FileSpreadsheet,
+  ChevronDown, MoreHorizontal, Plus, X, Download, FileType2, FileSpreadsheet,
 } from "lucide-react"
-import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { AgentBtn } from "@/components/agent-btn"
-import {
-  Table, TableHeader, TableBody, TableRow, TableCell,
-  SortableHead, useSortState,
-} from "@/components/sortable-table"
+import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
+import type { Table as TanTable } from "@tanstack/react-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -47,48 +40,16 @@ export interface Budget {
   inputs?: BudgetInputs
 }
 
-type SortKey = keyof Pick<Budget, "label" | "asset" | "budgetYear" | "floor" | "space" | "size" | "startDate" | "term" | "baseRent" | "esca" | "ti" | "freeRent" | "nerSizeYr" | "dateEntered">
-type ViewFilter = "active" | "archived" | "all"
-
-interface ColDef {
-  id: string
-  label: string
-  sortable: boolean
-  right?: boolean
-  defaultVisible: boolean
-}
-
-// ── Column definitions ────────────────────────────────────────────────────────
-
-const ALL_COLUMNS: ColDef[] = [
-  { id: "status",      label: "Status",         sortable: false, defaultVisible: true  },
-  { id: "label",       label: "Label",          sortable: true,  defaultVisible: true  },
-  { id: "asset",       label: "Asset",          sortable: true,  defaultVisible: true  },
-  { id: "budgetYear",  label: "Budget year",    sortable: true,  defaultVisible: true  },
-  { id: "floor",       label: "Floor",          sortable: true,  defaultVisible: true  },
-  { id: "space",       label: "Space",          sortable: true,  defaultVisible: true  },
-  { id: "size",        label: "Size",           sortable: true,  right: true, defaultVisible: true  },
-  { id: "startDate",   label: "Start date",     sortable: true,  defaultVisible: true  },
-  { id: "term",        label: "Term (Mo.)",     sortable: true,  right: true, defaultVisible: true  },
-  { id: "baseRent",    label: "Base rent",      sortable: true,  right: true, defaultVisible: true  },
-  { id: "esca",        label: "ESCA",           sortable: true,  defaultVisible: false },
-  { id: "ti",          label: "TI",             sortable: true,  right: true, defaultVisible: true  },
-  { id: "freeRent",    label: "Free rent (Mo.)",sortable: true,  right: true, defaultVisible: false },
-  { id: "nerSizeYr",   label: "NER/size/yr",    sortable: true,  right: true, defaultVisible: true  },
-  { id: "dateEntered", label: "Date entered",   sortable: true,  defaultVisible: true  },
-  { id: "actions",     label: "",               sortable: false, defaultVisible: true  },
-]
-
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
 export const BUDGETS: Budget[] = [
-  // VTS Tower HQ — 2026 budget
+  // VTS Tower HQ - 2026 budget
   { id: "b01", label: "2026 Budget",        asset: "VTS Tower HQ",         budgetYear: 2026, floor: "Floor 14", space: "1400", size: 12500, startDate: "01/01/26", term: 84,  baseRent: 92.00, baseRentStep: { month: 37, rent: 105.00 }, esca: "3% fixed", ti: 85.00, freeRent: 6,  nerSizeYr: 88.40, dateEntered: "11/15/25", archived: false },
   { id: "b02", label: "2026 Budget",        asset: "VTS Tower HQ",         budgetYear: 2026, floor: "Floor 15", space: "1500", size: 8200,  startDate: "01/01/26", term: 84,  baseRent: 94.00, baseRentStep: { month: 37, rent: 108.00 }, esca: "3% fixed", ti: 85.00, freeRent: 6,  nerSizeYr: 90.10, dateEntered: "11/15/25", archived: false },
   { id: "b03", label: "High-rent scenario", asset: "VTS Tower HQ",         budgetYear: 2026, floor: "Floor 14", space: "1400", size: 12500, startDate: "01/01/26", term: 84,  baseRent: 100.00, baseRentStep: { month: 37, rent: 115.00 }, esca: "3.5% fixed", ti: 90.00, freeRent: 4, nerSizeYr: 96.20, dateEntered: "12/02/25", archived: false },
   { id: "b04", label: "Concession scenario",asset: "VTS Tower HQ",         budgetYear: 2026, floor: "Floor 14", space: "1400", size: 12500, startDate: "04/01/26", term: 120, baseRent: 88.00, baseRentStep: { month: 61, rent: 102.00 }, esca: "CPI capped 3%", ti: 100.00, freeRent: 12, nerSizeYr: 82.50, dateEntered: "12/10/25", archived: false },
 
-  // Salesforce Tower — multi-floor
+  // Salesforce Tower - multi-floor
   { id: "b05", label: "Floors 22–24",       asset: "Salesforce Tower",     budgetYear: 2026, floor: "Floor 22", space: "2200", size: 18600, startDate: "06/01/26", term: 96,  baseRent: 115.00, baseRentStep: { month: 49, rent: 132.00 }, esca: "3% fixed", ti: 95.00, freeRent: 9,  nerSizeYr: 110.30, dateEntered: "01/08/26", archived: false },
   { id: "b06", label: "Floors 22–24",       asset: "Salesforce Tower",     budgetYear: 2026, floor: "Floor 23", space: "2300", size: 18600, startDate: "06/01/26", term: 96,  baseRent: 115.00, baseRentStep: { month: 49, rent: 132.00 }, esca: "3% fixed", ti: 95.00, freeRent: 9,  nerSizeYr: 110.30, dateEntered: "01/08/26", archived: false },
   { id: "b07", label: "Floors 22–24",       asset: "Salesforce Tower",     budgetYear: 2026, floor: "Floor 24", space: "2400", size: 18600, startDate: "06/01/26", term: 96,  baseRent: 118.00, baseRentStep: { month: 49, rent: 135.00 }, esca: "3% fixed", ti: 95.00, freeRent: 9,  nerSizeYr: 113.00, dateEntered: "01/08/26", archived: false },
@@ -148,74 +109,109 @@ export const BUDGETS: Budget[] = [
 function fmtRent(n: number) { return `$${n.toFixed(2)}` }
 function fmtNer(n: number)  { return `$${n.toFixed(2)}` }
 function fmtSize(n: number) { return n.toLocaleString() }
+/** MM/DD/YY to a sortable YYMMDD string. */
+function dateKey(s: string) { return s ? `${s.slice(6, 8)}${s.slice(0, 2)}${s.slice(3, 5)}` : "" }
 
-// ── Column manager ────────────────────────────────────────────────────────────
+const Dash = () => <span className="text-muted-foreground/40">{"-"}</span>
+const Muted = ({ children }: { children: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>
+const Num = ({ children }: { children: React.ReactNode }) => (
+  <span className="block text-right tabular-nums text-muted-foreground">{children}</span>
+)
 
-function ColumnManager({
-  columns, visible, order, onToggle, onReorder,
-}: {
-  columns: ColDef[]
-  visible: Set<string>
-  order: string[]
-  onToggle: (id: string) => void
-  onReorder: (next: string[]) => void
-}) {
-  const [dragging, setDragging] = React.useState<string | null>(null)
-  const [dragOver, setDragOver] = React.useState<string | null>(null)
+// ── Columns ───────────────────────────────────────────────────────────────────
 
-  const colMap = Object.fromEntries(columns.map(c => [c.id, c]))
-  const manageable = order.filter(id => colMap[id]?.label)
-
-  function onDragStart(id: string) { setDragging(id) }
-  function onDragEnd() { setDragging(null); setDragOver(null) }
-  function onDropItem(targetId: string) {
-    if (!dragging || dragging === targetId) return
-    const next = [...order]
-    const from = next.indexOf(dragging)
-    const to   = next.indexOf(targetId)
-    next.splice(from, 1)
-    next.splice(to, 0, dragging)
-    onReorder(next)
-    setDragging(null); setDragOver(null)
+/** Builds one column. Only label, asset, floor and space take part in the search box, as before. */
+function col(
+  id: string,
+  label: string,
+  accessor: (b: Budget) => string | number,
+  cell: (b: Budget) => React.ReactNode,
+  opts: { right?: boolean; search?: boolean } = {},
+): ColumnDef<Budget> {
+  return {
+    id,
+    accessorFn: accessor,
+    header: ({ column, table }) => (
+      <DataTableColumnHeader column={column} table={table} title={label} className={opts.right ? "justify-end" : undefined} />
+    ),
+    cell: ({ row }) => cell(row.original),
+    enableGlobalFilter: opts.search ?? false,
+    meta: { label },
   }
+}
 
-  return (
-    <Popover>
-      <PopoverTrigger className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-primary text-primary text-xs font-medium bg-transparent hover:bg-primary/10 transition-colors">
-        <Settings2 className="h-3.5 w-3.5" />
-        Columns
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Drag to reorder</p>
-        <div className="flex flex-col gap-0.5">
-          {manageable.map(id => {
-            const col = colMap[id]
-            if (!col) return null
-            const isVisible = visible.has(id)
-            return (
-              <div
-                key={id}
-                draggable
-                onDragStart={() => onDragStart(id)}
-                onDragEnd={onDragEnd}
-                onDragOver={e => { e.preventDefault(); setDragOver(id) }}
-                onDrop={() => onDropItem(id)}
-                className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-grab active:cursor-grabbing select-none",
-                  dragOver === id && dragging !== id ? "bg-primary/10" : "hover:bg-muted/60"
-                )}
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                <span className="flex-1 text-sm text-foreground">{col.label}</span>
-                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onToggle(id)}>
-                  {isVisible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-            )
-          })}
+const COLUMNS: ColumnDef<Budget>[] = [
+  col("status", "Status", b => (b.archived ? "Archived" : "Active"), b => (
+    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+      b.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"
+    )}>
+      {b.archived ? "Archived" : "Active"}
+    </span>
+  )),
+  col("label", "Label", b => b.label.toLowerCase(), b => b.label ? <span className="text-foreground">{b.label}</span> : <Dash />, { search: true }),
+  col("asset", "Asset", b => b.asset.toLowerCase(), b => <Muted>{b.asset}</Muted>, { search: true }),
+  col("budgetYear", "Budget year", b => b.budgetYear ?? 0, b => b.budgetYear != null ? <Muted>{b.budgetYear}</Muted> : <Dash />),
+  col("floor", "Floor", b => b.floor, b => <Muted>{b.floor}</Muted>, { search: true }),
+  col("space", "Space", b => b.space, b => <Muted>{b.space}</Muted>, { search: true }),
+  col("size", "Size", b => b.size, b => <Num>{fmtSize(b.size)}</Num>, { right: true }),
+  col("startDate", "Start date", b => dateKey(b.startDate), b => <Muted>{b.startDate}</Muted>),
+  col("term", "Term (Mo.)", b => b.term, b => <Num>{b.term}</Num>, { right: true }),
+  col("baseRent", "Base rent", b => b.baseRent, b => (
+    <Num>
+      <span className="block">{fmtRent(b.baseRent)}</span>
+      {b.baseRentStep && <span className="block text-xs text-muted-foreground/60">{b.baseRentStep.month} - {b.term}: {fmtRent(b.baseRentStep.rent)}</span>}
+    </Num>
+  ), { right: true }),
+  col("esca", "ESCA", b => b.esca ?? "", b => b.esca ? <Muted>{b.esca}</Muted> : <Dash />),
+  col("ti", "TI", b => b.ti, b => <Num>{fmtRent(b.ti)}</Num>, { right: true }),
+  col("freeRent", "Free rent (Mo.)", b => b.freeRent, b => <Num>{b.freeRent}</Num>, { right: true }),
+  col("nerSizeYr", "NER/size/yr", b => b.nerSizeYr, b => <Num>{fmtNer(b.nerSizeYr)}</Num>, { right: true }),
+  col("dateEntered", "Date entered", b => dateKey(b.dateEntered), b => <Muted>{b.dateEntered}</Muted>),
+  {
+    id: "actions",
+    header: () => null,
+    enableSorting: false,
+    enableHiding: false,
+    enableGlobalFilter: false,
+    size: 80,
+    cell: ({ row }) => {
+      const b = row.original
+      return (
+        <div className="flex items-center justify-end gap-1">
+          <AgentBtn entity="Budget" label={`${b.label || "Unlabeled"} · ${b.asset} · ${b.floor} · ${b.space} · ${b.size.toLocaleString()} sf · base rent ${fmtRent(b.baseRent)} · NER ${fmtNer(b.nerSizeYr)}/sf/yr`} />
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground" aria-label={`Actions for ${b.label || "budget"}`} />}>
+              <MoreHorizontal className="h-3.5 w-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuItem>{b.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
+              <DropdownMenuItem>Edit</DropdownMenuItem>
+              <DropdownMenuItem>Duplicate</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      </PopoverContent>
-    </Popover>
+      )
+    },
+  },
+]
+
+/** Columns that start hidden, as before. */
+const INITIAL_VISIBILITY = { esca: false, freeRent: false }
+
+// ── Bulk action bar ───────────────────────────────────────────────────────────
+
+function BulkBar({ table }: { table: TanTable<Budget> }) {
+  const count = table.getSelectedRowModel().rows.length
+  if (count === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
+        {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
+      </Button>
+      <Button variant="outline" size="sm">Archive</Button>
+      <Button variant="outline" size="sm">Duplicate</Button>
+      <Button variant="outline" size="sm" disabled>Edit</Button>
+    </div>
   )
 }
 
@@ -226,14 +222,13 @@ const UNIQUE_FLOORS     = Array.from(new Set(BUDGETS.map(b => b.floor))).sort()
 const UNIQUE_YEARS      = Array.from(new Set(BUDGETS.map(b => b.budgetYear).filter(Boolean))).sort() as number[]
 
 const FILTER_DEFS = [
+  { key: "_status", label: "Status", options: [{ label: "Active", value: "Active" }, { label: "Archived", value: "Archived" }] },
   { key: "asset",      label: "Asset",       options: UNIQUE_ASSETS.map(v => ({ label: v, value: v })) },
   { key: "floor",      label: "Floor",       options: UNIQUE_FLOORS.map(v => ({ label: v, value: v })) },
   { key: "budgetYear", label: "Budget year", options: UNIQUE_YEARS.map(v => ({ label: String(v), value: String(v) })) },
 ]
 
 // ── Main component ────────────────────────────────────────────────────────────
-
-const PAGE_SIZE = 15
 
 export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudgets = [], overrides }: {
   assetFilter?: string[]
@@ -245,72 +240,23 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
   overrides?: Record<string, Budget>
 }) {
   const allBudgets = React.useMemo(() => [...extraBudgets, ...BUDGETS.map(b => overrides?.[b.id] ?? b)], [extraBudgets, overrides])
-  const { sortKey, sortDir, handleSort: _handleSort } = useSortState<SortKey>("label")
   const [search, setSearch] = React.useState("")
-  const [viewFilter, setViewFilter] = React.useState<ViewFilter>("active")
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
-  const [page, setPage] = React.useState(1)
+  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ _status: ["Active"] })
 
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)); setPage(1) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)); setPage(1) }
-  function onClearAll() { setActiveFilters({}); setPage(1) }
-
-  const [visible, setVisible] = React.useState<Set<string>>(
-    () => new Set(ALL_COLUMNS.filter(c => c.defaultVisible).map(c => c.id))
-  )
-  const [colOrder, setColOrder] = React.useState<string[]>(ALL_COLUMNS.map(c => c.id))
-
-  function handleSort(key: SortKey) { _handleSort(key); setPage(1) }
-  function toggleCol(id: string) {
-    setVisible(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
-  }
-
-  const orderedCols = colOrder
-    .map(id => ALL_COLUMNS.find(c => c.id === id))
-    .filter((c): c is ColDef => !!c && (c.id === "actions" || visible.has(c.id)))
+  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
+  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
+  function onClearAll() { setActiveFilters({}) }
 
   const filtered = React.useMemo(() => {
     let r = assetFilter?.length ? allBudgets.filter(b => assetFilter.includes(b.asset)) : [...allBudgets]
-    if (viewFilter === "active")   r = r.filter(b => !b.archived)
-    if (viewFilter === "archived") r = r.filter(b => b.archived)
-    if (search) {
-      const q = search.toLowerCase()
-      r = r.filter(b =>
-        b.label.toLowerCase().includes(q) ||
-        b.asset.toLowerCase().includes(q) ||
-        b.floor.toLowerCase().includes(q) ||
-        b.space.toLowerCase().includes(q)
-      )
-    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
+      if (key === "_status") { r = r.filter(b => values.includes(b.archived ? "Archived" : "Active")); continue }
       r = r.filter(b => values.includes(String(b[key as keyof Budget] ?? "")))
     }
-    r.sort((a, b) => {
-      const av = a[sortKey] ?? ""
-      const bv = b[sortKey] ?? ""
-      const cmp = av < bv ? -1 : av > bv ? 1 : 0
-      return sortDir === "asc" ? cmp : -cmp
-    })
+    if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [allBudgets, assetFilter, search, viewFilter, activeFilters, sortKey, sortDir])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  const allOnPage = paginated.length > 0 && paginated.every(b => selected.has(b.id))
-  function toggleAll() {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (allOnPage) paginated.forEach(b => next.delete(b.id))
-      else paginated.forEach(b => next.add(b.id))
-      return next
-    })
-  }
-  function toggleRow(id: string) {
-    setSelected(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
-  }
+  }, [allBudgets, assetFilter, activeFilters, search])
 
   const activeBudgets   = filtered.filter(b => !b.archived)
   const archivedBudgets = filtered.filter(b => b.archived)
@@ -322,78 +268,11 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
     { label: "Avg NER/sf/yr",    value: filtered.length ? fmtNer(filtered.reduce((a, b) => a + b.nerSizeYr, 0) / filtered.length) : "$–" },
   ]
 
-  const VIEW_LABELS: Record<ViewFilter, string> = {
-    active:   "Active budgets",
-    archived: "Archived budgets",
-    all:      "All budgets",
-  }
-
-  function renderCell(col: ColDef, b: Budget) {
-    switch (col.id) {
-      case "status":      return (
-        <TableCell key={col.id} className="py-3 whitespace-nowrap">
-          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-            b.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success"
-          )}>
-            {b.archived ? "Archived" : "Active"}
-          </span>
-        </TableCell>
-      )
-      case "label":       return <TableCell key={col.id} className="py-3 text-sm text-foreground whitespace-nowrap">{b.label || <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "asset":       return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.asset}</TableCell>
-      case "budgetYear":  return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.budgetYear ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "floor":       return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.floor}</TableCell>
-      case "space":       return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.space}</TableCell>
-      case "size":        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtSize(b.size)}</TableCell>
-      case "startDate":   return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.startDate}</TableCell>
-      case "term":        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{b.term}</TableCell>
-      case "baseRent":    return (
-        <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">
-          <div>{fmtRent(b.baseRent)}</div>
-          {b.baseRentStep && <div className="text-xs text-muted-foreground/60">{b.baseRentStep.month} - {b.term}: {fmtRent(b.baseRentStep.rent)}</div>}
-        </TableCell>
-      )
-      case "esca":        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.esca ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "ti":          return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(b.ti)}</TableCell>
-      case "freeRent":    return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{b.freeRent}</TableCell>
-      case "nerSizeYr":   return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtNer(b.nerSizeYr)}</TableCell>
-      case "dateEntered": return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{b.dateEntered}</TableCell>
-      case "actions":     return (
-        <TableCell key={col.id} className="py-3 pl-1">
-          <div className="flex items-center gap-1">
-            <AgentBtn entity="Budget" label={`${b.label || "Unlabeled"} · ${b.asset} · ${b.floor} · ${b.space} · ${b.size.toLocaleString()} sf · base rent ${fmtRent(b.baseRent)} · NER ${fmtNer(b.nerSizeYr)}/sf/yr`} />
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground"><MoreHorizontal className="h-3.5 w-3.5" /></Button>} />
-              <DropdownMenuContent align="end" className="w-36">
-                <DropdownMenuItem>{b.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
-                <DropdownMenuItem>Edit</DropdownMenuItem>
-                <DropdownMenuItem>Duplicate</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </TableCell>
-      )
-      default: return null
-    }
-  }
-
   return (
     <div className="space-y-4">
       {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium">{VIEW_LABELS[viewFilter]}<ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /></Button>} />
-          <DropdownMenuContent align="start" className="w-48">
-            {(["active", "archived", "all"] as ViewFilter[]).map(v => (
-              <DropdownMenuItem key={v} onClick={() => { setViewFilter(v); setPage(1) }}
-                className="flex items-center justify-between">
-                {VIEW_LABELS[v]}
-                {viewFilter === v && <Check className="h-3.5 w-3.5 text-primary" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <FilterBar
+<FilterBar search={search} onSearchChange={setSearch}
           filters={FILTER_DEFS}
           active={activeFilters}
           onToggle={onToggle}
@@ -403,7 +282,7 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
         />
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
               <ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -414,7 +293,7 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium" onClick={onAddBudget}>
+          <Button onClick={onAddBudget}>
             <Plus className="h-3.5 w-3.5" />Add budget
           </Button>
         </div>
@@ -423,110 +302,23 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
       <KpiBar kpis={kpis} />
 
       <div className={cardBase}>
-        {/* Search + columns inside card */}
-        <div className={cn("flex items-center gap-2 mb-4", selected.size > 0 && "hidden")}>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1) }}
-              placeholder="Search budgets..."
-              className="pl-8 h-8 text-sm w-44"
-            />
-          </div>
-          <div className="ml-auto">
-            <ColumnManager columns={ALL_COLUMNS} visible={visible} order={colOrder} onToggle={toggleCol} onReorder={setColOrder} />
-          </div>
-        </div>
-
-        {/* Selection bar — replaces toolbar */}
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-sm font-medium" onClick={() => setSelected(new Set())}>
-              <span>{selected.size} selected</span>
-              <X className="h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Archive</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Duplicate</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs" disabled>Edit</Button>
-          </div>
-        )}
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <Table className="border-collapse">
-            <TableHeader>
-              <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
-                <th className="pb-2 pt-0 w-8 pr-2 text-left">
-                  <Checkbox checked={allOnPage} onCheckedChange={toggleAll} className="h-3.5 w-3.5" />
-                </th>
-                {orderedCols.map(col => col.id === "actions" ? (
-                  <th key="actions" className="pb-2 pt-0 w-8" />
-                ) : col.id === "status" ? (
-                  <th key="status" className="pb-2 pt-0 text-xs font-medium text-muted-foreground text-left pr-4">Status</th>
-                ) : (
-                  <SortableHead
-                    key={col.id}
-                    col={col.sortable ? col.id as SortKey : null}
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onSort={handleSort}
-                    right={col.right}
-                  >
-                    {col.label}
-                  </SortableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={orderedCols.length + 1} className="py-10 text-center text-sm text-muted-foreground">
-                    No budgets match your filters.
-                  </TableCell>
-                </TableRow>
-              )}
-              {paginated.map((b, i) => (
-                <TableRow
-                  key={b.id}
-                  tabIndex={onBudgetClick ? 0 : undefined}
-                  aria-label={onBudgetClick ? `Open ${b.label} for ${b.asset}, ${b.floor}` : undefined}
-                  onClick={() => onBudgetClick?.(b)}
-                  onKeyDown={e => { if (e.key === "Enter") onBudgetClick?.(b) }}
-                  className={cn(
-                    "transition-colors hover:bg-muted/40",
-                    onBudgetClick && "cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none",
-                    i > 0 ? "border-t border-border/40" : "border-0",
-                    selected.has(b.id) && "bg-primary/5"
-                  )}
-                >
-                  <td className="py-3 pr-2 w-8" onClick={e => e.stopPropagation()}>
-                    <Checkbox checked={selected.has(b.id)} onCheckedChange={() => toggleRow(b.id)} className="h-3.5 w-3.5" />
-                  </td>
-                  {orderedCols.map(col => renderCell(col, b))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Pagination */}
-        <div className="flex items-center justify-between pt-4 mt-4 border-t border-border/40">
-          <span className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "0 budgets" : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <Button key={p} variant={p === page ? "default" : "outline"} size="sm" className="h-7 w-7 p-0 text-xs" onClick={() => setPage(p)}>{p}</Button>
-            ))}
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+        <DataTable
+          data={{
+            columns: COLUMNS,
+            rows: filtered,
+            getRowId: b => b.id,
+            initialSorting: [{ id: "label", desc: false }],
+            initialState: { columnVisibility: INITIAL_VISIBILITY },
+            pageSize: 15,
+            pageSizeOptions: [15, 30, 50],
+            emptyMessage: "No budgets match your filters.",
+            features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false },
+          }}
+          onRowClick={onBudgetClick}
+          isRowClickable={() => Boolean(onBudgetClick)}
+          getRowLabel={b => `Open ${b.label} for ${b.asset}, ${b.floor}`}
+          toolbar={table => <BulkBar table={table} />}
+        />
       </div>
     </div>
   )

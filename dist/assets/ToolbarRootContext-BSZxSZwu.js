@@ -1,1 +1,0 @@
-import{G as e,Q as t,Y as n}from"./button-Df6W3wZE.js";var r=t(n(),1),i=r.createContext(void 0);function a(t){let n=r.useContext(i);if(n===void 0&&!t)throw Error(e(69));return n}export{a as t};

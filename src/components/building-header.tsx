@@ -1,14 +1,19 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { Search, Sparkle } from "lucide-react"
+import { Plus, Search, Sparkle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ButtonGroup, ButtonGroupSeparator } from "@/components/ui/button-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useChatPattern, type TransferMessage, type ChatCommand } from "@/contexts/chat-pattern"
 import { ChatPopoverContent } from "@/components/chat-popover"
+import { setAddDealOpen } from "@/lib/add-deal"
+import { PageHeader } from "@/components/blocks/page-header"
 
 interface BuildingHeaderProps {
   image?: string | React.ReactNode
   name: React.ReactNode
+  /** Rendered after the name as "| pageName", in muted text. */
+  pageName?: string
   address?: string
   city?: string
   badges?: React.ReactNode
@@ -20,7 +25,7 @@ interface BuildingHeaderProps {
   suggestions?: string[]
 }
 
-function BuildingHeader({ image, name, address, city, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
+function BuildingHeader({ image, name, pageName, address, city, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
   const { pattern, openChat } = useChatPattern()
   const [popoverOpen, setPopoverOpen] = React.useState(false)
 
@@ -32,64 +37,83 @@ function BuildingHeader({ image, name, address, city, badges, actions, className
     }
   }
 
+  // The design-system header takes plain strings and a logo URL. Pages that pass nodes (a tenant
+  // logo, badges, a custom title) keep the legacy layout.
+  const useDsHeader = typeof name === "string" && !badges && (image === undefined || typeof image === "string")
+
+  // Ask and search sit together as one grouped unit; each does its own job.
   const askVtsBtn = (
-    <Button className="hidden sm:inline-flex gap-1.5" onClick={handleAskVts}>
+    <Button className="gap-1.5" onClick={handleAskVts}>
       <Sparkle className="h-3.5 w-3.5" />
-      Ask VTS
+      <span className="hidden sm:inline">Ask VTS</span>
+      <span className="sm:hidden sr-only">Ask VTS</span>
     </Button>
   )
 
   return (
     <div className={cn(className)}>
       <div className="flex items-stretch gap-4 py-3">
-        {image && (
-          typeof image === "string"
-            ? <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden self-start">
-                <img src={image as string} alt="" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-black/30" />
+        {useDsHeader ? (
+          <div className="min-w-0 flex-1">
+            <PageHeader data={{ type: "default", eyebrow: city, title: name as string, pageName, subtitle: address || undefined, logoSrc: image as string | undefined }} />
+          </div>
+        ) : (
+          <>
+            {image && (
+              typeof image === "string"
+                ? <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden self-start">
+                    <img src={image as string} alt="" className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-black/30" />
+                  </div>
+                : <>{image}</>
+            )}
+            <div className={cn("flex-1 flex flex-col", (city || address) ? "justify-between" : "justify-center")}>
+              {city && (
+                <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                  {city}
+                </p>
+              )}
+              <div className="flex items-center min-w-0">
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight min-w-0">
+                  <span className="font-semibold">{name}</span>
+                  {pageName && <>{" "}<span className="text-muted-foreground font-light whitespace-nowrap">| {pageName}</span></>}
+                </h1>
               </div>
-            : <>{image}</>
+              <div>
+                <p className="text-sm text-foreground">{address}</p>
+                {badges && <div className="flex flex-wrap gap-1.5 mt-1">{badges}</div>}
+              </div>
+            </div>
+          </>
         )}
-        <div className={cn("flex-1 flex flex-col", (city || address) ? "justify-between" : "justify-center")}>
-          {city && (
-            <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-              {city}
-            </p>
-          )}
-          <div className="flex items-center min-w-0">
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight min-w-0">
-              {name}
-            </h1>
-          </div>
-          <div>
-            <p className="text-sm text-foreground">{address}</p>
-            {badges && <div className="flex flex-wrap gap-1.5 mt-1">{badges}</div>}
-          </div>
-        </div>
         <div className="flex items-center gap-2 shrink-0">
           {actions}
-          {pattern === "popover" ? (
-            <Popover open={popoverOpen} onOpenChange={setPopoverOpen} modal={false}>
-              <PopoverTrigger render={<span />}>
-                {askVtsBtn}
-              </PopoverTrigger>
-              <PopoverContent side="bottom" align="end" className="p-0 overflow-hidden w-auto" sideOffset={8}>
-                <ChatPopoverContent
-                  initialMessage=""
-                  suggestions={[]}
-                  commandSuggestions={commandSuggestions}
-                  onCommand={onCommand}
-                  onClose={() => setPopoverOpen(false)}
-                  onOpenFullScreen={(messages: TransferMessage[]) => {
-                    setPopoverOpen(false)
-                    openChat({ transferMessages: messages })
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-          ) : askVtsBtn}
-          <Button variant="outline" size="icon" aria-label="Search">
-            <Search className="h-3.5 w-3.5" />
+          <ButtonGroup>
+            {pattern === "popover" ? (
+              <Popover open={popoverOpen} onOpenChange={setPopoverOpen} modal={false}>
+                <PopoverTrigger render={askVtsBtn} />
+                <PopoverContent side="bottom" align="end" className="p-0 overflow-hidden w-auto" sideOffset={8}>
+                  <ChatPopoverContent
+                    initialMessage=""
+                    suggestions={[]}
+                    commandSuggestions={commandSuggestions}
+                    onCommand={onCommand}
+                    onClose={() => setPopoverOpen(false)}
+                    onOpenFullScreen={(messages: TransferMessage[]) => {
+                      setPopoverOpen(false)
+                      openChat({ transferMessages: messages })
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+            ) : askVtsBtn}
+            <ButtonGroupSeparator />
+            <Button size="icon" aria-label="Search">
+              <Search className="h-3.5 w-3.5" />
+            </Button>
+          </ButtonGroup>
+          <Button variant="highlight" size="icon-xl" shape="pill" aria-label="Add deal" className="ms-4" onClick={() => setAddDealOpen(true)}>
+            <Plus />
           </Button>
         </div>
       </div>

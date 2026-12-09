@@ -1,33 +1,35 @@
 import * as React from "react"
+import type { Table as TanTable } from "@tanstack/react-table"
 import {
   ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, LabelList,
 } from "recharts"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { KpiBar } from "@/components/kpi-bar"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef } from "@/components/ui/data-table"
 import { FilterBar, MobileFilterSheet, toggleFilterValue, clearFilterKey, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  Search, ChevronLeft, ChevronRight, ChevronDown, Check,
-  MoreHorizontal, Plus, Settings2, GripVertical, Eye, EyeOff, X,
+  ChevronDown, Plus, Eye, EyeOff, X,
   Download, FileType2, FileSpreadsheet,
 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { TenantAvatar } from "@/components/tenant-avatar"
-import {
-  Table, TableHeader, TableBody, TableRow, TableCell, TableHead,
-  SortableHead, useSortState,
-} from "@/components/sortable-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
+
+// Tooltip text colors per chart series, matching the line colors.
+const SERIES_TEXT: Record<string, string> = {
+  "$/SF/yr": "text-chart-1",
+  "NER/SF/yr": "text-chart-3",
+  "TI/SF": "text-chart-2",
+}
 
 export interface Comp {
   id: string
@@ -150,7 +152,7 @@ function calcNerDiscounted(c: Comp, discountRate: number): number {
   return ner * pvFactor
 }
 
-// Bucket helpers — used for range filters
+// Bucket helpers - used for range filters
 function sfBucket(sf: number) {
   if (sf < 5_000)  return "< 5,000 SF"
   if (sf < 10_000) return "5,000–10,000 SF"
@@ -175,51 +177,6 @@ function rentBucket(r: number) {
   return "$120+"
 }
 
-
-type SortKey = keyof Pick<Comp, "label" | "tenant" | "currentAddress" | "citySubmarket" | "sf" | "term" | "rent" | "esca" | "ti" | "freeRent" | "lcd" | "executedDate" | "createdDate">
-type ViewFilter = "active" | "archived" | "all"
-
-interface ColDef {
-  id: string
-  label: string
-  sortable: boolean
-  right?: boolean
-  defaultVisible: boolean
-}
-
-// ── Column definitions ────────────────────────────────────────────────────────
-
-const ALL_COLUMNS: ColDef[] = [
-  { id: "status",         label: "Status",              sortable: false, defaultVisible: true  },
-  { id: "label",          label: "Label",               sortable: true,  defaultVisible: false },
-  { id: "tenant",         label: "Tenant",              sortable: true,  defaultVisible: true  },
-  { id: "currentAddress", label: "Building",            sortable: true,  defaultVisible: false },
-  { id: "city",           label: "Market",              sortable: false, defaultVisible: true  },
-  { id: "submarket",      label: "Submarket",           sortable: false, defaultVisible: true  },
-  { id: "sector",         label: "Sector",              sortable: false, defaultVisible: true  },
-  { id: "sf",             label: "SF",                  sortable: true,  right: true, defaultVisible: true  },
-  { id: "rent",           label: "$/SF/yr",             sortable: true,  right: true, defaultVisible: true  },
-  { id: "ner",            label: "NER/SF/yr",           sortable: false, right: true, defaultVisible: true  },
-  { id: "freeRent",       label: "Free rent (mo.)",     sortable: true,  right: true, defaultVisible: true  },
-  { id: "ti",             label: "TI & LLW/SF",         sortable: true,  right: true, defaultVisible: true  },
-  { id: "lcd",            label: "LCD",                 sortable: true,  defaultVisible: false },
-  { id: "executedDate",  label: "Executed",            sortable: true,  defaultVisible: true  },
-  { id: "term",           label: "Lease term (mo.)",    sortable: true,  right: true, defaultVisible: true  },
-  { id: "dealType",       label: "Deal type",           sortable: true,  defaultVisible: true  },
-  { id: "leaseType",      label: "Lease type",          sortable: false, defaultVisible: true  },
-  { id: "esca",           label: "Escalation %",        sortable: true,  defaultVisible: true  },
-  { id: "recoveries",     label: "Recoveries/SF",       sortable: false, right: true, defaultVisible: true  },
-  { id: "grossRent",      label: "Gross $/SF/yr",       sortable: false, right: true, defaultVisible: true  },
-  { id: "tiPerYear",      label: "TI/yr",               sortable: false, right: true, defaultVisible: true  },
-  { id: "tenantRep",      label: "Tenant rep",          sortable: false, defaultVisible: true  },
-  { id: "leasingBroker",  label: "Leasing broker",      sortable: false, defaultVisible: true  },
-  { id: "payback",        label: "Payback (yrs)",       sortable: false, right: true, defaultVisible: true  },
-  { id: "discountRate",   label: "Discount rate",       sortable: false, right: true, defaultVisible: true  },
-  { id: "nerDiscounted",  label: "NER/SF/yr (disc.)",   sortable: false, right: true, defaultVisible: true  },
-  { id: "note",           label: "Note",                sortable: false, defaultVisible: true  },
-  { id: "createdDate",    label: "Created date",        sortable: true,  defaultVisible: false },
-  { id: "actions",        label: "",                    sortable: false, defaultVisible: true  },
-]
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -324,75 +281,137 @@ export const COMPS: Comp[] = [
 function fmtRent(n: number) { return `$${n.toFixed(2)}` }
 function fmtSf(n: number)   { return n.toLocaleString() }
 
-// ── Column manager ────────────────────────────────────────────────────────────
+const Dash = () => <span className="text-muted-foreground/40">Not set</span>
 
-function ColumnManager({
-  columns, visible, order, onToggle, onReorder,
-}: {
-  columns: ColDef[]
-  visible: Set<string>
-  order: string[]
-  onToggle: (id: string) => void
-  onReorder: (next: string[]) => void
-}) {
-  const [dragging, setDragging] = React.useState<string | null>(null)
-  const [dragOver, setDragOver] = React.useState<string | null>(null)
+const toDateNum = (v: string) => {
+  const [m, d, y] = v.split("/")
+  return Number(`20${y}${m}${d}`)
+}
 
-  const colMap = Object.fromEntries(columns.map(c => [c.id, c]))
-  const manageable = order.filter(id => colMap[id]?.label)
+function NumCell({ children }: { children: React.ReactNode }) {
+  return <div className="text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{children}</div>
+}
+function TextCell({ children }: { children: React.ReactNode }) {
+  return <span className="text-sm text-muted-foreground whitespace-nowrap">{children}</span>
+}
 
-  function onDragStart(id: string) { setDragging(id) }
-  function onDragEnd() { setDragging(null); setDragOver(null) }
-  function onDropItem(targetId: string) {
-    if (!dragging || dragging === targetId) return
-    const next = [...order]
-    const from = next.indexOf(dragging)
-    const to   = next.indexOf(targetId)
-    next.splice(from, 1)
-    next.splice(to, 0, dragging)
-    onReorder(next)
-    setDragging(null); setDragOver(null)
-  }
+type ColSpec = {
+  id: string
+  label: string
+  value: (c: Comp) => string | number
+  cell: (c: Comp) => React.ReactNode
+  right?: boolean
+  sortable?: boolean
+}
 
-  return (
-    <Popover>
-      <PopoverTrigger className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-primary text-primary text-xs font-medium bg-transparent hover:bg-primary/10 transition-colors">
-        <Settings2 className="h-3.5 w-3.5" />
-        Columns
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Drag to reorder</p>
-        <div className="flex flex-col gap-0.5">
-          {manageable.map(id => {
-            const col = colMap[id]
-            if (!col) return null
-            const isVisible = visible.has(id)
-            return (
-              <div
-                key={id}
-                draggable
-                onDragStart={() => onDragStart(id)}
-                onDragEnd={onDragEnd}
-                onDragOver={e => { e.preventDefault(); setDragOver(id) }}
-                onDrop={() => onDropItem(id)}
-                className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-grab active:cursor-grabbing select-none",
-                  dragOver === id && dragging !== id ? "bg-primary/10" : "hover:bg-muted/60"
-                )}
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                <span className="flex-1 text-sm text-foreground">{col.label}</span>
-                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onToggle(id)}>
-                  {isVisible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-            )
-          })}
+function buildColumns(ownedMarkets?: string[]): ColumnDef<Comp>[] {
+  const num = (id: string, label: string, value: (c: Comp) => number, fmt: (n: number) => string, sortable = false): ColSpec =>
+    ({ id, label, value, cell: c => <NumCell>{fmt(value(c))}</NumCell>, right: true, sortable })
+  const text = (id: string, label: string, value: (c: Comp) => string, sortable = false): ColSpec =>
+    ({ id, label, value, cell: c => <TextCell>{value(c) || <Dash />}</TextCell>, sortable })
+  const date = (id: string, label: string, value: (c: Comp) => string): ColSpec =>
+    ({ id, label, value: c => toDateNum(value(c)), cell: c => <TextCell>{value(c)}</TextCell>, sortable: true })
+
+  const specs: ColSpec[] = [
+    { id: "status", label: "Status", value: c => (c.archived ? "Archived" : "Active"), cell: c => (
+      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        c.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"
+      )}>
+        {c.archived ? "Archived" : "Active"}
+      </span>
+    ) },
+    { id: "label", label: "Label", value: c => c.label, cell: c => <span className="text-sm text-foreground whitespace-nowrap">{c.label || <Dash />}</span>, sortable: true },
+    { id: "tenant", label: "Tenant", value: c => c.tenant, cell: c => (
+      <div className="flex items-center gap-2 whitespace-nowrap">
+        <TenantAvatar name={c.tenant} />
+        <span className="text-sm text-muted-foreground">{c.tenant}</span>
+      </div>
+    ), sortable: true },
+    text("currentAddress", "Building", c => c.currentAddress, true),
+    { id: "city", label: "Market", value: c => c.citySubmarket.split(" / ")[0] ?? c.citySubmarket, cell: c => {
+      const city = c.citySubmarket.split(" / ")[0] ?? c.citySubmarket
+      const notOwned = ownedMarkets?.length && !ownedMarkets.includes(city)
+      return <TextCell>{city ? <>{city}{notOwned && <span className="text-muted-foreground/50"> (Not owned)</span>}</> : <Dash />}</TextCell>
+    } },
+    text("submarket", "Submarket", c => c.citySubmarket.split(" / ")[1] ?? ""),
+    text("sector", "Sector", c => COMP_META[c.id]?.sector ?? "Office"),
+    num("sf", "SF", c => c.sf, fmtSf, true),
+    num("rent", "$/SF/yr", c => c.rent, fmtRent, true),
+    num("ner", "NER/SF/yr", c => calcNer(c), fmtRent),
+    num("freeRent", "Free rent (mo.)", c => c.freeRent, String, true),
+    num("ti", "TI & LLW/SF", c => c.ti, fmtRent, true),
+    date("lcd", "LCD", c => c.lcd),
+    date("executedDate", "Executed", c => c.executedDate),
+    num("term", "Lease term (mo.)", c => c.term, String, true),
+    text("dealType", "Deal type", c => c.dealType, true),
+    text("leaseType", "Lease type", c => COMP_META[c.id]?.leaseType ?? ""),
+    text("esca", "Escalation %", c => c.esca ?? "", true),
+    { id: "recoveries", label: "Recoveries/SF", value: c => COMP_META[c.id]?.recoveries ?? 0, right: true, cell: c => {
+      const r = COMP_META[c.id]?.recoveries
+      return <NumCell>{r != null ? fmtRent(r) : <Dash />}</NumCell>
+    } },
+    num("grossRent", "Gross $/SF/yr", c => c.rent + (COMP_META[c.id]?.recoveries ?? 0), fmtRent),
+    num("tiPerYear", "TI/yr", c => c.ti / (c.term / 12), fmtRent),
+    text("tenantRep", "Tenant rep", c => COMP_META[c.id]?.tenantRep ?? ""),
+    text("leasingBroker", "Leasing broker", c => COMP_META[c.id]?.leasingBroker ?? ""),
+    num("payback", "Payback (yrs)", c => c.ti / c.rent, n => n.toFixed(1)),
+    num("discountRate", "Discount rate", c => COMP_META[c.id]?.discountRate ?? 8.0, n => `${n.toFixed(1)}%`),
+    num("nerDiscounted", "NER/SF/yr (disc.)", c => calcNerDiscounted(c, COMP_META[c.id]?.discountRate ?? 8.0), fmtRent),
+    { id: "note", label: "Note", value: c => c.note ?? "", cell: c => <span className="block max-w-48 truncate text-sm text-muted-foreground whitespace-nowrap">{c.note ?? <Dash />}</span> },
+    date("createdDate", "Created date", c => c.createdDate),
+  ]
+
+  const defs: ColumnDef<Comp>[] = specs.map(s => ({
+    id: s.id,
+    accessorFn: s.value,
+    header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={s.label} className={s.right ? "justify-end" : undefined} />,
+    cell: ({ row }) => s.cell(row.original),
+    enableSorting: s.sortable ?? false,
+    meta: { label: s.label },
+  }))
+
+  defs.push({
+    id: "actions",
+    header: () => null,
+    enableSorting: false,
+    enableHiding: false,
+    cell: ({ row }) => {
+      const c = row.original
+      return (
+        <div className="flex items-center justify-end gap-1">
+          <AgentBtn entity="Comp" label={`${c.label || "Unlabeled"} · ${c.tenant} · ${fmtSf(c.sf)} sf · rent ${fmtRent(c.rent)} · TI ${fmtRent(c.ti)} · LCD ${c.lcd}`} />
+          <DataTableRowActions row={row} actions={[
+            { label: c.archived ? "Unarchive" : "Archive", onClick: () => undefined },
+            { label: "Edit", onClick: () => undefined },
+            { label: "Duplicate", onClick: () => undefined },
+          ]} />
         </div>
-      </PopoverContent>
-    </Popover>
+      )
+    },
+  })
+  return defs
+}
+
+const INITIAL_VISIBILITY = { label: false, currentAddress: false, lcd: false, createdDate: false }
+
+// ── Bulk action bar ───────────────────────────────────────────────────────────
+
+function BulkBar({ table }: { table: TanTable<Comp> }) {
+  const count = table.getSelectedRowModel().rows.length
+  if (count === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
+        {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
+      </Button>
+      <Button size="sm" variant="outline">Archive</Button>
+      <Button size="sm" variant="outline">Duplicate</Button>
+      <Button size="sm" variant="outline" disabled>Edit</Button>
+    </div>
   )
 }
+
+
 
 // ── Static filter options (not market-scoped) ─────────────────────────────────
 
@@ -402,28 +421,24 @@ const ALL_DEAL_TYPES    = Array.from(new Set(COMPS.map(c => c.dealType))).sort()
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 15
+
+// ── Main component ────────────────────────────────────────────────────────────
 
 export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[]; ownedMarkets?: string[] }) {
-  const { sortKey, sortDir, handleSort: _handleSort } = useSortState<SortKey>("executedDate", "desc")
   const [search, setSearch] = React.useState("")
-  const [viewFilter, setViewFilter] = React.useState<ViewFilter>("active")
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>(() => {
-    if (!cityFilter?.length) return {}
+    if (!cityFilter?.length) return { _status: ["Active"] }
     const allMarkets = Array.from(new Set(COMPS.map(c => c.citySubmarket.split(" / ")[0])))
     const matched = allMarkets.filter(m => cityFilter.some(f => m.toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes(m.toLowerCase())))
-    return matched.length ? { _market: matched } : {} as Record<string, string[]>
+    return { _status: ["Active"], ...(matched.length ? { _market: matched } : {}) }
   })
-  const [page, setPage] = React.useState(1)
   const [chartView, setChartView] = React.useState<"executed" | "year" | "market" | "submarket">("executed")
   const [chartVisible, setChartVisible] = React.useState(true)
 
-  function handleSort(key: SortKey) { _handleSort(key); setPage(1) }
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)); setPage(1) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)); setPage(1) }
-  function onClearAll() { setActiveFilters({}); setPage(1) }
-  function onSelectAll(key: string, values: string[]) { setActiveFilters(prev => ({ ...prev, [key]: values })); setPage(1) }
+  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
+  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
+  function onClearAll() { setActiveFilters({}) }
+  function onSelectAll(key: string, values: string[]) { setActiveFilters(prev => ({ ...prev, [key]: values })) }
 
   // Reset filters and pre-select asset markets when the asset selection changes
   const prevCityFilter = React.useRef(cityFilter)
@@ -434,7 +449,6 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       ? allMarkets.filter(m => cityFilter.some(f => m.toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes(m.toLowerCase())))
       : []
     setActiveFilters(matched.length ? { _market: matched } : {})
-    setPage(1)
   }
 
   // Filter options scoped to asset-selector markets
@@ -448,6 +462,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       ? scopedComps.filter(c => selectedMarkets.includes(c.citySubmarket.split(" / ")[0] ?? c.citySubmarket))
       : scopedComps
     return [
+    { key: "_status", label: "Status", options: [{ label: "Active", value: "Active" }, { label: "Archived", value: "Archived" }] },
     { key: "_market",    label: "Market",     options: (() => {
       const allMarkets = Array.from(new Set(COMPS.map(c => c.citySubmarket.split(" / ")[0]))).sort()
       const assetMarkets = cityFilter?.length
@@ -467,34 +482,13 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
     { key: "_leaseType", label: "Lease type", options: ALL_LEASE_TYPES.map(v => ({ label: v, value: v })) },
   ]}, [scopedComps, activeFilters, ownedMarkets, cityFilter])
 
-  const [visible, setVisible] = React.useState<Set<string>>(
-    () => new Set(ALL_COLUMNS.filter(c => c.defaultVisible).map(c => c.id))
-  )
-  const [colOrder, setColOrder] = React.useState<string[]>(ALL_COLUMNS.map(c => c.id))
-
-  function toggleCol(id: string) {
-    setVisible(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
-  }
-
-  const orderedCols = colOrder
-    .map(id => ALL_COLUMNS.find(c => c.id === id))
-    .filter((c): c is ColDef => !!c && (c.id === "actions" || visible.has(c.id)))
+  const columns = React.useMemo(() => buildColumns(ownedMarkets), [ownedMarkets])
 
   const filtered = React.useMemo(() => {
     let r = [...COMPS]
-    if (viewFilter === "active")   r = r.filter(c => !c.archived)
-    if (viewFilter === "archived") r = r.filter(c => c.archived)
-    if (search) {
-      const q = search.toLowerCase()
-      r = r.filter(c =>
-        c.label.toLowerCase().includes(q) ||
-        c.tenant.toLowerCase().includes(q) ||
-        c.currentAddress.toLowerCase().includes(q) ||
-        c.citySubmarket.toLowerCase().includes(q)
-      )
-    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
+      if (key === "_status") { r = r.filter(c => values.includes(c.archived ? "Archived" : "Active")); continue }
       if (key === "_market")     { r = r.filter(c => values.includes(c.citySubmarket.split(" / ")[0] ?? c.citySubmarket)); continue }
       if (key === "_submarket")  { r = r.filter(c => values.includes(c.citySubmarket.split(" / ")[1] ?? c.citySubmarket)); continue }
       if (key === "_sfBucket")   { r = r.filter(c => values.includes(sfBucket(c.sf)));     continue }
@@ -504,37 +498,9 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       if (key === "_leaseType")  { r = r.filter(c => values.includes(COMP_META[c.id]?.leaseType ?? "")); continue }
       r = r.filter(c => values.includes(String(c[key as keyof Comp] ?? "")))
     }
-    const dateKeys = new Set(["lcd", "executedDate", "createdDate"])
-    const toDateNum = (v: string) => {
-      const [m, d, y] = v.split("/")
-      return Number(`20${y}${m}${d}`)
-    }
-    r.sort((a, b) => {
-      const av = a[sortKey] ?? ""
-      const bv = b[sortKey] ?? ""
-      const cmp = dateKeys.has(sortKey)
-        ? toDateNum(String(av)) - toDateNum(String(bv))
-        : av < bv ? -1 : av > bv ? 1 : 0
-      return sortDir === "asc" ? cmp : -cmp
-    })
+    if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [search, viewFilter, activeFilters, sortKey, sortDir])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  const allOnPage = paginated.length > 0 && paginated.every(c => selected.has(c.id))
-  function toggleAll() {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (allOnPage) paginated.forEach(c => next.delete(c.id))
-      else paginated.forEach(c => next.add(c.id))
-      return next
-    })
-  }
-  function toggleRow(id: string) {
-    setSelected(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
-  }
+  }, [activeFilters, search])
 
   // KPIs and chart derive from the same filtered set as the table
   const base          = filtered
@@ -546,7 +512,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
   const avgFreeRent   = React.useMemo(() => base.length > 0 ? base.reduce((s, c) => s + c.freeRent, 0) / base.length : 0, [base])
 
 
-  // Chart data — group by year, market, or submarket based on toggle
+  // Chart data - group by year, market, or submarket based on toggle
   const chartGroups = React.useMemo(() => {
     const map = new Map<string, Comp[]>()
     filtered.forEach(c => {
@@ -574,142 +540,12 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       })
   }, [filtered, chartView])
 
-  const VIEW_LABELS: Record<ViewFilter, string> = {
-    active:   "Active comps",
-    archived: "Archived comps",
-    all:      "All comps",
-  }
-
-  function renderCell(col: ColDef, c: Comp) {
-    switch (col.id) {
-      case "status": return (
-        <TableCell key={col.id} className="py-3 whitespace-nowrap">
-          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-            c.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success"
-          )}>
-            {c.archived ? "Archived" : "Active"}
-          </span>
-        </TableCell>
-      )
-      case "label":          return <TableCell key={col.id} className="py-3 text-sm text-foreground whitespace-nowrap">{c.label || <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "tenant":         return (
-        <TableCell key={col.id} className="py-3 whitespace-nowrap">
-          <div className="flex items-center gap-2">
-            <TenantAvatar name={c.tenant} />
-            <span className="text-sm text-muted-foreground">{c.tenant}</span>
-          </div>
-        </TableCell>
-      )
-      case "currentAddress": return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{c.currentAddress || <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "city": {
-        const city = c.citySubmarket.split(" / ")[0] ?? c.citySubmarket
-        const notOwned = ownedMarkets?.length && !ownedMarkets.includes(city)
-        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">
-          {city ? <>{city}{notOwned && <span className="text-muted-foreground/50"> (Not owned)</span>}</> : <span className="text-muted-foreground/40">—</span>}
-        </TableCell>
-      }
-      case "submarket": {
-        const submarket = c.citySubmarket.split(" / ")[1] ?? ""
-        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{submarket || <span className="text-muted-foreground/40">—</span>}</TableCell>
-      }
-      case "sf":             return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtSf(c.sf)}</TableCell>
-      case "term":           return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{c.term}</TableCell>
-      case "rent":           return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(c.rent)}</TableCell>
-      case "esca":           return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{c.esca ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "ti":             return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(c.ti)}</TableCell>
-      case "freeRent":       return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{c.freeRent}</TableCell>
-      case "lcd":            return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{c.lcd}</TableCell>
-      case "executedDate":   return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{c.executedDate}</TableCell>
-      case "createdDate":    return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{c.createdDate}</TableCell>
-      case "note":           return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap max-w-48 truncate">{c.note ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      case "dealType":       return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{c.dealType}</TableCell>
-      case "sector": {
-        const meta = COMP_META[c.id]
-        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{meta?.sector ?? "Office"}</TableCell>
-      }
-      case "leaseType": {
-        const meta = COMP_META[c.id]
-        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{meta?.leaseType ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      }
-      case "recoveries": {
-        const meta = COMP_META[c.id]
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{meta?.recoveries != null ? fmtRent(meta.recoveries) : <span className="text-muted-foreground/40">—</span>}</TableCell>
-      }
-      case "grossRent": {
-        const meta = COMP_META[c.id]
-        const gross = c.rent + (meta?.recoveries ?? 0)
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(gross)}</TableCell>
-      }
-      case "tiPerYear": {
-        const termYrs = c.term / 12
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(c.ti / termYrs)}</TableCell>
-      }
-      case "tenantRep": {
-        const meta = COMP_META[c.id]
-        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{meta?.tenantRep ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      }
-      case "leasingBroker": {
-        const meta = COMP_META[c.id]
-        return <TableCell key={col.id} className="py-3 text-sm text-muted-foreground whitespace-nowrap">{meta?.leasingBroker ?? <span className="text-muted-foreground/40">—</span>}</TableCell>
-      }
-      case "payback": {
-        const payback = c.ti / c.rent
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{payback.toFixed(1)}</TableCell>
-      }
-      case "ner": {
-        const ner = calcNer(c)
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(ner)}</TableCell>
-      }
-      case "discountRate": {
-        const meta = COMP_META[c.id]
-        const dr = meta?.discountRate ?? 8.0
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{dr.toFixed(1)}%</TableCell>
-      }
-      case "nerDiscounted": {
-        const meta = COMP_META[c.id]
-        const dr = meta?.discountRate ?? 8.0
-        const nerD = calcNerDiscounted(c, dr)
-        return <TableCell key={col.id} className="py-3 text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">{fmtRent(nerD)}</TableCell>
-      }
-      case "actions": return (
-        <TableCell key={col.id} className="py-3 pl-1 sticky right-0 bg-card [box-shadow:-1px_0_0_0_color-mix(in_oklab,var(--color-border)_40%,transparent)]">
-          <div className="flex items-center gap-1">
-            <AgentBtn entity="Comp" label={`${c.label || "Unlabeled"} · ${c.tenant} · ${fmtSf(c.sf)} sf · rent ${fmtRent(c.rent)} · TI ${fmtRent(c.ti)} · LCD ${c.lcd}`} />
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground"><MoreHorizontal className="h-3.5 w-3.5" /></Button>} />
-              <DropdownMenuContent align="end" className="w-36">
-                <DropdownMenuItem>{c.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
-                <DropdownMenuItem>Edit</DropdownMenuItem>
-                <DropdownMenuItem>Duplicate</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </TableCell>
-      )
-      default: return null
-    }
-  }
-
-
   return (
     <div className="space-y-4">
       {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium">{VIEW_LABELS[viewFilter]}<ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /></Button>} />
-          <DropdownMenuContent align="start" className="w-44">
-            {(["active", "archived", "all"] as ViewFilter[]).map(v => (
-              <DropdownMenuItem key={v} onClick={() => { setViewFilter(v); setPage(1) }}
-                className="flex items-center justify-between">
-                {VIEW_LABELS[v]}
-                {viewFilter === v && <Check className="h-3.5 w-3.5 text-primary" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
         {/* Desktop filters */}
-        <FilterBar
+        <FilterBar search={search} onSearchChange={setSearch}
           filters={FILTER_DEFS}
           active={activeFilters}
           onToggle={onToggle}
@@ -722,7 +558,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
 
         {/* Mobile filters */}
         <div className="md:hidden">
-          <MobileFilterSheet
+          <MobileFilterSheet search={search} onSearchChange={setSearch}
             filters={FILTER_DEFS}
             active={activeFilters}
             onToggle={onToggle}
@@ -733,13 +569,13 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
         </div>
 
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium"
+          <Button variant="outline"
             onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {chartVisible ? "Hide chart" : "Show chart"}
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
               <ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -754,7 +590,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium">
+          <Button>
             <Plus className="h-3.5 w-3.5" />
             Add comp
           </Button>
@@ -830,10 +666,10 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
                 const order = ["$/SF/yr", "NER/SF/yr", "TI/SF"]
                 const sorted = [...payload].filter(e => e.name !== "Count").sort((a, b) => order.indexOf(a.name as string) - order.indexOf(b.name as string))
                 return (
-                  <div style={{ background: "var(--color-popover)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12, color: "var(--color-popover-foreground)", boxShadow: "0 4px 12px rgba(0,0,0,0.12)", padding: "10px 14px" }}>
-                    <p style={{ fontWeight: 600, marginBottom: 6 }}>{label}{entry ? ` (${entry.count})` : ""}</p>
+                  <div className="rounded-lg border border-border bg-popover px-3.5 py-2.5 text-xs text-popover-foreground shadow-md">
+                    <p className="mb-1.5 font-semibold">{label}{entry ? ` (${entry.count})` : ""}</p>
                     {sorted.map(e => (
-                      <p key={e.name as string} style={{ color: e.color, margin: "2px 0" }}>
+                      <p key={e.name as string} className={cn("my-0.5", SERIES_TEXT[e.name as string])}>
                         {e.name} : ${Number(e.value).toFixed(2)}
                       </p>
                     ))}
@@ -902,113 +738,21 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       </div>
       </div>
 
-      <div className={cardBase}>
-        {/* Toolbar */}
-        <div className={cn("flex flex-wrap items-center gap-2 mb-4", selected.size > 0 && "hidden")}>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1) }}
-              placeholder="Search comps..."
-              className="pl-8 h-8 text-sm w-44"
-            />
-          </div>
-
-          <div className="ml-auto flex items-center gap-2">
-            <ColumnManager
-              columns={ALL_COLUMNS}
-              visible={visible}
-              order={colOrder}
-              onToggle={toggleCol}
-              onReorder={setColOrder}
-            />
-          </div>
-        </div>
-
-        {/* Selection bar */}
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-sm font-medium" onClick={() => setSelected(new Set())}>
-              <span>{selected.size} selected</span>
-              <X className="h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Archive</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Duplicate</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs" disabled>Edit</Button>
-          </div>
-        )}
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <Table className="border-collapse">
-            <TableHeader>
-              <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
-                <th className="pb-2 pt-0 w-8 pr-2 text-left">
-                  <Checkbox checked={allOnPage} onCheckedChange={toggleAll} className="h-3.5 w-3.5" />
-                </th>
-                {orderedCols.map(col => col.id === "actions" ? (
-                  <th key="actions" className="pb-2 pt-0 w-8 sticky right-0 bg-card [box-shadow:-1px_0_0_0_color-mix(in_oklab,var(--color-border)_40%,transparent)]" />
-                ) : (!col.sortable) ? (
-                  <TableHead key={col.id} className={cn("pb-2 pt-0 text-[10px] font-medium uppercase tracking-widest text-foreground/50 whitespace-nowrap", col.right ? "text-right" : "text-left")}>{col.label}</TableHead>
-                ) : (
-                  <SortableHead
-                    key={col.id}
-                    col={col.sortable ? col.id as SortKey : null}
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onSort={handleSort}
-                    right={col.right}
-                  >
-                    {col.label}
-                  </SortableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={orderedCols.length + 1} className="py-10 text-center text-sm text-muted-foreground">
-                    No comps match your filters.
-                  </TableCell>
-                </TableRow>
-              )}
-              {paginated.map((c, i) => (
-                <TableRow
-                  key={c.id}
-                  className={cn(
-                    "transition-colors hover:bg-muted/40",
-                    i > 0 ? "border-t border-border/40" : "border-0",
-                    selected.has(c.id) && "bg-primary/5"
-                  )}
-                >
-                  <td className="py-3 pr-2 w-8">
-                    <Checkbox checked={selected.has(c.id)} onCheckedChange={() => toggleRow(c.id)} className="h-3.5 w-3.5" />
-                  </td>
-                  {orderedCols.map(col => renderCell(col, c))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Pagination */}
-        <div className="flex items-center justify-between pt-4 mt-4 border-t border-border/40">
-          <span className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "0 comps" : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <Button key={p} variant={p === page ? "default" : "outline"} size="sm" className="h-7 w-7 p-0 text-xs" onClick={() => setPage(p)}>{p}</Button>
-            ))}
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+      <div className={cn(cardBase, "min-w-0")}>
+        <DataTable
+          data={{
+            columns,
+            rows: filtered,
+            getRowId: c => c.id,
+            initialSorting: [{ id: "executedDate", desc: true }],
+            pageSize: 15,
+            pageSizeOptions: [15, 30, 50],
+            emptyMessage: "No comps match your filters.",
+            features: { globalFilter: false, rowSelection: true, columnFilters: false, columnOrdering: true },
+            initialState: { columnVisibility: INITIAL_VISIBILITY },
+          }}
+          toolbar={table => <BulkBar table={table} />}
+        />
       </div>
     </div>
   )

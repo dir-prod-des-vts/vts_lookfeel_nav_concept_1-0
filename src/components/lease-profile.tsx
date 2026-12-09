@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { cn, cardBase } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -254,7 +255,7 @@ export function LeaseProfile({ lease, className }: { lease: Lease; className?: s
                     empty="No subleases."
                   />
                 ) : (
-                  <p className="py-8 text-center text-sm text-muted-foreground">No subleases on this lease.</p>
+                  <Empty><EmptyHeader><EmptyDescription>No subleases on this lease.</EmptyDescription></EmptyHeader></Empty>
                 )}
               </TabsContent>
             </Tabs>
@@ -291,7 +292,7 @@ export function LeaseProfile({ lease, className }: { lease: Lease; className?: s
                 </TabsContent>
                 <TabsContent value="documents"><DocumentList docs={d.docs} /></TabsContent>
                 <TabsContent value="reminders">
-                  <p className="py-8 text-center text-sm text-muted-foreground">No reminders set.</p>
+                  <Empty><EmptyHeader><EmptyDescription>No reminders set.</EmptyDescription></EmptyHeader></Empty>
                 </TabsContent>
               </div>
             </Tabs>

@@ -1,0 +1,1 @@
+import{$ as e,X as t,b as n,q as r}from"./button-BYOwNDMy.js";var i=e(t(),1);function a(e,t){let a=i.useRef(e),o=n(t);r(()=>{a.current!==e&&o(a.current)},[e,o]),r(()=>{a.current=e},[e])}export{a as t};

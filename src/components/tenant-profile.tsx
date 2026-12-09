@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { PanelErrorBoundary } from "@/components/panel-error-boundary"
 import { toast } from "sonner"
 import {
@@ -21,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
@@ -586,10 +587,10 @@ function FamilyStrip({ family, selection, scopeLeases, place, onSelect, onShowAl
               onClick={() => choose(item.key, item.name)}
               aria-pressed={selected}
               className={cn(
-                "h-auto gap-2.5 rounded-xl px-3 py-2 justify-start text-left font-normal",
-                selected ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted/60",
-                item.hasLeases && !item.sf && !selected && "opacity-70",
-              )}
+"h-auto gap-2.5 rounded-xl px-3 py-2 justify-start text-left",
+ selected ?"border-primary bg-primary/10":"border-border bg-card hover:bg-muted/60",
+ item.hasLeases && !item.sf && !selected &&"opacity-70",
+ )}
             >
               {item.aggregate
                 ? <IconAvatar icon={Layers} size="sm" className="bg-primary/15 text-primary" />
@@ -925,8 +926,8 @@ function criticalDates(insights: LeaseInsight[]): CriticalDate[] {
 }
 
 function urgency(months: number) {
-  if (months <= 6) return { badge: "bg-destructive/10 text-destructive", text: "text-destructive" }
-  if (months <= 12) return { badge: "bg-warning/15 text-warning", text: "text-warning" }
+  if (months <= 6) return { badge: "bg-destructive/10 text-destructive-text", text: "text-destructive" }
+  if (months <= 12) return { badge: "bg-warning/15 text-warning-text", text: "text-warning" }
   return { badge: "bg-muted text-muted-foreground", text: "text-foreground" }
 }
 
@@ -938,7 +939,7 @@ function CriticalDatesCard({ insights, onJump }: { insights: LeaseInsight[]; onJ
   return (
     <section className={cn(subCard, "flex flex-col gap-3")}>
       <div className="flex items-center gap-2.5">
-        <IconAvatar icon={CalendarClock} className="bg-warning/15 text-warning" />
+        <IconAvatar icon={CalendarClock} className="bg-warning/15 text-warning-text" />
         <div className="flex-1 min-w-0">
           <h3 className="text-base font-semibold text-foreground leading-none">Critical dates</h3>
           <p className="text-xs text-muted-foreground mt-1">{soon ? `${soon} in the next 12 months` : "Nothing in the next 12 months"}</p>
@@ -953,7 +954,7 @@ function CriticalDatesCard({ insights, onJump }: { insights: LeaseInsight[]; onJ
             <li key={d.id}>
               <Button
                 variant="outline" onClick={() => onJump(d.lease.id)}
-                className="w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left font-normal whitespace-normal group hover:bg-muted/40"
+                className="w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left whitespace-normal group hover:bg-muted/40"
               >
                 <span className="flex w-11 shrink-0 flex-col items-center rounded-md bg-muted/60 py-1">
                   <span className="text-xs uppercase text-muted-foreground">{dt.toLocaleDateString("en-US", { month: "short" })}</span>
@@ -974,7 +975,7 @@ function CriticalDatesCard({ insights, onJump }: { insights: LeaseInsight[]; onJ
         })}
       </ul>
       {dates.length > 4 && (
-        <Button variant="link" size="sm" className="h-auto p-0 self-start text-xs" onClick={() => setAll(a => !a)}>
+        <Button variant="link" size="sm" className="h-auto p-0 self-start" onClick={() => setAll(a => !a)}>
           {all ? "Show less" : `Show all ${dates.length}`}
         </Button>
       )}
@@ -1008,7 +1009,7 @@ function ChangesCard({ changes, onOpen }: { changes: ChangeItem[]; onOpen: (c: C
               <li key={c.source + c.date + c.text}>
                 <Button
                   variant="outline" onClick={() => onOpen(c)} aria-label={`${c.text}. Open in ${CHANGE_CTA[c.source]}`}
-                  className="w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left font-normal whitespace-normal group hover:bg-muted/40"
+                  className="w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left whitespace-normal group hover:bg-muted/40"
                 >
                   <IconAvatar icon={CHANGE_ICON[c.source]} size="sm" className="bg-muted text-muted-foreground" />
                   <span className="flex-1 min-w-0">
@@ -1022,7 +1023,7 @@ function ChangesCard({ changes, onOpen }: { changes: ChangeItem[]; onOpen: (c: C
           </ol>
         )}
       {changes.length > 4 && (
-        <Button variant="link" size="sm" className="h-auto p-0 self-start text-xs" onClick={() => setAll(a => !a)}>
+        <Button variant="link" size="sm" className="h-auto p-0 self-start" onClick={() => setAll(a => !a)}>
           {all ? "Show less" : `Show all ${changes.length}`}
         </Button>
       )}
@@ -1032,11 +1033,11 @@ function ChangesCard({ changes, onOpen }: { changes: ChangeItem[]; onOpen: (c: C
 
 const SIGNAL_KIND = {
   risk: {
-    Icon: ShieldAlert, iconCls: "bg-destructive/10 text-destructive", subtitle: "Most urgent first",
-    tag: (s: Signal) => s.severity === "critical" ? { label: "Critical", cls: "bg-destructive/10 text-destructive" } : s.severity === "warning" ? { label: "Watch", cls: "bg-warning/15 text-warning" } : { label: "Info", cls: "bg-primary/10 text-primary" },
+    Icon: ShieldAlert, iconCls: "bg-destructive/10 text-destructive-text", subtitle: "Most urgent first",
+    tag: (s: Signal) => s.severity === "critical" ? { label: "Critical", cls: "bg-destructive/10 text-destructive-text" } : s.severity === "warning" ? { label: "Watch", cls: "bg-warning/15 text-warning-text" } : { label: "Info", cls: "bg-primary/10 text-primary" },
   },
   opportunity: {
-    Icon: TrendingUp, iconCls: "bg-success/10 text-success", subtitle: "Biggest upside first",
+    Icon: TrendingUp, iconCls: "bg-success/10 text-success-text", subtitle: "Biggest upside first",
     tag: (_s: Signal): { label: string; cls: string } | null => null,
   },
 }
@@ -1076,9 +1077,9 @@ function SignalCard({ kind, title, empty, signals, onJump, embedded }: {
               <Button
                 variant="outline" onClick={() => onJump(s)} disabled={!linked}
                 className={cn(
-                  "w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left font-normal whitespace-normal group disabled:opacity-100",
-                  linked ? "hover:bg-muted/40" : "cursor-default",
-                )}
+"w-full h-auto justify-start gap-3 rounded-lg border-border bg-card px-3 py-2.5 text-left whitespace-normal group disabled:opacity-100",
+ linked ?"hover:bg-muted/40":"cursor-default",
+ )}
               >
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1095,7 +1096,7 @@ function SignalCard({ kind, title, empty, signals, onJump, embedded }: {
         })}
       </ul>
       {signals.length > 5 && (
-        <Button variant="link" size="sm" className="h-auto p-0 self-start text-xs" onClick={() => setAll(a => !a)}>
+        <Button variant="link" size="sm" className="h-auto p-0 self-start" onClick={() => setAll(a => !a)}>
           {all ? "Show less" : `Show all ${signals.length}`}
         </Button>
       )}
@@ -1109,7 +1110,7 @@ function SignalsCard({ risks, opportunities, onJump }: { risks: Signal[]; opport
     <section className={cn(subCard, "flex flex-col gap-3")}>
       <Tabs value={view} onValueChange={v => setView(v as string)} className="w-full">
         <div className="flex items-center gap-2.5 mb-3 min-w-0">
-          <IconAvatar icon={view === "risks" ? ShieldAlert : TrendingUp} className={view === "risks" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"} />
+          <IconAvatar icon={view === "risks" ? ShieldAlert : TrendingUp} className={view === "risks" ? "bg-destructive/10 text-destructive-text" : "bg-success/10 text-success-text"} />
           <TabsList variant="line" className="min-w-0 max-w-full overflow-x-auto justify-start">
             <TabsTrigger value="risks">Risks <Badge variant="secondary" className="ml-1 h-4 px-1.5 tabular-nums">{risks.length}</Badge></TabsTrigger>
             <TabsTrigger value="opportunities">Opportunities <Badge variant="secondary" className="ml-1 h-4 px-1.5 tabular-nums">{opportunities.length}</Badge></TabsTrigger>
@@ -1193,7 +1194,7 @@ function StageTracker({ stage }: { stage: string }) {
 
 function DealStatusBadge({ deal }: { deal: Deal }) {
   if (deal.status === "at-risk") return <Badge variant="destructive">At risk</Badge>
-  if (deal.status === "stalled") return <Badge className="bg-warning/15 text-warning border-transparent">Stalled</Badge>
+  if (deal.status === "stalled") return <Badge className="bg-warning/15 text-warning-text border-transparent">Stalled</Badge>
   return null
 }
 
@@ -1753,7 +1754,7 @@ function AssetMap({ assets, names, where, markerFor, statsFor, rowsFor }: {
     )
   }, [statsFor, rowsFor])
 
-  if (!mapAssets.length) return <p className="py-8 text-center text-sm text-muted-foreground">No assets to map {where}.</p>
+  if (!mapAssets.length) return <Empty><EmptyHeader><EmptyDescription>No assets to map {where}.</EmptyDescription></EmptyHeader></Empty>
   return <PortfolioMap assets={mapAssets} onAssetClick={() => {}} fixedHeight={480} hideLegend markerLabel={markerLabel} renderPopup={renderPopup} />
 }
 
@@ -1882,12 +1883,12 @@ function ContactsTab({ contacts, tasks, lastEmailFor, onEmail, onTask, onOpenEma
                     {(last || nextTask) && (
                       <div className="flex flex-col gap-1.5 border-t border-border/60 pt-3 text-xs">
                         {last && last.email && (
-                          <Button variant="link" size="xs" className="group h-auto max-w-full justify-start p-0 font-normal text-muted-foreground hover:text-foreground hover:no-underline" onClick={onOpenEmails}>
+                          <Button variant="link" size="xs" className="group h-auto max-w-full justify-start p-0 text-muted-foreground hover:text-foreground hover:no-underline" onClick={onOpenEmails}>
                             <span className="truncate"><span className="font-medium text-primary group-hover:underline">{last.email.direction === "sent" ? "Last email sent" : "Last email received"}:</span> {last.email.subject} ({last.timestamp})</span>
                           </Button>
                         )}
                         {nextTask && (
-                          <Button variant="link" size="xs" className="group h-auto max-w-full justify-start p-0 font-normal text-muted-foreground hover:text-foreground hover:no-underline" onClick={onOpenTasks}>
+                          <Button variant="link" size="xs" className="group h-auto max-w-full justify-start p-0 text-muted-foreground hover:text-foreground hover:no-underline" onClick={onOpenTasks}>
                             <span className="truncate"><span className="font-medium text-primary group-hover:underline">Next task:</span> {nextTask.title}, due {fmtShort(nextTask.due)}</span>
                           </Button>
                         )}
@@ -1990,13 +1991,13 @@ function TasksTab({ tasks, today, onToggle, onNew }: { tasks: TenantTask[]; toda
           variant="outline" size="sm"
           onClick={() => setShowCompleted(v => !v)}
           aria-pressed={showCompleted}
-          className={cn("h-7 px-2.5 text-xs gap-1 font-normal text-primary border-primary/30 hover:bg-primary/5", showCompleted && "bg-primary/10 font-medium")}
+          className={cn("h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5", showCompleted &&"bg-primary/10")}
         >
           Show completed
         </Button>
         <Button
           variant="outline" size="sm" onClick={onNew}
-          className="h-7 px-2.5 text-xs gap-1 font-normal text-primary border-primary/30 hover:bg-primary/5 ml-auto"
+          className="h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5 ml-auto"
         >
           <Plus className="h-3 w-3" />New task
         </Button>
@@ -2044,7 +2045,7 @@ const OPS_SAT_CONFIG = { nps: { label: "NPS", color: "var(--chart-2)" } } satisf
 
 function TrendChip({ trend, goodWhen, label }: { trend: OpsTrend; goodWhen: "up" | "down"; label: string }) {
   const Icon = trend === "up" ? TrendingUp : trend === "down" ? TrendingDown : Minus
-  const tone = trend === "flat" ? "text-muted-foreground bg-muted" : trend === goodWhen ? "text-success bg-success/10" : "text-destructive bg-destructive/10"
+  const tone = trend === "flat" ? "text-muted-foreground bg-muted" : trend === goodWhen ? "text-success-text bg-success/10" : "text-destructive-text bg-destructive/10"
   return (
     <Badge className={tone}><Icon />{label}</Badge>
   )
@@ -2207,7 +2208,7 @@ function OperationsTab({ ops, onAsk }: { ops: TenantOperations; onAsk: (message:
                 </div>
                 <Button
                   variant="outline" size="sm"
-                  className="gap-1.5 shrink-0 h-7 text-xs text-primary border-primary/30 hover:bg-primary/5"
+                  className="gap-1.5 shrink-0 h-7 text-primary border-primary/30 hover:bg-primary/5"
                   onClick={() => onAsk(r.action)}
                 >
                   <AgentIcon className="h-3 w-3" />
@@ -2284,9 +2285,9 @@ function colHeader<T>(title: string, right = false): ColumnDef<T>["header"] {
 }
 
 const DOC_STATUS_CLS: Record<DocStatus, string> = {
-  "Expert verified": "bg-success/15 text-success border-transparent",
+  "Expert verified": "bg-success/15 text-success-text border-transparent",
   "AI extracted": "bg-primary/10 text-primary border-transparent",
-  "Needs review": "bg-warning/15 text-warning border-transparent",
+  "Needs review": "bg-warning/15 text-warning-text border-transparent",
 }
 
 const DOC_STATUS_RANK: DocStatus[] = ["Needs review", "AI extracted", "Expert verified"]
@@ -2314,7 +2315,7 @@ function LeaseDocumentsCard({ lease, onOpenLease }: { lease: Lease; onOpenLease:
             <DocStatusBadge status={status} />
           </div>
           <p className="text-xs text-muted-foreground">{docs.length} documents at {lease.asset}, {leaseUnit(lease)}</p>
-          <Button variant="link" size="sm" className="h-auto p-0 gap-1 text-xs self-start" onClick={() => onOpenLease(lease)}>
+          <Button variant="link" size="sm" className="h-auto p-0 gap-1 self-start" onClick={() => onOpenLease(lease)}>
             <Eye className="h-3.5 w-3.5" />
             View abstract
           </Button>
@@ -2341,7 +2342,7 @@ function LeaseDocumentsCard({ lease, onOpenLease }: { lease: Lease; onOpenLease:
 }
 
 function DocumentsTab({ leases, where, onOpenLease }: { leases: Lease[]; where: string; onOpenLease: (l: Lease) => void }) {
-  if (!leases.length) return <p className="py-8 text-center text-sm text-muted-foreground">No lease documents {where}.</p>
+  if (!leases.length) return <Empty><EmptyHeader><EmptyDescription>No lease documents {where}.</EmptyDescription></EmptyHeader></Empty>
   return (
     <div className="flex flex-col gap-3">
       {leases.map(l => <LeaseDocumentsCard key={l.id} lease={l} onOpenLease={onOpenLease} />)}

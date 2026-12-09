@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -278,7 +278,7 @@ function AgentRail({
                   <div className="flex items-center gap-1.5 mt-1">
                     <span className={cn(
                       "text-[10px] px-1.5 py-0.5 rounded-full font-medium",
-                      agent.status === "active" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+                      agent.status === "active" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"
                     )}>
                       {agent.status === "active" ? "Active" : "Paused"}
                     </span>
@@ -516,7 +516,7 @@ function AgentSettingsPanel({
               variant="secondary"
               className={cn(
                 "text-xs h-7 px-2.5 shrink-0",
-                agent.status === "active" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+                agent.status === "active" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"
               )}
             >
               {agent.status === "active" ? "Active" : "Paused"}
@@ -529,10 +529,10 @@ function AgentSettingsPanel({
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7">
+          <Button variant="outline" size="sm" className="gap-1.5 h-7">
             {isNew || typeData || isCustomRule ? "Approve and turn on" : "Save"}
           </Button>
-          <Button size="sm" className="gap-1.5 text-xs h-7" onClick={() => { window.location.hash = "#/dashboard/vts-tower?ovView=view-pipeline" }}>
+          <Button size="sm" className="gap-1.5 h-7" onClick={() => { window.location.hash = "#/dashboard/vts-tower?ovView=view-pipeline" }}>
             <Play className="h-3.5 w-3.5" />
             Run now
           </Button>
@@ -697,7 +697,7 @@ function AgentSettingsPanel({
             <p className="text-xs text-muted-foreground">
               Based on current pipeline · 6 deals need a push · 14 to clean up
             </p>
-            <Button variant="ghost" size="sm" className="w-full justify-start gap-2 h-8 text-sm"
+            <Button variant="ghost" className="w-full justify-start gap-2"
               onClick={() => { window.location.hash = "#/dashboard/vts-tower?ovView=view-pipeline" }}>
               <Activity className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               <span className="truncate">Open the pipeline review</span>

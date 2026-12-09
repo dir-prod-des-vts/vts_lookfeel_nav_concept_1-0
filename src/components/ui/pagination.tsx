@@ -1,49 +1,54 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+// Synced from reimagined @ 149b3d52 (design-system/src/ui/pagination.tsx). Edit only to fix imports.
+import { defineMessages, useMessages } from "@/components/foundations/vts-provider";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+// Source: shadcn/ui "pagination" (base-nova), added 2026-10-26. Modified: localized copy via VtsProvider.
+import * as React from "react";
 
-import { Button } from "@/components/ui/button"
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
+// Fixed UI copy; the app translates it through VtsProvider.
+const MESSAGES = defineMessages("pagination", {
+  nav: "Pagination",
+  previous: "Previous",
+  next: "Next",
+  go_to_previous: "Go to previous page",
+  go_to_next: "Go to next page",
+  more: "More pages",
+});
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+  const m = useMessages(MESSAGES);
   return (
     <nav
       role="navigation"
-      aria-label="pagination"
+      aria-label={m("nav")}
       data-slot="pagination"
       className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
     />
-  )
+  );
 }
 
-function PaginationContent({
-  className,
-  ...props
-}: React.ComponentProps<"ul">) {
+function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) {
   return (
     <ul
       data-slot="pagination-content"
       className={cn("flex items-center gap-0.5", className)}
       {...props}
     />
-  )
+  );
 }
 
 function PaginationItem({ ...props }: React.ComponentProps<"li">) {
-  return <li data-slot="pagination-item" {...props} />
+  return <li data-slot="pagination-item" {...props} />;
 }
 
 type PaginationLinkProps = {
-  isActive?: boolean
+  isActive?: boolean;
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"a">
+  React.ComponentProps<"a">;
 
-function PaginationLink({
-  className,
-  isActive,
-  size = "icon",
-  ...props
-}: PaginationLinkProps) {
+function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
   return (
     <Button
       variant={isActive ? "outline" : "ghost"}
@@ -59,64 +64,63 @@ function PaginationLink({
         />
       }
     />
-  )
+  );
 }
 
 function PaginationPrevious({
   className,
-  text = "Previous",
+  text,
   ...props
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+  const m = useMessages(MESSAGES);
   return (
     <PaginationLink
-      aria-label="Go to previous page"
+      aria-label={m("go_to_previous")}
       size="default"
-      className={cn("pl-1.5!", className)}
+      className={cn("ps-1.5!", className)}
       {...props}
     >
-      <ChevronLeftIcon data-icon="inline-start" />
-      <span className="hidden sm:block">{text}</span>
+      <ChevronLeftIcon data-icon="inline-start" className="rtl:rotate-180" />
+      <span className="hidden sm:block">{text ?? m("previous")}</span>
     </PaginationLink>
-  )
+  );
 }
 
 function PaginationNext({
   className,
-  text = "Next",
+  text,
   ...props
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+  const m = useMessages(MESSAGES);
   return (
     <PaginationLink
-      aria-label="Go to next page"
+      aria-label={m("go_to_next")}
       size="default"
-      className={cn("pr-1.5!", className)}
+      className={cn("pe-1.5!", className)}
       {...props}
     >
-      <span className="hidden sm:block">{text}</span>
-      <ChevronRightIcon data-icon="inline-end" />
+      <span className="hidden sm:block">{text ?? m("next")}</span>
+      <ChevronRightIcon data-icon="inline-end" className="rtl:rotate-180" />
     </PaginationLink>
-  )
+  );
 }
 
-function PaginationEllipsis({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
+function PaginationEllipsis({ className, ...props }: React.ComponentProps<"span">) {
+  const m = useMessages(MESSAGES);
   return (
     <span
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
         "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
-        className
+        className,
       )}
       {...props}
     >
-      <MoreHorizontalIcon
-      />
-      <span className="sr-only">More pages</span>
+      <MoreHorizontalIcon />
+      <span className="sr-only">{m("more")}</span>
     </span>
-  )
+  );
 }
 
 export {
@@ -127,4 +131,4 @@ export {
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
-}
+};

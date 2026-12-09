@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { AgentBtn } from "@/components/agent-btn"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
@@ -45,8 +45,8 @@ function urgency(months: number): "urgent" | "soon" | "later" {
 }
 
 const PILL: Record<ReturnType<typeof urgency>, string> = {
-  urgent: "bg-destructive/10 text-destructive",
-  soon:   "bg-warning/10 text-warning",
+  urgent: "bg-destructive/10 text-destructive-text",
+  soon:   "bg-warning/10 text-warning-text",
   later:  "bg-primary/10 text-sidebar-primary",
 }
 

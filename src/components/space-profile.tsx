@@ -196,8 +196,8 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
           {space.committedLease && <Badge variant="outline">Committed lease</Badge>}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5"><Share2 className="h-3.5 w-3.5" />Share</Button>
-          <Button variant="outline" size="sm" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit space</Button>
+          <Button variant="outline"><Share2 className="h-3.5 w-3.5" />Share</Button>
+          <Button variant="outline"><Pencil className="h-3.5 w-3.5" />Edit space</Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-8" aria-label="More actions" />}>
               <MoreHorizontal className="h-4 w-4" />
@@ -220,7 +220,7 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
       <CardSection
         title="Details"
         action={
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDetailsOpen(v => !v)}>
+          <Button variant="outline" onClick={() => setDetailsOpen(v => !v)}>
             {detailsOpen ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {detailsOpen ? "Hide details" : "Show details"}
           </Button>
@@ -276,12 +276,12 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
                         <span className="text-sm text-muted-foreground">Days on market</span>
                         <span className="tabular-nums text-sm font-medium text-foreground">{space.daysListed ?? 0}</span>
                       </div>
-                      <Button variant="outline" size="sm" className="gap-1.5 self-start"><ExternalLink className="h-3.5 w-3.5" />View listing</Button>
+                      <Button variant="outline" className="self-start"><ExternalLink className="h-3.5 w-3.5" />View listing</Button>
                     </div>
                   ) : (
                     <div className="flex flex-col items-start gap-3">
                       <p className="text-sm text-muted-foreground">This space is not listed on the market.</p>
-                      <Button variant="outline" size="sm" disabled={occupied}>Create listing</Button>
+                      <Button variant="outline" disabled={occupied}>Create listing</Button>
                     </div>
                   )}
                 </div>

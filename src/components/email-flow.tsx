@@ -87,7 +87,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   return (
     <div className="w-56 shrink-0 border-r border-gray-200 bg-gray-50 flex flex-col h-full">
       <div className="p-3 border-b border-gray-200 flex items-center justify-between">
-        <Button className="bg-blue-600 hover:bg-blue-700 text-white text-sm flex-1">+ Compose</Button>
+        <Button className="bg-blue-600 hover:bg-blue-700 text-white flex-1">+ Compose</Button>
         {onClose && (
           <button onClick={onClose} className="ml-2 p-1 text-gray-500 hover:text-gray-700 md:hidden">
             <X className="w-4 h-4" />

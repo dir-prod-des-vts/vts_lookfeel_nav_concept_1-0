@@ -49,8 +49,7 @@ export function DataTableFilters<TData>({
       {isFiltered && (
         <Button
           variant="ghost"
-          size="sm"
-          className="text-muted-foreground h-8 gap-1.5 px-2 text-sm font-medium"
+          className="text-muted-foreground px-2"
           onClick={() => {
             table.resetColumnFilters();
             search.set("");

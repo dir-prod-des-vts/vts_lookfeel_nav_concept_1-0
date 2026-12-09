@@ -1,10 +1,11 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { KpiBar, type Kpi } from "@/components/kpi-bar"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -36,8 +37,8 @@ interface VaultDoc {
 
 const STATUS_LABEL: Record<DocStatus, string> = { expert_verified: "Expert verified", processing: "Processing", not_processed: "Not processed" }
 const STATUS_CLS: Record<DocStatus, string> = {
-  expert_verified: "border-success/20 bg-success/10 text-success",
-  processing: "border-warning/20 bg-warning/10 text-warning",
+  expert_verified: "border-success/20 bg-success/10 text-success-text",
+  processing: "border-warning/20 bg-warning/10 text-warning-text",
   not_processed: "border-border bg-muted text-muted-foreground",
 }
 
@@ -210,6 +211,7 @@ function UploadDialog({ open, onOpenChange, tenants, onUpload }: {
 export function DocVaultPage({ className }: { className?: string }) {
   const [docs, setDocs] = React.useState<VaultDoc[]>(SEED)
   const [scope, setScope] = React.useState<Scope>("tenant")
+  const [search, setSearch] = React.useState("")
   const [active, setActive] = React.useState<Record<string, string[]>>({})
   const [viewing, setViewing] = React.useState<VaultDoc | null>(null)
   const [uploadOpen, setUploadOpen] = React.useState(false)
@@ -229,8 +231,9 @@ export function DocVaultPage({ className }: { className?: string }) {
   const rows = React.useMemo(() => docs.filter(d => d.scope === scope).filter(d =>
     (active.tenant?.length ? active.tenant.includes(d.tenant ?? "") : true) &&
     (active.category?.length ? active.category.includes(d.category) : true) &&
-    (active.status?.length ? active.status.includes(d.status ?? "") : true)
-  ), [docs, scope, active])
+    (active.status?.length ? active.status.includes(d.status ?? "") : true) &&
+    matchesSearch(d, search)
+  ), [docs, scope, active, search])
 
   const verified = tenantDocs.filter(d => d.status === "expert_verified").length
   const processing = tenantDocs.filter(d => d.status === "processing").length
@@ -280,7 +283,7 @@ export function DocVaultPage({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar
+        <FilterBar search={search} onSearchChange={setSearch}
           key={scope}
           filters={filterDefs}
           active={active}
@@ -290,7 +293,7 @@ export function DocVaultPage({ className }: { className?: string }) {
           visibleCount={4}
         />
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium" onClick={() => setUploadOpen(true)}>
+          <Button onClick={() => setUploadOpen(true)}>
             <Upload className="h-3.5 w-3.5" />Upload
           </Button>
         </div>
@@ -307,7 +310,7 @@ export function DocVaultPage({ className }: { className?: string }) {
           </ToggleGroup>
         </div>
         <DataTable
-          data={{ columns: scope === "tenant" ? tenantColumns : buildingColumns, rows, initialSorting: [{ id: "uploaded", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No documents match these filters.", features: { columnFilters: false } }}
+          data={{ columns: scope === "tenant" ? tenantColumns : buildingColumns, rows, initialSorting: [{ id: "uploaded", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No documents match these filters.", features: { globalFilter: false, columnFilters: false } }}
           key={scope}
           onRowClick={setViewing}
           getRowLabel={d => `Open ${d.filename}`}

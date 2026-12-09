@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { ChevronDown, Plus, Trash2, Wallet, X } from "lucide-react"
 import { type ColumnDef } from "@tanstack/react-table"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
@@ -10,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
@@ -684,7 +685,7 @@ function MetricsCard({ missing, result, term, area, discountRate }: {
         <p className="text-xs text-muted-foreground mt-1">Updates as you fill in the form</p>
       </div>
       {!result
-        ? <p className="py-8 text-center text-sm text-muted-foreground">Please enter all the required information. Still needed: {missing.join(", ").toLowerCase()}.</p>
+        ? <Empty><EmptyHeader><EmptyDescription>Please enter all the required information. Still needed: {missing.join(", ").toLowerCase()}.</EmptyDescription></EmptyHeader></Empty>
         : (
           <div className="flex flex-col gap-3">
             <StatStrip stats={[
@@ -765,7 +766,7 @@ function NetCashFlowCard({ result, area }: { result: ReturnType<typeof calculate
         </ToggleGroup>
       </div>
       {!result
-        ? <p className="py-16 text-center text-sm text-muted-foreground">Please enter all the required information.</p>
+        ? <Empty><EmptyHeader><EmptyDescription>Please enter all the required information.</EmptyDescription></EmptyHeader></Empty>
         : display === "chart"
           ? (
             <ChartContainer config={FLOW_CONFIG} className="aspect-auto h-72 w-full">

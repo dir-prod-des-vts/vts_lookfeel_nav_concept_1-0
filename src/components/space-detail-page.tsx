@@ -20,8 +20,8 @@ export interface SpaceRef {
 export type SpaceStatus = "Available" | "Occupied" | "Unavailable" | "Vacant" | "Archived"
 
 const SPACE_STATUS_CONFIG: Record<SpaceStatus, { cls: string; dot: string }> = {
-  "Available":   { cls: "text-success bg-success/10 border-success/20",           dot: "bg-success" },
-  "Vacant":      { cls: "text-success bg-success/10 border-success/20",           dot: "bg-success" },
+  "Available":   { cls: "text-success-text bg-success/10 border-success/20",           dot: "bg-success" },
+  "Vacant":      { cls: "text-success-text bg-success/10 border-success/20",           dot: "bg-success" },
   "Occupied":    { cls: "text-primary bg-primary/10 border-primary/20",           dot: "bg-primary" },
   "Unavailable": { cls: "text-muted-foreground bg-muted border-border",           dot: "bg-muted-foreground" },
   "Archived":    { cls: "text-muted-foreground bg-muted border-border",           dot: "bg-muted-foreground" },

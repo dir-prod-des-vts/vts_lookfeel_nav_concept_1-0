@@ -79,7 +79,7 @@ export function TenantEmailDialog({ open, onOpenChange, contacts, draft, tenantN
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <Label htmlFor="email-body">Message</Label>
-              <Button variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-0.5 text-xs text-primary" onClick={draftWithVts}>
+              <Button variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-0.5 text-primary" onClick={draftWithVts}>
                 <Zap className="h-3 w-3" />
                 Draft with VTS
               </Button>

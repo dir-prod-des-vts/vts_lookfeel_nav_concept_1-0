@@ -273,8 +273,8 @@ interface ActivityItem {
 
 const CATEGORY_CLS: Record<ActivityItem["category"], string> = {
   "Budget":    "bg-primary/10 text-primary",
-  "Appraisal": "bg-success/10 text-success",
-  "Comp":      "bg-warning/10 text-warning",
+  "Appraisal": "bg-success/10 text-success-text",
+  "Comp":      "bg-warning/10 text-warning-text",
 }
 
 function buildActivityItems(

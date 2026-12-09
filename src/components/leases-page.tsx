@@ -1,22 +1,18 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
+import { matchesSearch } from "@/lib/search"
 import { KpiBar } from "@/components/kpi-bar"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Search, Settings2, ChevronLeft, ChevronRight, GripVertical, Eye, EyeOff, Plus, X, Download, FileType2, FileSpreadsheet, ChevronDown } from "lucide-react"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Download, FileType2, FileSpreadsheet, ChevronDown, Plus, X } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { ADDITIONAL_LEASES } from "@/lib/lease-data-new"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Table, TableHeader, TableBody, TableRow, TableCell, TableHead,
-  SortableHead, useSortState,
-} from "@/components/sortable-table"
+import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
+import type { Table as TanTable } from "@tanstack/react-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -54,11 +50,6 @@ export interface Lease {
   options: string[]
 }
 
-type SortKey =
-  | "tenant" | "asset" | "suite" | "sf" | "baseRent" | "annualRent"
-  | "lcd" | "lxd" | "term" | "remaining" | "status" | "type"
-  | "marketRentPsf" | "lastUpdate" | "grossRentPsf"
-
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
 export const LEASES: Lease[] = [
@@ -94,134 +85,132 @@ export const LEASES: Lease[] = [
 
 // ── Column definitions ────────────────────────────────────────────────────────
 
-interface ColDef {
-  key: string
-  label: string
-  defaultVisible: boolean
-  right?: boolean
-  sortKey?: SortKey
-  render: (l: Lease) => React.ReactNode
-}
-
 function fmtSf(n: number)    { return n.toLocaleString() + " sf" }
 function fmtRentPsf(n: number) { return `$${n.toFixed(2)}/sf/yr` }
 function fmtRentYr(n: number)  { return n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M/yr` : `$${(n / 1000).toFixed(0)}K/yr` }
 function fmtPct(n: number)   { return `${n.toFixed(1)}%` }
+/** MM/DD/YYYY to a sortable YYYYMMDD string. Empty dates sort first. */
+function dateKey(s: string) { return s ? `${s.slice(6, 10)}${s.slice(0, 2)}${s.slice(3, 5)}` : "" }
 
 const LEASE_STATUS_CLS: Record<Lease["leaseStatus"], string> = {
-  "In Place":  "bg-success/15 text-success",
+  "In Place":  "bg-success/15 text-success-text",
   "Committed": "bg-primary/15 text-primary",
-  "Subleased": "bg-warning/15 text-warning",
+  "Subleased": "bg-warning/15 text-warning-text",
   "Expired":   "bg-muted text-muted-foreground",
 }
 
-const ALL_COLS: ColDef[] = [
-  { key: "leaseStatus", label: "Lease status", defaultVisible: true, render: l => (
-      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", LEASE_STATUS_CLS[l.leaseStatus])}>
-        {l.leaseStatus}
-      </span>
-    )
+const Dash = () => <span className="text-muted-foreground/40">{"-"}</span>
+const Na = () => <span className="text-muted-foreground/40">N/A</span>
+const Muted = ({ children }: { children: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>
+const Num = ({ children, className }: { children: React.ReactNode; className?: string }) => (
+  <span className={cn("block text-right tabular-nums", className)}>{children}</span>
+)
+
+/** Builds one column. Only tenant, asset and spaces take part in the search box, as before. */
+function col(
+  id: string,
+  label: string,
+  accessor: (l: Lease) => string | number,
+  cell: (l: Lease) => React.ReactNode,
+  opts: { right?: boolean; search?: boolean; hidden?: boolean } = {},
+): ColumnDef<Lease> {
+  return {
+    id,
+    accessorFn: accessor,
+    header: ({ column, table }) => (
+      <DataTableColumnHeader column={column} table={table} title={label} className={opts.right ? "justify-end" : undefined} />
+    ),
+    cell: ({ row }) => cell(row.original),
+    enableGlobalFilter: opts.search ?? false,
+    meta: { label },
+  }
+}
+
+const COLUMNS: ColumnDef<Lease>[] = [
+  {
+    ...col("tenant", "Tenant", l => l.tenant.toLowerCase(), l => (
+      <div className="flex items-center gap-2.5">
+        <TenantAvatar name={l.tenant} />
+        <span className="text-sm font-medium text-foreground">{l.tenant}</span>
+      </div>
+    ), { search: true }),
+    enableHiding: false,
+    size: 240,
   },
-  { key: "lcd",               label: "LCD",                         defaultVisible: true,  sortKey: "lcd",  render: l => <span className="text-muted-foreground">{l.lcd}</span> },
-  { key: "lxd",               label: "LXD",                         defaultVisible: true,  sortKey: "lxd",  render: l => <span className="text-muted-foreground">{l.lxd}</span> },
-  { key: "inPlaceBasePsf",    label: "In-place base rent/sf/yr",    defaultVisible: true,  right: true,  sortKey: "baseRent",     render: l => <span className="tabular-nums">{fmtRentPsf(l.baseRent)}</span> },
-  { key: "inPlaceBaseYr",     label: "In-place base rent/yr",       defaultVisible: true,  right: true,  sortKey: "annualRent",   render: l => <span className="tabular-nums">{fmtRentYr(l.annualRent)}</span> },
-  { key: "inPlaceAddlPsf",    label: "In-place additional rent/sf/yr", defaultVisible: true, right: true, render: l => <span className="tabular-nums">{fmtRentPsf(l.additionalRentPsf)}</span> },
-  { key: "inPlaceGrossPsf",   label: "In-place gross rent/sf/yr",   defaultVisible: true,  right: true,  sortKey: "grossRentPsf", render: l => <span className="tabular-nums">{fmtRentPsf(l.grossRentPsf)}</span> },
-  { key: "marketRentPsf",     label: "Market rent/sf/yr",           defaultVisible: false, right: true,  sortKey: "marketRentPsf",render: l => <span className="tabular-nums">{fmtRentPsf(l.marketRentPsf)}</span> },
-  { key: "marketRentYr",      label: "Market rent/yr",              defaultVisible: false, right: true,  render: l => <span className="tabular-nums">{fmtRentYr(l.marketRentPsf * l.sf)}</span> },
-  { key: "rentVsMarket",      label: "Rent vs. market",             defaultVisible: false, right: true,  render: l => {
-      const diff = ((l.baseRent - l.marketRentPsf) / l.marketRentPsf) * 100
-      return <span className={cn("tabular-nums font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff > 0 ? "+" : ""}{diff.toFixed(1)}%</span>
-    }
+  col("asset", "Asset", l => l.asset.toLowerCase(), l => <Muted>{l.asset}</Muted>, { search: true }),
+  col("suite", "Spaces", l => l.suite, l => l.suite, { search: true }),
+  col("sf", "Total lease size", l => l.sf, l => <Num className="font-medium text-foreground">{l.sf.toLocaleString()}</Num>, { right: true }),
+  col("leaseStatus", "Lease status", l => l.leaseStatus, l => (
+    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", LEASE_STATUS_CLS[l.leaseStatus])}>
+      {l.leaseStatus}
+    </span>
+  )),
+  col("lcd", "LCD", l => dateKey(l.lcd), l => <Muted>{l.lcd}</Muted>),
+  col("lxd", "LXD", l => dateKey(l.lxd), l => <Muted>{l.lxd}</Muted>),
+  col("inPlaceBasePsf", "In-place base rent/sf/yr", l => l.baseRent, l => <Num>{fmtRentPsf(l.baseRent)}</Num>, { right: true }),
+  col("inPlaceBaseYr", "In-place base rent/yr", l => l.annualRent, l => <Num>{fmtRentYr(l.annualRent)}</Num>, { right: true }),
+  col("inPlaceAddlPsf", "In-place additional rent/sf/yr", l => l.additionalRentPsf, l => <Num>{fmtRentPsf(l.additionalRentPsf)}</Num>, { right: true }),
+  col("inPlaceGrossPsf", "In-place gross rent/sf/yr", l => l.grossRentPsf, l => <Num>{fmtRentPsf(l.grossRentPsf)}</Num>, { right: true }),
+  col("marketRentPsf", "Market rent/sf/yr", l => l.marketRentPsf, l => <Num>{fmtRentPsf(l.marketRentPsf)}</Num>, { right: true }),
+  col("marketRentYr", "Market rent/yr", l => l.marketRentPsf * l.sf, l => <Num>{fmtRentYr(l.marketRentPsf * l.sf)}</Num>, { right: true }),
+  col("rentVsMarket", "Rent vs. market", l => (l.baseRent - l.marketRentPsf) / l.marketRentPsf, l => {
+    const diff = ((l.baseRent - l.marketRentPsf) / l.marketRentPsf) * 100
+    return <Num className={cn("font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff > 0 ? "+" : ""}{diff.toFixed(1)}%</Num>
+  }, { right: true }),
+  col("renewalStatus", "Renewal status", l => l.renewalStatus, l => l.renewalStatus ? <Muted>{l.renewalStatus}</Muted> : <Dash />),
+  col("salesR12", "Sales (R12)", l => l.salesR12 ?? -1, l => l.salesR12 != null ? <Num>{fmtRentYr(l.salesR12)}</Num> : <Num><Na /></Num>, { right: true }),
+  col("ocr", "Occupancy cost ratio", l => l.ocr ?? -1, l => l.ocr != null ? <Num>{fmtPct(l.ocr)}</Num> : <Num><Na /></Num>, { right: true }),
+  col("lastUpdate", "Last update", l => dateKey(l.lastUpdate), l => <Muted>{l.lastUpdate}</Muted>),
+  col("executionDate", "Execution date", l => dateKey(l.executionDate), l => l.executionDate ? <Muted>{l.executionDate}</Muted> : <Dash />),
+  col("terminationDate", "Termination date", l => dateKey(l.terminationDate), l => l.terminationDate ? <Muted>{l.terminationDate}</Muted> : <Dash />),
+  col("terminationType", "Termination type", l => l.terminationType, l => l.terminationType ? <Muted>{l.terminationType}</Muted> : <Dash />),
+  col("rentReviewDate", "Rent review date", l => dateKey(l.rentReviewDate), l => l.rentReviewDate ? <Muted>{l.rentReviewDate}</Muted> : <Dash />),
+  col("tenantAct", "Tenant act", l => l.tenantAct, l => l.tenantAct ? <Muted>{l.tenantAct}</Muted> : <Dash />),
+  col("passingRentYr", "Passing rent/yr", l => l.passingRentYr, l => <Num>{fmtRentYr(l.passingRentYr)}</Num>, { right: true }),
+  col("passingRentPsf", "Passing rent/sf/yr", l => l.passingRentPsf, l => <Num>{fmtRentPsf(l.passingRentPsf)}</Num>, { right: true }),
+  col("nextRent", "Next rent", l => l.nextRent, l => l.nextRent > 0 ? <Num>{fmtRentPsf(l.nextRent)}</Num> : <Num><Dash /></Num>, { right: true }),
+  {
+    id: "actions",
+    header: () => null,
+    enableSorting: false,
+    enableHiding: false,
+    enableGlobalFilter: false,
+    size: 56,
+    cell: ({ row }) => {
+      const l = row.original
+      return (
+        <div className="flex items-center justify-end">
+          <AgentBtn entity="Lease" label={`${l.tenant} · ${l.suite} · ${l.sf.toLocaleString()} sf · $${l.baseRent}/sf · expires ${l.lxd} · ${l.status}`} />
+        </div>
+      )
+    },
   },
-  { key: "renewalStatus",     label: "Renewal status",              defaultVisible: false, render: l => l.renewalStatus ? <span className="text-muted-foreground">{l.renewalStatus}</span> : <span className="text-muted-foreground/40">—</span> },
-  { key: "salesR12",          label: "Sales (R12)",                 defaultVisible: true,  right: true,  render: l => l.salesR12 != null ? <span className="tabular-nums">{fmtRentYr(l.salesR12)}</span> : <span className="text-muted-foreground/40">N/A</span> },
-  { key: "ocr",               label: "Occupancy cost ratio",        defaultVisible: true,  right: true,  render: l => l.ocr != null ? <span className="tabular-nums">{fmtPct(l.ocr)}</span> : <span className="text-muted-foreground/40">N/A</span> },
-  { key: "lastUpdate",        label: "Last update",                 defaultVisible: true,  sortKey: "lastUpdate", render: l => <span className="text-muted-foreground">{l.lastUpdate}</span> },
-  { key: "executionDate",     label: "Execution date",              defaultVisible: false, render: l => <span className="text-muted-foreground">{l.executionDate || "—"}</span> },
-  { key: "terminationDate",   label: "Termination date",            defaultVisible: false, render: l => l.terminationDate ? <span className="text-muted-foreground">{l.terminationDate}</span> : <span className="text-muted-foreground/40">—</span> },
-  { key: "terminationType",   label: "Termination type",            defaultVisible: false, render: l => l.terminationType ? <span className="text-muted-foreground">{l.terminationType}</span> : <span className="text-muted-foreground/40">—</span> },
-  { key: "rentReviewDate",    label: "Rent review date",            defaultVisible: false, render: l => l.rentReviewDate ? <span className="text-muted-foreground">{l.rentReviewDate}</span> : <span className="text-muted-foreground/40">—</span> },
-  { key: "tenantAct",         label: "Tenant act",                  defaultVisible: false, render: l => l.tenantAct ? <span className="text-muted-foreground">{l.tenantAct}</span> : <span className="text-muted-foreground/40">—</span> },
-  { key: "passingRentYr",     label: "Passing rent/yr",             defaultVisible: false, right: true,  render: l => <span className="tabular-nums">{fmtRentYr(l.passingRentYr)}</span> },
-  { key: "passingRentPsf",    label: "Passing rent/sf/yr",          defaultVisible: false, right: true,  render: l => <span className="tabular-nums">{fmtRentPsf(l.passingRentPsf)}</span> },
-  { key: "nextRent",          label: "Next rent",                   defaultVisible: false, right: true,  render: l => l.nextRent > 0 ? <span className="tabular-nums">{fmtRentPsf(l.nextRent)}</span> : <span className="text-muted-foreground/40">—</span> },
 ]
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+/** Columns that start hidden, as before. */
+const HIDDEN_COLUMNS = [
+  "marketRentPsf", "marketRentYr", "rentVsMarket", "renewalStatus", "executionDate", "terminationDate",
+  "terminationType", "rentReviewDate", "tenantAct", "passingRentYr", "passingRentPsf", "nextRent",
+]
+const INITIAL_VISIBILITY = Object.fromEntries(HIDDEN_COLUMNS.map(id => [id, false]))
 
+// ── Bulk action bar ───────────────────────────────────────────────────────────
 
-// ── Column manager ────────────────────────────────────────────────────────────
-
-function ColumnManager({
-  columns, visible, order, onToggle, onReorder,
-}: {
-  columns: ColDef[]
-  visible: Set<string>
-  order: string[]
-  onToggle: (key: string) => void
-  onReorder: (next: string[]) => void
-}) {
-  const [dragging, setDragging] = React.useState<string | null>(null)
-  const [dragOver, setDragOver] = React.useState<string | null>(null)
-
-  const colMap = Object.fromEntries(columns.map(c => [c.key, c]))
-  const manageable = order.filter(k => colMap[k])
-
-  function onDragStart(k: string) { setDragging(k) }
-  function onDragEnd() { setDragging(null); setDragOver(null) }
-  function onDropItem(targetKey: string) {
-    if (!dragging || dragging === targetKey) return
-    const next = [...order]
-    const from = next.indexOf(dragging)
-    const to   = next.indexOf(targetKey)
-    next.splice(from, 1)
-    next.splice(to, 0, dragging)
-    onReorder(next)
-    setDragging(null); setDragOver(null)
-  }
-
+function BulkBar({ table }: { table: TanTable<Lease> }) {
+  const count = table.getSelectedRowModel().rows.length
+  if (count === 0) return null
   return (
-    <Popover>
-      <PopoverTrigger className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-primary text-primary text-xs font-medium bg-transparent hover:bg-primary/10 transition-colors">
-        <Settings2 className="h-3.5 w-3.5" />
-        Columns
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Drag to reorder</p>
-        <div className="flex flex-col gap-0.5">
-          {manageable.map(k => {
-            const col = colMap[k]
-            const isVisible = visible.has(k)
-            return (
-              <div
-                key={k}
-                draggable
-                onDragStart={() => onDragStart(k)}
-                onDragEnd={onDragEnd}
-                onDragOver={e => { e.preventDefault(); setDragOver(k) }}
-                onDrop={() => onDropItem(k)}
-                className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-grab active:cursor-grabbing select-none",
-                  dragOver === k && dragging !== k ? "bg-primary/10" : "hover:bg-muted/60"
-                )}
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                <span className="flex-1 text-sm text-foreground">{col.label}</span>
-                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onToggle(k)}>
-                  {isVisible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-            )
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
+        {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
+      </Button>
+      <Button variant="outline" size="sm">Export</Button>
+      <Button variant="outline" size="sm">Archive</Button>
+    </div>
   )
 }
 
-// ── Filter / sort setup ───────────────────────────────────────────────────────
+// ── Filter setup ──────────────────────────────────────────────────────────────
 
 const UNIQUE_ASSETS = Array.from(new Set(LEASES.map(l => l.asset)))
 
@@ -233,34 +222,13 @@ const FILTER_DEFS = [
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 10
-
 export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLeaseClick?: (l: Lease) => void; assetContext?: string; allowedAssets?: string[] }) {
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const { sortKey, sortDir, handleSort: _handleSort } = useSortState<SortKey>("tenant")
   const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
-  const [page, setPage] = React.useState(1)
-  const [visibleCols, setVisibleCols] = React.useState<Set<string>>(
-    () => new Set(ALL_COLS.filter(c => c.defaultVisible).map(c => c.key))
-  )
-  const [colOrder, setColOrder] = React.useState<string[]>(() => ALL_COLS.map(c => c.key))
 
-  function handleSort(key: SortKey) { _handleSort(key); setPage(1) }
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)); setPage(1) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)); setPage(1) }
-  function onClearAll() { setActiveFilters({}); setPage(1) }
-
-  function toggleCol(key: string) {
-    setVisibleCols(prev => {
-      const next = new Set(prev)
-      next.has(key) ? next.delete(key) : next.add(key)
-      return next
-    })
-  }
-
-  const colMap = Object.fromEntries(ALL_COLS.map(c => [c.key, c]))
-  const activeCols = colOrder.filter(k => visibleCols.has(k)).map(k => colMap[k]).filter(Boolean)
+  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
+  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
+  function onClearAll() { setActiveFilters({}) }
 
   const filterDefs = React.useMemo(() => {
     if (assetContext) return FILTER_DEFS.filter(f => f.key !== "asset")
@@ -270,31 +238,13 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLe
 
   const filtered = React.useMemo(() => {
     let r = assetContext ? LEASES.filter(l => l.asset === assetContext) : [...LEASES]
-    if (search) {
-      const q = search.toLowerCase()
-      r = r.filter(l => l.tenant.toLowerCase().includes(q) || l.asset.toLowerCase().includes(q) || l.suite.toLowerCase().includes(q))
-    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
       r = r.filter(l => values.includes(String(l[key as keyof Lease])))
     }
-    r.sort((a, b) => {
-      let av: string | number
-      let bv: string | number
-      if (["sf","baseRent","annualRent","remaining","term","marketRentPsf","grossRentPsf"].includes(sortKey)) {
-        av = a[sortKey as keyof Lease] as number; bv = b[sortKey as keyof Lease] as number
-      } else {
-        av = (a[sortKey as keyof Lease] as string).toLowerCase()
-        bv = (b[sortKey as keyof Lease] as string).toLowerCase()
-      }
-      const cmp = av < bv ? -1 : av > bv ? 1 : 0
-      return sortDir === "asc" ? cmp : -cmp
-    })
+    if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [search, activeFilters, sortKey, sortDir])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  }, [assetContext, activeFilters, search])
 
   const totalLeases  = filtered.length
   const leasedSf     = filtered.filter(l => l.status !== "Expired").reduce((a, l) => a + l.sf, 0)
@@ -309,33 +259,14 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLe
     { label: "Expiring (12mo)", value: String(expiring12mo), trend: expiring12mo > 0 ? "down" as const : undefined },
   ]
 
-  const allOnPage = paginated.length > 0 && paginated.every(l => selected.has(l.id))
-  function toggleAll() {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (allOnPage) { paginated.forEach(l => next.delete(l.id)) }
-      else { paginated.forEach(l => next.add(l.id)) }
-      return next
-    })
-  }
-  function toggleRow(id: string) {
-    setSelected(prev => {
-      const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
-      return next
-    })
-  }
-
-  const totalCols = 4 + activeCols.length + 1 + 1 // fixed + active + agent btn + checkbox
-
   return (
     <div className="space-y-4">
       {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} visibleCount={3} />
+        <FilterBar search={search} onSearchChange={setSearch} filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} visibleCount={3} />
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-sm font-medium" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
               <ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -350,7 +281,7 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLe
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" className="h-8 gap-1.5 text-sm font-medium">
+          <Button>
             <Plus className="h-3.5 w-3.5" />Add lease
           </Button>
         </div>
@@ -359,98 +290,23 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLe
       <KpiBar kpis={kpis} />
 
       <div className={cardBase}>
-        {/* Selection bar */}
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" className="flex items-center gap-1.5 text-sm font-medium" onClick={() => setSelected(new Set())}>
-              <span>{selected.size} selected</span>
-              <X className="h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Export</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs">Archive</Button>
-          </div>
-        )}
-
-        {/* Search + columns inside card */}
-        <div className={cn("flex items-center gap-2 mb-4", selected.size > 0 && "hidden")}>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search leases…" className="pl-8 h-8 text-sm w-44" />
-          </div>
-          <div className="ml-auto">
-            <ColumnManager columns={ALL_COLS} visible={visibleCols} order={colOrder} onToggle={toggleCol} onReorder={setColOrder} />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <Table className="border-collapse">
-            <TableHeader>
-              <TableRow className="border-b-2 border-border/60 hover:bg-transparent">
-                <th className="pb-2 pt-0 w-8 pr-2 text-left">
-                  <Checkbox checked={allOnPage} onCheckedChange={toggleAll} className="h-3.5 w-3.5" />
-                </th>
-                <SortableHead col="tenant" sortKey={sortKey} sortDir={sortDir} onSort={handleSort}>Tenant</SortableHead>
-                <SortableHead col="asset"  sortKey={sortKey} sortDir={sortDir} onSort={handleSort}>Asset</SortableHead>
-                <SortableHead col="suite"  sortKey={sortKey} sortDir={sortDir} onSort={handleSort}>Spaces</SortableHead>
-                <SortableHead col="sf"     sortKey={sortKey} sortDir={sortDir} onSort={handleSort} right>Total lease size</SortableHead>
-                {activeCols.map(col => (
-                  col.sortKey
-                    ? <SortableHead key={col.key} col={col.sortKey} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} right={col.right}>{col.label}</SortableHead>
-                    : <TableHead key={col.key} className={cn("pb-2 pt-0 text-[10px] font-medium uppercase tracking-widest text-foreground/50 whitespace-nowrap", col.right && "text-right")}>{col.label}</TableHead>
-                ))}
-                <TableHead className="pb-2 pt-0 w-8" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={totalCols} className="py-10 text-center text-sm text-muted-foreground">No leases match your filters.</TableCell>
-                </TableRow>
-              )}
-              {paginated.map((l, i) => (
-                <TableRow
-                  key={l.id}
-                  className={cn("transition-colors", onLeaseClick ? "cursor-pointer hover:bg-muted/60" : "hover:bg-muted/40", i > 0 ? "border-t border-border/40" : "border-0", l.status === "Expired" && "opacity-60", selected.has(l.id) && "bg-primary/5")}
-                  onClick={() => onLeaseClick?.(l)}
-                >
-                  <td className="py-3 pr-2 w-8" onClick={e => e.stopPropagation()}>
-                    <Checkbox checked={selected.has(l.id)} onCheckedChange={() => toggleRow(l.id)} className="h-3.5 w-3.5" />
-                  </td>
-                  <TableCell className="py-2.5 whitespace-nowrap">
-                    <div className="flex items-center gap-2.5">
-                      <TenantAvatar name={l.tenant} />
-                      <span className="text-sm font-medium text-foreground">{l.tenant}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-2.5 text-sm text-muted-foreground whitespace-nowrap">{l.asset}</TableCell>
-                  <TableCell className="py-2.5 text-sm text-foreground whitespace-nowrap">{l.suite}</TableCell>
-                  <TableCell className="py-2.5 text-right text-sm font-medium text-foreground whitespace-nowrap tabular-nums">{l.sf.toLocaleString()}</TableCell>
-                  {activeCols.map(col => (
-                    <TableCell key={col.key} className={cn("py-2.5 text-sm whitespace-nowrap", col.right && "text-right")}>
-                      {col.render(l)}
-                    </TableCell>
-                  ))}
-                  <TableCell className="py-2.5 pl-2">
-                    <AgentBtn entity="Lease" label={`${l.tenant} · ${l.suite} · ${l.sf.toLocaleString()} sf · $${l.baseRent}/sf · expires ${l.lxd} · ${l.status}`} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/40">
-          <span className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "0 leases" : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <Button key={p} variant={p === page ? "default" : "outline"} size="sm" className="h-7 w-7 p-0 text-xs" onClick={() => setPage(p)}>{p}</Button>
-            ))}
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
-          </div>
-        </div>
+        <DataTable
+          data={{
+            columns: COLUMNS,
+            rows: filtered,
+            getRowId: l => l.id,
+            initialSorting: [{ id: "tenant", desc: false }],
+            initialState: { columnVisibility: INITIAL_VISIBILITY },
+            pageSize: 10,
+            pageSizeOptions: [10, 25, 50],
+            emptyMessage: "No leases match your filters.",
+            features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false },
+          }}
+          onRowClick={onLeaseClick}
+          isRowClickable={() => Boolean(onLeaseClick)}
+          getRowLabel={l => `Open lease for ${l.tenant}, ${l.suite}`}
+          toolbar={table => <BulkBar table={table} />}
+        />
       </div>
     </div>
   )

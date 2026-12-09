@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -74,9 +74,9 @@ const STEP_ICON: Record<StepStatus, { icon: React.ElementType; cls: string; labe
 
 const STATUS_COPY: Record<ApprovalStatus, { title: string; icon: React.ElementType; cls: string; tag: string }> = {
   draft:    { title: "Draft",            icon: Pencil,       cls: "text-muted-foreground", tag: "border-border bg-muted text-muted-foreground hover:bg-muted/70 hover:text-muted-foreground" },
-  pending:  { title: "Pending approval", icon: Clock,        cls: "text-warning",          tag: "border-warning/30 bg-warning/10 text-warning hover:bg-warning/15 hover:text-warning" },
-  approved: { title: "Approved",         icon: CheckCircle2, cls: "text-success",          tag: "border-success/30 bg-success/10 text-success hover:bg-success/15 hover:text-success" },
-  rejected: { title: "Rejected",         icon: XCircle,      cls: "text-destructive",      tag: "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive" },
+  pending:  { title: "Pending approval", icon: Clock,        cls: "text-warning",          tag: "border-warning/30 bg-warning/10 text-warning-text hover:bg-warning/15 hover:text-warning" },
+  approved: { title: "Approved",         icon: CheckCircle2, cls: "text-success",          tag: "border-success/30 bg-success/10 text-success-text hover:bg-success/15 hover:text-success" },
+  rejected: { title: "Rejected",         icon: XCircle,      cls: "text-destructive",      tag: "border-destructive/30 bg-destructive/10 text-destructive-text hover:bg-destructive/15 hover:text-destructive" },
 }
 
 const makeSteps = (ids: string[]): ApprovalStep[] => ids.map((id, i) => ({ id: `${id}-${i}`, approver: person(id), status: "queued" }))

@@ -1,13 +1,18 @@
+// Prototype adapter: keeps the existing `KpiBar` call sites (`kpis` array) and renders them with
+// the design system's `Kpi` and `KpiGroup`. Responsive hiding (`cellClassName`) is dropped because
+// the group already reflows by its own width.
 import * as React from "react"
-import { cn, cardBase } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { Card } from "@/components/ui/card"
+import { Kpi as DsKpi, KpiGroup } from "@/components/ui/kpi"
 
 export interface Kpi {
   label: string
   value: string
   valueNode?: React.ReactNode
   subtitle?: string
-  subtitleNode?: React.ReactNode
   trend?: "up" | "down"
+  /** Ignored. Kept so existing call sites compile; the group reflows by container width. */
   cellClassName?: string
   onClick?: () => void
 }
@@ -17,35 +22,44 @@ interface KpiBarProps {
   className?: string
 }
 
-const KpiBar = React.forwardRef<HTMLDivElement, KpiBarProps>(
-  ({ kpis, className }, ref) => (
-    <div ref={ref} className={cn(cardBase, "flex flex-wrap divide-x divide-border/60 !p-0 overflow-hidden", className)}>
+// The design-system group caps five and six KPIs at three columns. On wide containers let them
+// run in one row, keeping each column at least 9rem wide. Full class names so Tailwind finds them.
+const ONE_ROW: Record<number, string> = {
+  5: "@3xl:grid-cols-5",
+  6: "@4xl:grid-cols-6",
+  7: "@5xl:grid-cols-7",
+  8: "@6xl:grid-cols-8",
+}
+
+const KpiBar = ({ kpis, className }: KpiBarProps) => (
+  <Card className={cn("gap-0 py-0", className)}>
+    <KpiGroup className={ONE_ROW[kpis.length]}>
       {kpis.map((kpi) => (
-        <div key={kpi.label} className={cn("flex-1 min-w-[120px] px-5 py-3 transition-colors", kpi.onClick && "cursor-pointer", kpi.cellClassName, kpi.onClick && !kpi.cellClassName && "hover:bg-muted/40", kpi.onClick && kpi.cellClassName && "hover:brightness-95")} onClick={kpi.onClick} role={kpi.onClick ? "button" : undefined} tabIndex={kpi.onClick ? 0 : undefined} onKeyDown={kpi.onClick ? e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); kpi.onClick?.() } } : undefined}>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">
-            {kpi.label}
-          </p>
-          {kpi.valueNode ? (
-            <div className="mt-0.5">{kpi.valueNode}</div>
-          ) : (
-            <p className="text-xl font-medium text-foreground">{kpi.value}</p>
-          )}
-          {kpi.subtitleNode ? (
-            <div className="mt-1">{kpi.subtitleNode}</div>
-          ) : kpi.subtitle ? (
-            <p className={cn(
-              "text-xs font-medium mt-1",
-              kpi.trend === "up" ? "text-success" : kpi.trend === "down" ? "text-destructive" : "text-muted-foreground"
-            )}>
-              {kpi.subtitle}
-            </p>
-          ) : null}
-        </div>
+        <DsKpi
+          key={kpi.label}
+          label={kpi.label}
+          value={kpi.valueNode ?? kpi.value}
+          subtext={kpi.subtitle}
+          tone={kpi.trend === "up" ? "success" : kpi.trend === "down" ? "destructive" : undefined}
+          {...(kpi.onClick
+            ? {
+                role: "button",
+                tabIndex: 0,
+                className: "cursor-pointer hover:bg-muted/40",
+                onClick: kpi.onClick,
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault()
+                    kpi.onClick?.()
+                  }
+                },
+              }
+            : {})}
+        />
       ))}
-    </div>
-  )
+    </KpiGroup>
+  </Card>
 )
-KpiBar.displayName = "KpiBar"
 
 export { KpiBar }
 export type { KpiBarProps }

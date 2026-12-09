@@ -9,8 +9,8 @@ import type { Lease } from "@/components/leases-page"
 export type LeaseStatus = "Active" | "Expiring soon" | "Expired" | "Pending"
 
 const LEASE_STATUS_CONFIG: Record<LeaseStatus, { cls: string; dot: string }> = {
-  "Active":        { cls: "text-success bg-success/10 border-success/20",         dot: "bg-success" },
-  "Expiring soon": { cls: "text-warning bg-warning/10 border-warning/20",         dot: "bg-warning" },
+  "Active":        { cls: "text-success-text bg-success/10 border-success/20",         dot: "bg-success" },
+  "Expiring soon": { cls: "text-warning-text bg-warning/10 border-warning/20",         dot: "bg-warning" },
   "Expired":       { cls: "text-muted-foreground bg-muted border-border",         dot: "bg-muted-foreground" },
   "Pending":       { cls: "text-primary bg-primary/10 border-primary/20",         dot: "bg-primary" },
 }
