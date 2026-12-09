@@ -63,8 +63,16 @@ export function SpaceStatusBadge({ status, onChange }: { status: SpaceStatus; on
 interface SpaceDetailPageProps {
   space: SpaceRef
   onBack?: () => void
+  status?: SpaceStatus
+  onStatusChange?: (s: SpaceStatus) => void
 }
 
-export function SpaceDetailPage({ space }: SpaceDetailPageProps) {
-  return <SpaceProfile spaceRef={space} className="flex-1" />
+export function SpaceDetailPage({ space, status, onStatusChange }: SpaceDetailPageProps) {
+  return (
+    <SpaceProfile
+      spaceRef={space}
+      className="flex-1"
+      statusControl={status && onStatusChange ? <SpaceStatusBadge status={status} onChange={onStatusChange} /> : undefined}
+    />
+  )
 }

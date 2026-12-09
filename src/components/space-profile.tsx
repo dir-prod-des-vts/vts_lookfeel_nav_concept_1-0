@@ -162,7 +162,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; className?: string }) {
+export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef: SpaceRef; className?: string; statusControl?: React.ReactNode }) {
   const { space, floor } = React.useMemo(() => findSpace(spaceRef), [spaceRef])
   const t = React.useMemo(() => buildTables(space), [space])
   const occupied = Boolean(space.tenant)
@@ -191,6 +191,7 @@ export function SpaceProfile({ spaceRef, className }: { spaceRef: SpaceRef; clas
       {/* Status and actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
+          {statusControl}
           {space.listed && <Badge variant="outline">Listed</Badge>}
           {space.sublease && <Badge variant="outline">Sublease</Badge>}
           {space.committedLease && <Badge variant="outline">Committed lease</Badge>}
