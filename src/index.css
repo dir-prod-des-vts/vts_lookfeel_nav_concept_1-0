@@ -10,7 +10,7 @@
 @custom-variant aria-disabled (&:is([aria-disabled="true"], [data-disabled]));
 
 /* The data table builds these class names in code (column widths, pinned offsets). */
-@source inline("w-{2..200..2}");
+@source inline("{w,min-w,max-w}-{2..200..2}");
 @source inline("{start,end}-{0..400..2}");
 
 /* ── VTS Theme ────────────────────────────────────────────────────────────── */

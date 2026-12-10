@@ -6,7 +6,6 @@ import {
 import type { Table as TanTable } from "@tanstack/react-table"
 import { cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
-import { KpiBar } from "@/components/kpi-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -542,14 +541,6 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
   // The list header names the one list being filtered, or all requirements.
   const activeList = activeFilters.listId?.length === 1 ? lists.find(l => l.id === activeFilters.listId[0]) ?? null : null
 
-  const open = filtered.filter(r => !["complete", "inactive"].includes(r.status))
-  const kpis = [
-    { label: "Requirements", value: String(filtered.length) },
-    { label: "Open", value: String(open.length), subtitle: "Not complete or inactive" },
-    { label: "Hot", value: String(filtered.filter(r => r.status === "hot").length) },
-    { label: "Under offer", value: String(filtered.filter(r => r.status === "under_offer").length) },
-  ]
-
   function confirmAddToList(listId: string, newName?: string) {
     const ids = addToList ?? []
     let target = listId
@@ -592,8 +583,6 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
           <Button onClick={onAddRequirement}><Plus className="h-3.5 w-3.5" />Add requirement</Button>
         </div>
       </div>
-
-      <KpiBar kpis={kpis} />
 
       <div className={cardBase}>
         <DataTable

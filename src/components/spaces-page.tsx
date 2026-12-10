@@ -5,13 +5,14 @@ import { getSpaceEncumbranceCount } from "@/components/deal-profile"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
-import { FileText, Download, FileType2, FileSpreadsheet, ChevronDown } from "lucide-react"
+import { FileText, Download, FileType2, FileSpreadsheet, ChevronDown, Plus } from "lucide-react"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { AgentBtn } from "@/components/agent-btn"
 import { KpiBar } from "@/components/kpi-bar"
+import { LEASES, type Lease } from "@/components/leases-page"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -96,6 +97,8 @@ const STATUS_CLS: Record<SpaceStatus, string> = {
   Archived:    "bg-muted/60 text-muted-foreground/60",
 }
 
+const STATUS_LABEL: Record<SpaceStatus, string> = { Available: "Available", Unavailable: "Not available", Archived: "Archived" }
+
 const LISTING_CLS: Record<ListingStatus, string> = {
   Active:   "bg-primary/10 text-primary",
   Draft:    "bg-warning/10 text-warning-text",
@@ -103,7 +106,7 @@ const LISTING_CLS: Record<ListingStatus, string> = {
 }
 
 function Dash() {
-  return <span className="text-muted-foreground/40">-</span>
+  return <span className="text-muted-foreground/40">—</span>
 }
 
 function NumCell({ children }: { children: React.ReactNode }) {
@@ -120,16 +123,40 @@ function numHeader(title: string): ColumnDef<Space>["header"] {
 
 // ── Columns ───────────────────────────────────────────────────────────────────
 
+/** The lease in place on an unavailable space, matched on asset and suite as the Leases page lists it. */
+function leaseOf(s: Space): Lease | undefined {
+  if (s.status !== "Unavailable") return undefined
+  const suite = s.space.replace(/^Suite /, "")
+  return LEASES.find(l => l.asset === s.asset && (l.suite === suite || l.suite === s.space))
+}
+
+function lcol(
+  id: string,
+  label: string,
+  value: (l: Lease) => string | number,
+  opts: { right?: boolean; money?: boolean } = {},
+): ColumnDef<Space> {
+  const header = opts.right ? numHeader(label) : textHeader(label)
+  return {
+    id,
+    accessorFn: s => { const l = leaseOf(s); return l ? value(l) : "" },
+    header,
+    cell: ({ row }) => {
+      const l = leaseOf(row.original)
+      const v = l ? value(l) : ""
+      if (v === "" || v == null) return opts.right ? <NumCell><Dash /></NumCell> : <Dash />
+      const text = opts.money && typeof v === "number" ? `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : String(v)
+      return opts.right ? <NumCell>{text}</NumCell> : <span className="text-muted-foreground whitespace-nowrap">{text}</span>
+    },
+    meta: { label },
+  }
+}
+
 const ALL_COLUMNS: ColumnDef<Space>[] = [
   {
-    id: "asset", accessorFn: s => s.asset, header: textHeader("Asset"),
+    id: "asset", accessorFn: s => s.asset, header: textHeader("Property"),
     cell: ({ row }) => <span className="font-medium text-foreground whitespace-nowrap">{row.original.asset}</span>,
-    meta: { label: "Asset" },
-  },
-  {
-    id: "status", accessorFn: s => s.status, header: textHeader("Status"),
-    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status]}>{row.original.status}</Badge>,
-    meta: { label: "Status" },
+    meta: { label: "Property" },
   },
   {
     id: "floor", accessorFn: s => s.floorNum, header: textHeader("Floor"),
@@ -137,34 +164,69 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Floor" },
   },
   {
-    id: "space", accessorFn: s => s.space, header: textHeader("Space"),
-    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.space}</span>,
-    meta: { label: "Space" },
+    id: "space", accessorFn: s => s.space, header: textHeader("Unit"),
+    cell: ({ row }) => (
+      <span className="inline-flex items-center gap-2 whitespace-nowrap">
+        {row.original.space}
+        {row.original.status === "Archived" && <Badge variant="secondary" className={STATUS_CLS.Archived}>Archived</Badge>}
+      </span>
+    ),
+    meta: { label: "Unit" },
   },
   {
-    id: "sf", accessorFn: s => s.sf, header: numHeader("Size"),
+    id: "status", accessorFn: s => s.status, header: textHeader("Status"),
+    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status]}>{STATUS_LABEL[row.original.status]}</Badge>,
+    meta: { label: "Status" },
+  },
+  {
+    id: "sf", accessorFn: s => s.sf, header: numHeader("Area"),
     cell: ({ row }) => <NumCell><span className="font-medium whitespace-nowrap">{fmtSf(row.original.sf)}</span></NumCell>,
-    meta: { label: "Size" },
+    meta: { label: "Area" },
   },
   {
-    id: "listingSf", accessorFn: s => s.listingSf ?? 0, header: numHeader("Listing size"),
+    id: "listingSf", accessorFn: s => s.listingSf ?? 0, header: numHeader("Listing area"),
     cell: ({ row }) => <NumCell>{row.original.listingSf ? fmtSf(row.original.listingSf) : <Dash />}</NumCell>,
-    meta: { label: "Listing size" },
+    meta: { label: "Listing area" },
   },
-  {
-    id: "availability", accessorFn: s => s.availability, header: textHeader("Availability"),
-    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.availability}</span>,
-    meta: { label: "Availability" },
-  },
+  lcol("tenant", "Tenant", l => l.tenant),
+  lcol("lcd", "LCD", l => l.lcd),
+  lcol("lxd", "LXD", l => l.lxd),
   {
     id: "listingStatus", accessorFn: s => s.listingStatus, header: textHeader("Listing status"),
     cell: ({ row }) => <Badge variant="secondary" className={LISTING_CLS[row.original.listingStatus]}>{row.original.listingStatus}</Badge>,
     meta: { label: "Listing status" },
   },
   {
-    id: "onMarketDate", accessorFn: s => s.onMarketDate, header: textHeader("On market date"),
+    id: "onMarketDate", accessorFn: s => s.onMarketDate, header: textHeader("Listing on market date"),
     cell: ({ row }) => <span className="text-muted-foreground whitespace-nowrap">{row.original.onMarketDate}</span>,
-    meta: { label: "On market date" },
+    meta: { label: "Listing on market date" },
+  },
+  lcol("executionDate", "Execution date", l => l.executionDate),
+  lcol("breakDate", "Break date", l => l.terminationDate),
+  lcol("breakType", "Break type", l => l.terminationType),
+  lcol("rentReviewDate", "Rent review date", l => l.rentReviewDate),
+  lcol("tenantAct", "Tenant act", l => l.tenantAct),
+  lcol("inPlaceBase", "In-place base rent/size/yr", l => l.baseRent, { right: true, money: true }),
+  lcol("annualRent", "Annual rent", l => l.annualRent, { right: true, money: true }),
+  lcol("inPlaceGross", "In-place gross rent/size/yr", l => l.grossRentPsf, { right: true, money: true }),
+  lcol("expiringBase", "Expiring base rent/size/yr", l => l.baseRent, { right: true, money: true }),
+  lcol("marketRentPsf", "Market rent/size/yr", l => l.marketRentPsf, { right: true, money: true }),
+  lcol("marketRent", "Market rent", l => l.marketRentPsf * l.sf, { right: true, money: true }),
+  {
+    id: "rentVsMarket", accessorFn: s => { const l = leaseOf(s); return l ? (l.baseRent - l.marketRentPsf) / l.marketRentPsf : 0 },
+    header: numHeader("Rent vs. market"),
+    cell: ({ row }) => {
+      const l = leaseOf(row.original)
+      if (!l) return <NumCell><Dash /></NumCell>
+      const diff = ((l.baseRent - l.marketRentPsf) / l.marketRentPsf) * 100
+      return <NumCell><span className={cn("font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff > 0 ? "+" : ""}{diff.toFixed(1)}%</span></NumCell>
+    },
+    meta: { label: "Rent vs. market" },
+  },
+  {
+    id: "availability", accessorFn: s => s.availability, header: textHeader("Availability"),
+    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.availability}</span>,
+    meta: { label: "Availability" },
   },
   {
     id: "askingRent", accessorFn: s => s.askingRent ?? 0, header: numHeader("Asking rent"),
@@ -185,7 +247,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Condition" },
   },
   {
-    id: "days", accessorFn: s => s.days, header: numHeader("Days"),
+    id: "days", accessorFn: s => s.days, header: numHeader("Days on market"),
     cell: ({ row }) => {
       const days = row.original.days
       return (
@@ -196,17 +258,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
         </NumCell>
       )
     },
-    meta: { label: "Days" },
-  },
-  {
-    id: "encumbrances", accessorFn: s => getSpaceEncumbranceCount(s.id), header: textHeader("Encumbrances"),
-    cell: ({ row }) => {
-      const count = getSpaceEncumbranceCount(row.original.id)
-      return count === 0
-        ? <Dash />
-        : <Badge variant="destructive" className="min-w-6 tabular-nums">{count}</Badge>
-    },
-    meta: { label: "Encumbrances" },
+    meta: { label: "Days on market" },
   },
   {
     id: "docs", accessorFn: s => s.docs, header: numHeader("Docs"), enableSorting: false,
@@ -230,6 +282,16 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Archived date" },
   },
   {
+    id: "encumbrances", accessorFn: s => getSpaceEncumbranceCount(s.id), header: textHeader("Encumbrances"),
+    cell: ({ row }) => {
+      const count = getSpaceEncumbranceCount(row.original.id)
+      return count === 0
+        ? <Dash />
+        : <Badge variant="destructive" className="min-w-6 tabular-nums">{count}</Badge>
+    },
+    meta: { label: "Encumbrances" },
+  },
+  {
     id: "actions", header: () => null, enableSorting: false, enableHiding: false, size: 48,
     cell: ({ row }) => {
       const s = row.original
@@ -244,7 +306,47 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
 
 const COLUMNS_NO_ASSET = ALL_COLUMNS.filter(c => c.id !== "asset")
 
-const INITIAL_VISIBILITY = { listingSf: false, listingStatus: false, onMarketDate: false, archivedDate: false }
+// ── Views: the same four options as the VTS app tabs, each with its own default columns ───
+
+type View = "available" | "not_available" | "all" | "archived"
+
+const VIEWS: { value: View; label: string }[] = [
+  { value: "available", label: "Available" },
+  { value: "not_available", label: "Not available" },
+  { value: "all", label: "All spaces" },
+  { value: "archived", label: "Archived" },
+]
+
+const VIEW_STATUSES: Record<View, SpaceStatus[]> = {
+  available: ["Available"],
+  not_available: ["Unavailable"],
+  all: ["Available", "Unavailable"],
+  archived: ["Archived"],
+}
+
+const LEASE_COLUMNS = [
+  "tenant", "lcd", "lxd", "executionDate", "breakDate", "breakType", "rentReviewDate", "tenantAct",
+  "inPlaceBase", "annualRent", "inPlaceGross", "expiringBase", "marketRentPsf", "marketRent", "rentVsMarket",
+]
+const LISTING_COLUMNS = ["availability", "askingRent", "term", "condition", "days", "docs"]
+
+/** Columns that are on for a view; everything else starts hidden but stays in the column menu. */
+function viewVisibility(view: View): Record<string, boolean> {
+  const on = new Set(["asset", "floor", "space", "status", "sf", "listingSf"])
+  if (view === "available") [...LISTING_COLUMNS, "listingStatus"].forEach(id => on.add(id))
+  if (view === "not_available" || view === "all") [...LEASE_COLUMNS, "listingStatus"].forEach(id => on.add(id))
+  if (view === "archived") [...LISTING_COLUMNS.filter(id => id !== "term"), "archivedDate"].forEach(id => on.add(id))
+  const all = ALL_COLUMNS.map(c => c.id as string).filter(id => id !== "actions")
+  return Object.fromEntries(all.map(id => [id, on.has(id)]))
+}
+
+/** Listing status sits after availability in the available view and after LXD in the leased views. */
+function viewOrder(view: View): string[] {
+  const rest = ALL_COLUMNS.map(c => c.id as string).filter(id => id !== "listingStatus")
+  const after = view === "available" ? "availability" : "lxd"
+  const i = rest.indexOf(after)
+  return [...rest.slice(0, i + 1), "listingStatus", ...rest.slice(i + 1)]
+}
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
@@ -253,7 +355,7 @@ const FLOORS_SORTED = Array.from(new Set(SPACES.map(s => s.floor))).sort((a, b) 
 )
 
 const BASE_FILTER_DEFS = [
-  { key: "status",        label: "Status",          options: (["Available","Unavailable","Archived"] as SpaceStatus[]).map(v => ({ label: v, value: v })) },
+  { key: "view",          label: "Status",          options: VIEWS.map(v => ({ label: v.label, value: v.value })) },
   { key: "listingStatus", label: "Listing status",  options: (["Active","Draft","Inactive"] as ListingStatus[]).map(v => ({ label: v, value: v })) },
   { key: "condition",     label: "Condition",       options: (["As-Is","Pre-Built","Warm Shell","Cold Dark Shell"] as Condition[]).map(v => ({ label: v, value: v })) },
   { key: "floor",         label: "Floor",           options: FLOORS_SORTED.map(f => ({ label: f, value: f })) },
@@ -263,22 +365,29 @@ const BASE_FILTER_DEFS = [
 
 interface AssetRef { id: string; name: string }
 
+/** The portfolio metrics VTS shows above the spaces list: area, occupancy, vacancy, available, lease roll and sublease. */
 function SpacesKpi({ spaces }: { spaces: Space[] }) {
-  const avail   = spaces.filter(s => s.status === "Available")
-  const totalSf = avail.reduce((a, s) => a + s.sf, 0)
-  const activeListings = avail.filter(s => s.listingStatus === "Active").length
-  const withRent = avail.filter(s => s.askingRent !== null)
-  const avgRent  = withRent.length ? withRent.reduce((a, s) => a + (s.askingRent ?? 0), 0) / withRent.length : 0
-  const avgDays  = avail.length ? Math.round(avail.reduce((a, s) => a + s.days, 0) / avail.length) : 0
-  const immediate = avail.filter(s => s.availability === "Immediate").length
-
+  const live = spaces.filter(s => s.status !== "Archived")
+  const area = live.reduce((a, s) => a + s.sf, 0)
+  const pct = (n: number) => (area ? `${((n / area) * 100).toFixed(1)}%` : "—")
+  const leasedSpaces = live.filter(s => s.status === "Unavailable")
+  const leased = leasedSpaces.reduce((a, s) => a + s.sf, 0)
+  const available = live.filter(s => s.status === "Available").reduce((a, s) => a + s.sf, 0)
+  const vacant = area - leased
+  const horizon = new Date(); horizon.setFullYear(horizon.getFullYear() + 1)
+  const leases = leasedSpaces.map(leaseOf).filter((l): l is Lease => !!l)
+  const roll = leases.filter(l => new Date(l.lxd) <= horizon).reduce((a, l) => a + l.sf, 0)
+  const subleased = leases.filter(l => l.type === "Sublease").reduce((a, l) => a + l.sf, 0)
   return (
     <KpiBar kpis={[
-      { label: "Available spaces",   value: String(avail.length),        subtitle: `${immediate} immediate` },
-      { label: "Available SF",       value: fmtSf(totalSf),              subtitle: "total available" },
-      { label: "Active listings",    value: String(activeListings),      subtitle: `of ${avail.length} available`, trend: activeListings / (avail.length || 1) >= 0.7 ? "up" : "down" },
-      { label: "Avg asking rent",    value: `$${avgRent.toFixed(0)}/sf`, subtitle: "active listings", trend: avgRent >= 65 ? "up" : "down" },
-      { label: "Avg days on market", value: String(avgDays),             subtitle: "available spaces" },
+      { label: "Area",                 value: fmtSf(area),   subtitle: `${live.length} spaces` },
+      { label: "Leased occupancy",     value: pct(leased),   subtitle: fmtSf(leased) },
+      { label: "Physical occupancy",   value: pct(leased),   subtitle: fmtSf(leased) },
+      { label: "Physical vacancy",     value: pct(vacant),   subtitle: fmtSf(vacant) },
+      { label: "Total available",      value: pct(available), subtitle: fmtSf(available) },
+      { label: "Lease roll",           value: pct(roll),     subtitle: fmtSf(roll) },
+      { label: "Subleased area",       value: pct(subleased), subtitle: fmtSf(subleased) },
+      { label: "Sublease available",   value: "—",           subtitle: "none listed" },
     ]} />
   )
 }
@@ -286,7 +395,17 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
 export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSpaceClick?: (s: Space) => void }) {
   const isMultiAsset = (assets?.length ?? 0) > 1
   const [search, setSearch] = React.useState("")
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
+  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ view: ["available"] })
+
+  // The status filter picks which spaces show and which columns start on. Nothing picked is the same as All.
+  const selectedViews = (activeFilters.view ?? []) as View[]
+  const statuses = React.useMemo(
+    () => selectedViews.length ? Array.from(new Set(selectedViews.flatMap(v => VIEW_STATUSES[v]))) : VIEW_STATUSES.all,
+    [selectedViews],
+  )
+  const view: View = statuses.length === 1
+    ? (statuses[0] === "Available" ? "available" : statuses[0] === "Archived" ? "archived" : "not_available")
+    : "all"
 
   // When switching between single/multi-asset view, reset asset filter
   React.useEffect(() => {
@@ -296,26 +415,31 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
   const FILTER_DEFS = React.useMemo(() => {
     if (!isMultiAsset || !assets?.length) return BASE_FILTER_DEFS
     const assetFilter = { key: "asset", label: "Asset", options: assets.map(a => ({ label: a.name, value: a.name })) }
-    return [assetFilter, ...BASE_FILTER_DEFS]
+    return [BASE_FILTER_DEFS[0], assetFilter, ...BASE_FILTER_DEFS.slice(1)]
   }, [isMultiAsset, assets])
 
   function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
   function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
   function onClearAll() { setActiveFilters({}) }
 
+  const kpiSpaces = React.useMemo(
+    () => (isMultiAsset ? SPACES : SPACES.filter(s => !assets?.length || assets.some(a => a.name === s.asset))),
+    [isMultiAsset, assets],
+  )
+
   const filtered = React.useMemo(() => {
-    let r = isMultiAsset ? [...SPACES] : [...SPACES].filter(s => !assets?.length || assets.some(a => a.name === s.asset))
+    let r = (isMultiAsset ? [...SPACES] : [...SPACES].filter(s => !assets?.length || assets.some(a => a.name === s.asset)))
+      .filter(s => statuses.includes(s.status))
     for (const [key, values] of Object.entries(activeFilters)) {
-      if (!values.length) continue
+      if (!values.length || key === "view") continue
       r = r.filter(s => values.includes(String(s[key as keyof Space])))
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [activeFilters, isMultiAsset, assets, search])
+  }, [activeFilters, isMultiAsset, assets, search, statuses])
 
   return (
     <div className="space-y-4">
-      {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
         <FilterBar search={search} onSearchChange={setSearch}
           filters={FILTER_DEFS}
@@ -338,13 +462,24 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {view !== "archived" && (
+            <Button variant="outline">
+              <Plus className="h-3.5 w-3.5" />Add scenario
+            </Button>
+          )}
+          {view !== "archived" && (
+            <Button>
+              <Plus className="h-3.5 w-3.5" />Add space
+            </Button>
+          )}
         </div>
       </div>
 
-      <SpacesKpi spaces={filtered} />
+      <SpacesKpi spaces={kpiSpaces} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable
+          key={view}
           data={{
             columns: isMultiAsset ? ALL_COLUMNS : COLUMNS_NO_ASSET,
             rows: filtered,
@@ -354,7 +489,7 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No spaces match your filters.",
             features: { globalFilter: false, columnFilters: false, columnOrdering: true },
-            initialState: { columnVisibility: INITIAL_VISIBILITY },
+            initialState: { columnVisibility: viewVisibility(view), columnOrder: viewOrder(view) },
           }}
           onRowClick={onSpaceClick}
           getRowLabel={s => `Open ${s.space} on ${s.floor}`}

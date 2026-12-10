@@ -586,7 +586,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
       {/* Deals table */}
       <div className={cn(card, "min-w-0 overflow-hidden")}>
         <StageTabs deals={stageTabDeals} selected={selectedStages} onSelect={st => setActiveFilters(prev => (st ? { ...prev, stage: [st] } : clearFilterKey(prev, "stage")))} />
-        <DealsTable deals={filtered} onDealClick={onDealClick} onEdit={d => setForm({ mode: "edit", deal: d })} />
+        <DealsTable deals={filtered} activeFilters={activeFilters} onDealClick={onDealClick} onEdit={d => setForm({ mode: "edit", deal: d })} />
       </div>
     </div>
     </CardCtx.Provider>

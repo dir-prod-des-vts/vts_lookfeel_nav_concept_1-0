@@ -52,6 +52,12 @@ export function columnClasses<TData>(
   const pinned = column.getIsPinned();
   if (!sized && !pinned) return undefined;
   const classes = width ? [`w-${units(snapWidth(column.getSize()), MAX_UNITS)}`] : [];
+  if (pinned && width) {
+    // An auto-layout table can squeeze a column below its width, which would leave a gap between
+    // sticky columns whose offsets assume the full width. Pinned columns keep exactly their width.
+    const u = units(snapWidth(column.getSize()), MAX_UNITS);
+    classes.push(`min-w-${u}`, `max-w-${u}`);
+  }
   if (pinned) {
     // TanStack's "left" pins are the first columns and "right" the last, which sit at the start
     // and end edges in either text direction. Logical offsets keep them stuck there in RTL too.
