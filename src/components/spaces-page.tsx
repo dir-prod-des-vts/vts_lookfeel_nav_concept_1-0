@@ -645,7 +645,7 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="@container min-w-0 flex-1 *:min-w-0 *:flex-1">
+        <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
           <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
         </div>
         <div className="ml-auto flex items-center gap-2">

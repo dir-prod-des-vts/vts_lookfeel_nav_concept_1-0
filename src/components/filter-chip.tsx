@@ -221,7 +221,7 @@ export function FilterBar({
   }
 
   return (
-    <div className={cn("@container min-w-0 flex-1 *:min-w-0 *:flex-1", className)}>
+    <div className={cn("@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0", className)}>
       <FilterMenu
         data={data}
         value={value}
