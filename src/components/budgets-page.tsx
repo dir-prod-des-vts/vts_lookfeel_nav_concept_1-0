@@ -2,15 +2,14 @@ import * as React from "react"
 import { type BudgetInputs } from "@/lib/budget-profile-data"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
-import { KpiBar } from "@/components/kpi-bar"
 import { Button } from "@/components/ui/button"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  ChevronDown, MoreHorizontal, Plus, X, Download, FileType2, FileSpreadsheet,
+  ExternalLink, MoreHorizontal, Plus, X,
 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
@@ -258,19 +257,9 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
     return r
   }, [allBudgets, assetFilter, activeFilters, search])
 
-  const activeBudgets   = filtered.filter(b => !b.archived)
-  const archivedBudgets = filtered.filter(b => b.archived)
-
-  const kpis = [
-    { label: "Active budgets",   value: String(activeBudgets.length) },
-    { label: "Archived budgets", value: String(archivedBudgets.length) },
-    { label: "Total spaces",     value: String(filtered.length) },
-    { label: "Avg NER/sf/yr",    value: filtered.length ? fmtNer(filtered.reduce((a, b) => a + b.nerSizeYr, 0) / filtered.length) : "$–" },
-  ]
 
   return (
     <div className="space-y-4">
-      {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
 <FilterBar search={search} onSearchChange={setSearch}
           filters={FILTER_DEFS}
@@ -281,25 +270,15 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
           visibleCount={3}
         />
         <div className="ml-auto flex items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" />}>
-              <Download className="h-3.5 w-3.5" />
-              Export
-              <ChevronDown />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem className="gap-2 text-sm"><FileType2 className="h-3.5 w-3.5" />Download as PDF</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button variant="outline" render={<a href="about:blank" target="_blank" rel="noreferrer" />} nativeButton={false}>
+            Market rents
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Button>
           <Button onClick={onAddBudget}>
             <Plus className="h-3.5 w-3.5" />Add budget
           </Button>
         </div>
       </div>
-
-      <KpiBar kpis={kpis} />
 
       <div className={cardBase}>
         <DataTable

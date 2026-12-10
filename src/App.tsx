@@ -1180,7 +1180,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <DocVaultPage key={selectedAssetId} />
+          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} onViewAbstract={tenant => { const l = findLease(tenant); if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus); setCurrentPage("leases") } }} />
         </div>
       )
     }

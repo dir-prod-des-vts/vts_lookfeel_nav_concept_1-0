@@ -242,7 +242,7 @@ export {
   type DataTableFilterType,
 } from "./data-table-column-filter";
 
-/** Optional table capabilities. Everything defaults to off except search, column menu, sorting, filters and pagination. */
+/** Optional table capabilities. Everything defaults to off except search, column menu, sorting, filters, pagination, column pinning and grouping. */
 export interface DataTableFeatures {
   // Row features
   rowSelection?: boolean;
@@ -252,9 +252,11 @@ export interface DataTableFeatures {
   /** Rows with sub-rows (see `getSubRows`) and detail panels can be expanded. */
   expanding?: boolean;
   rowPinning?: boolean;
+  /** On by default, except when `faceting` is on. */
   grouping?: boolean;
   // Column features
   columnVisibility?: boolean;
+  /** On by default. */
   columnPinning?: boolean;
   columnOrdering?: boolean;
   columnResizing?: boolean;
@@ -400,10 +402,11 @@ export function DataTable<TData>({
     columnFilters: enableColumnFilters = true,
     expanding: enableExpanding = false,
     columnResizing: enableColumnResizing = false,
-    columnPinning: enableColumnPinning = false,
+    columnPinning: enableColumnPinning = true,
     columnOrdering: enableColumnOrdering = false,
     rowPinning: enableRowPinning = false,
-    grouping: enableGrouping = false,
+    // Faceting and grouping do not mix, so a table that asks for faceting keeps it and skips grouping.
+    grouping: enableGrouping = !features.faceting,
     faceting: enableFaceting = false,
     cellSelection: enableCellSelection = false,
   } = features;
@@ -436,10 +439,12 @@ export function DataTable<TData>({
     const withFilters = columns.map((column) => {
       const type = (column.meta as DataTableColumnMeta | undefined)?.filter;
       const filterFn = defaultFilterFn(type);
-      return filterFn && !column.filterFn ? ({ ...column, filterFn } as ColumnDef<TData, unknown>) : column;
+      const next = filterFn && !column.filterFn ? ({ ...column, filterFn } as ColumnDef<TData, unknown>) : column;
+      // A group row leaves a column blank unless the column says how to summarise its rows.
+      return enableGrouping && !next.aggregatedCell ? ({ ...next, aggregatedCell: () => null } as ColumnDef<TData, unknown>) : next;
     });
     return [...cols, ...withFilters];
-  }, [columns, enableRowSelection, enableExpanding, selectAcrossPages]);
+  }, [columns, enableRowSelection, enableExpanding, selectAcrossPages, enableGrouping]);
 
   // A new pinning object every render would make TanStack rebuild the headers and every row's cells.
   const columnPinning = React.useMemo(

@@ -81,9 +81,9 @@ export function DataTableColumnHeader<TData, TValue>({
   table,
   title,
   className,
-  enableColumnPinning = false,
+  enableColumnPinning = true,
   enableColumnOrdering = false,
-  enableGrouping = false,
+  enableGrouping = true,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   if (!column.getCanSort()) {
     return <div className={cn("text-sm font-medium", className)}>{title}</div>;

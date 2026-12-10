@@ -110,7 +110,7 @@ function NumCell({ children }: { children: React.ReactNode }) {
 const COLUMN_LABELS: Record<string, string> = {
   tenant: "Tenant", contact: "Contact", dealType: "Deal type", asset: "Asset", floor: "Floor", space: "Space",
   seekingSf: "Seeking area", sf: "Total area", stage: "Stage", proposal: "Approval", status: "Health",
-  update: "Latest update", encumbrances: "Encumbrances", ner: "NER / budget", nerMonth: "NER ($/sf/mo)",
+  update: "Latest update", lastUpdated: "Last updated", encumbrances: "Encumbrances", ner: "NER", budgetNer: "Budget NER", nerVariance: "NER vs budget", star: "Starred", reminder: "Reminder", nerMonth: "NER ($/sf/mo)",
   baseYear: "Base rent ($/sf/yr)", baseMonth: "Base rent ($/sf/mo)", totalBase: "Total base rent ($/yr)",
   grossYear: "Gross rent ($/sf/yr)", grossMonth: "Gross rent ($/sf/mo)",
   inStage: "In stage", idle: "Idle", nudge: "Follow up", over: "Over",
@@ -256,8 +256,17 @@ function BulkBar({ table, onOpen }: { table: TanTable<Deal>; onOpen: (kind: NonN
 const TIM_LISTS = ["Q1 tour targets", "Large block prospects", "Renewal watch list"]
 const REQUIREMENT_TYPES = ["Office", "Retail", "Coworking", "Storage"]
 
-export function DealsTable({ deals, onDealClick, onEdit }: {
+// A filter on one of these brings its columns into view, and clearing the filter takes them out again.
+const FILTER_COLUMNS: Record<string, string[]> = {
+  approval: ["proposal"],
+  inactivity: ["idle", "nudge"],
+  health: ["status"],
+  dealType: ["dealType"],
+}
+
+export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
   deals: Deal[]
+  activeFilters?: Record<string, string[]>
   onDealClick?: (deal: Deal, initialTab?: string) => void
   onEdit?: (deal: Deal) => void
 }) {
@@ -299,43 +308,42 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
   const columns = React.useMemo<ColumnDef<Deal>[]>(() => {
     const defs: ColumnDef<Deal>[] = [
       {
+        id: "star",
+        accessorFn: d => (starred.has(d.id) ? 1 : 0),
+        header: () => <span className="sr-only">Starred</span>,
+        enableHiding: false,
+        enableSorting: false,
+        size: 32,
+        minSize: 32,
+        cell: ({ row }: { row: Row<Deal> }) => {
+          const d = row.original
+          const isStarred = starred.has(d.id)
+          return (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="-mx-1 size-6 text-muted-foreground"
+              aria-label={isStarred ? `Unstar ${d.tenant} deal` : `Star ${d.tenant} deal`}
+              aria-pressed={isStarred}
+              onClick={e => { e.stopPropagation(); toggle(setStarred, d.id) }}
+            >
+              <Star className={cn("h-3.5 w-3.5", isStarred && "fill-current text-warning")} />
+            </Button>
+          )
+        },
+      },
+      {
         id: "tenant",
         accessorFn: d => d.tenant.toLowerCase(),
         header: textHeader("Tenant"),
         enableHiding: false,
-        size: 240,
-        cell: ({ row }: { row: Row<Deal> }) => {
-          const d = row.original
-          const isStarred = starred.has(d.id)
-          const hasReminder = reminders.has(d.id)
-          return (
-            <div className="flex min-w-0 items-center gap-2.5">
-              <TenantAvatar name={d.tenant} />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="flex items-center gap-1">
-                  <span className="truncate text-sm font-medium text-foreground">{d.tenant}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-5 shrink-0 text-muted-foreground"
-                    aria-label={isStarred ? `Unstar ${d.tenant} deal` : `Star ${d.tenant} deal`}
-                    aria-pressed={isStarred}
-                    onClick={() => toggle(setStarred, d.id)}
-                  >
-                    <Star className={cn("h-3.5 w-3.5", isStarred && "fill-current text-warning")} />
-                  </Button>
-                  {hasReminder && (
-                    <Tooltip>
-                      <TooltipTrigger render={<span className="inline-flex text-primary" />}><BellRing className="h-3.5 w-3.5" /></TooltipTrigger>
-                      <TooltipContent>Reminder set</TooltipContent>
-                    </Tooltip>
-                  )}
-                </span>
-                <Badge variant="secondary" className="self-start">{d.dealType}</Badge>
-              </div>
-            </div>
-          )
-        },
+        size: 220,
+        cell: ({ row }: { row: Row<Deal> }) => (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <TenantAvatar name={row.original.tenant} />
+            <span className="truncate text-sm font-medium text-foreground">{row.original.tenant}</span>
+          </div>
+        ),
       },
       {
         id: "stage",
@@ -470,6 +478,15 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         cell: ({ row }) => <div className="w-44 max-w-44"><UpdateCell deal={row.original} extra={comments[row.original.id] ?? []} onPost={postComment} /></div>,
       },
       {
+        id: "lastUpdated",
+        accessorFn: d => d.lastUpdated,
+        header: textHeader("Last updated"),
+        cell: ({ row }) => {
+          const days = daysSince(row.original.lastUpdated)
+          return <span className="whitespace-nowrap text-sm text-foreground/80">{days <= 0 ? "Today" : days === 1 ? "1 day ago" : days < 7 ? `${days} days ago` : new Date(`${row.original.lastUpdated}T12:00:00`).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" })}</span>
+        },
+      },
+      {
         id: "contact",
         accessorFn: d => d.contact ?? "",
         header: textHeader("Contact"),
@@ -493,7 +510,21 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         id: "dealType",
         accessorFn: d => d.dealType,
         header: textHeader("Deal type"),
-        cell: ({ row }) => <span className="text-sm text-foreground/80">{row.original.dealType}</span>,
+        cell: ({ row }) => <Badge variant="secondary">{row.original.dealType}</Badge>,
+      },
+      {
+        id: "reminder",
+        accessorFn: d => (reminders.has(d.id) ? 1 : 0),
+        header: textHeader("Reminder"),
+        size: 100,
+        cell: ({ row }) => reminders.has(row.original.id)
+          ? (
+            <Tooltip>
+              <TooltipTrigger render={<span className="inline-flex text-primary" aria-label="Reminder set" />}><BellRing className="h-3.5 w-3.5" /></TooltipTrigger>
+              <TooltipContent>Reminder set</TooltipContent>
+            </Tooltip>
+          )
+          : <Dash />,
       },
       {
         id: "asset",
@@ -538,18 +569,25 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
       {
         id: "ner",
         accessorFn: d => d.ner,
-        header: numHeader("NER / budget"),
+        header: numHeader("NER"),
+        cell: ({ row }) => <NumCell>{row.original.ner > 0 ? <span className="font-medium text-foreground">{usd(row.original.ner)}</span> : <Dash />}</NumCell>,
+      },
+      {
+        id: "budgetNer",
+        accessorFn: d => d.budgetNer,
+        header: numHeader("Budget NER"),
+        cell: ({ row }) => <NumCell>{row.original.budgetNer > 0 ? usd(row.original.budgetNer) : <Dash />}</NumCell>,
+      },
+      {
+        id: "nerVariance",
+        accessorFn: d => (d.budgetNer > 0 ? (d.ner - d.budgetNer) / d.budgetNer : 0),
+        header: numHeader("NER vs budget"),
         cell: ({ row }) => {
           const d = row.original
-          if (d.ner <= 0) return <NumCell><Dash /></NumCell>
+          if (d.ner <= 0 || d.budgetNer <= 0) return <NumCell><Dash /></NumCell>
           const diff = d.ner - d.budgetNer
-          const pct = d.budgetNer > 0 ? Math.round((diff / d.budgetNer) * 100) : 0
-          return (
-            <div className="text-right tabular-nums">
-              <div className="text-sm font-medium text-foreground">{usd(d.ner)}</div>
-              <div className={cn("text-xs font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff >= 0 ? "+" : ""}{pct}% vs {usd(d.budgetNer)}</div>
-            </div>
-          )
+          const pct = Math.round((diff / d.budgetNer) * 100)
+          return <NumCell><span className={cn("text-sm font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff >= 0 ? "+" : ""}{pct}%</span></NumCell>
         },
       },
       ...([
@@ -613,16 +651,33 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [starred, reminders, comments, onDealClick, onEdit])
 
+  const filterKey = Object.keys(FILTER_COLUMNS).filter(k => activeFilters?.[k]?.length).join()
+  const shownByFilter = React.useRef<Set<string>>(new Set())
+  React.useEffect(() => {
+    const table = tableRef.current
+    if (!table) return
+    const wanted = new Set(filterKey.split(",").filter(Boolean).flatMap(k => FILTER_COLUMNS[k]))
+    const change: Record<string, boolean> = {}
+    wanted.forEach(id => { if (!shownByFilter.current.has(id)) change[id] = true })
+    shownByFilter.current.forEach(id => { if (!wanted.has(id)) change[id] = false })
+    shownByFilter.current = wanted
+    if (Object.keys(change).length) table.setColumnVisibility(prev => ({ ...prev, ...change }))
+  }, [filterKey])
+
   const dialogTitle = dialog?.ids.length === 1 ? "this deal" : `${dialog?.ids.length ?? 0} deals`
 
   return (
     <>
       <DataTable
-        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: { columnVisibility: {
-          dealType: false, floor: false, seekingSf: false, nerMonth: false, baseYear: false,
-          baseMonth: false, totalBase: false, grossYear: false, grossMonth: false, encumbrances: true,
-          inStage: false, over: false, status: false,
-        } } }}
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
+          // Same default columns and order as the VTS app deals table.
+          columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "sf", "asset", "stage", "proposal", "status", "idle", "nudge", "ner", "contact", "update", "lastUpdated", "actions"],
+          columnVisibility: {
+            proposal: false, inStage: false, idle: false, nudge: false, status: false, dealType: false, reminder: false,
+            floor: false, space: false, seekingSf: false, budgetNer: false, nerVariance: false, nerMonth: false, baseYear: false,
+            baseMonth: false, totalBase: false, grossYear: false, grossMonth: false, encumbrances: false, over: false,
+          },
+        } }}
         getRowCanExpand={row => Boolean(row.original.term)}
         renderSubComponent={({ row }) => <TermsRow deal={row.original} />}
         onRowClick={d => onDealClick?.(d, undefined)}
