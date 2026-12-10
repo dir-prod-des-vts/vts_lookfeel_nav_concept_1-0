@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/blocks/filter-menu.tsx). Edit only to fix imports. Modified: the Filters button shows its applied count as a badge, like the mobile button and filter pills; added Sort (sort prop) and view management (activeViewId, onRenameView, onDeleteView, onSetDefaultView).
+// Synced from reimagined @ 149b3d52 (design-system/src/blocks/filter-menu.tsx). Edit only to fix imports. Modified: the Filters button shows no applied count on desktop (only the mobile button does; filter pills still do); added Sort (sort prop) and view management (activeViewId, onRenameView, onDeleteView, onSetDefaultView).
 import {
   defineMessages,
   useMessages,
@@ -1721,7 +1721,7 @@ export function FilterMenu({
           {pillFields.length > 0 && (
             <Popover>
               <PopoverTrigger render={<Button type="button" variant="outline" size="chip" />}>
-                <FiltersButtonContent count={appliedCount} />
+                <FiltersButtonContent />
               </PopoverTrigger>
               <FilterMegaMenuContent {...megaMenuProps} />
             </Popover>
@@ -2062,13 +2062,10 @@ export function FilterFlyoutMenu({ groups, value, onValueChange }: FilterFlyoutM
     },
   };
 
-  const allFields = groups.flatMap((g) => g.fields);
-  const appliedCount = allFields.filter((f) => isApplied(f, value)).length;
-
   return (
     <Popover>
       <PopoverTrigger render={<Button type="button" variant="outline" size="chip" />}>
-        <FiltersButtonContent count={appliedCount} />
+        <FiltersButtonContent />
       </PopoverTrigger>
       <FilterFlyoutMenuContent groups={groups} value={value} handlers={handlers} />
     </Popover>

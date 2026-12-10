@@ -173,12 +173,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
   },
   {
     id: "space", accessorFn: s => s.space, header: textHeader("Unit"),
-    cell: ({ row }) => (
-      <span className="inline-flex items-center gap-2 whitespace-nowrap">
-        {row.original.space}
-        {row.original.status === "Archived" && <Badge variant="secondary" className={STATUS_CLS.Archived}>Archived</Badge>}
-      </span>
-    ),
+    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.space}</span>,
     meta: { label: "Unit" },
   },
   {
@@ -360,29 +355,31 @@ function SpacesBulkBar({ table }: { table: TanTable<Space> }) {
   const rows = table.getSelectedRowModel().rows
   if (rows.length === 0) return null
   const onMarket = rows.every(r => r.original.listingStatus === "Active")
+  // The wording is VTS's own: each button explains itself, and says why when it is off.
+  const actions = [
+    { label: "Email", icon: Mail, enabled: true,
+      tip: "Share spaces using our pre-made VTS email template.", off: "" },
+    { label: "Personal links", icon: Link2, enabled: onMarket,
+      tip: "Share unique listing links through any communication platform and track your personal performance.",
+      off: "Personal links can only be created for on-market listings" },
+    { label: "Channel-tracking links", icon: Link2, enabled: onMarket,
+      tip: "Link to VTS content in your website, brochures, and other sources, and track aggregate results.",
+      off: "Channel-tracking links are only available for on-market listings" },
+  ]
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
         {rows.length} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
       </Button>
-      <Button variant="outline" size="sm" onClick={() => table.resetRowSelection()}>
-        <Mail className="h-3.5 w-3.5" />Email
-      </Button>
-      {(["Personal links", "Channel-tracking links"] as const).map(label => (
-        onMarket ? (
-          <Button key={label} variant="outline" size="sm"><Link2 className="h-3.5 w-3.5" />{label}</Button>
-        ) : (
-          <Tooltip key={label}>
-            <TooltipTrigger render={<span tabIndex={0} />}>
-              <Button variant="outline" size="sm" disabled><Link2 className="h-3.5 w-3.5" />{label}</Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {label === "Personal links"
-                ? "Personal links can only be created for on-market listings"
-                : "Channel-tracking links are only available for on-market listings"}
-            </TooltipContent>
-          </Tooltip>
-        )
+      {actions.map(({ label, icon: Icon, enabled, tip, off }) => (
+        <Tooltip key={label}>
+          <TooltipTrigger render={<span tabIndex={enabled ? undefined : 0} />}>
+            <Button variant="outline" size="sm" disabled={!enabled} onClick={label === "Email" ? () => table.resetRowSelection() : undefined}>
+              <Icon className="h-3.5 w-3.5" />{label}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-64">{enabled ? tip : off}</TooltipContent>
+        </Tooltip>
       ))}
     </div>
   )
@@ -477,7 +474,7 @@ function filterData(assets?: AssetRef[]): FilterMenuData {
         label: "Space",
         fields: [
           { type: "keyword", id: SEARCH_ID, label: "Keyword", placeholder: "Keyword filter" },
-          { type: "options", id: "view", label: "Status", pinned: true, options: VIEWS.map(v => ({ id: v.value, label: v.label })) },
+          { type: "options", id: "view", label: "Status", pinned: true, options: VIEWS.filter(v => v.value !== "all").map(v => ({ id: v.value, label: v.label })) },
           ...(multi ? [options("asset", "Asset", assets!.map(a => a.name))] : []),
           options("occupancy", "Occupancy", ["Vacant", "Occupied", "Committed lease"], true),
           options("listingStatus", "Listing status", ["Onboarding", "Needs review", "On-market", "Off-market"], true),
@@ -686,14 +683,16 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
             columns,
             rows: filtered,
             getRowId: s => s.id,
+            canSelectRow: s => s.status === "Available",
+            selectDisabledReason: s => (s.status === "Available" ? undefined : "Only available spaces can be shared"),
             initialSorting: [{ id: "floor", desc: false }],
             pageSize: 10,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No spaces match your filters.",
-            features: { globalFilter: false, columnFilters: false, columnOrdering: true, rowSelection: view === "available" },
+            features: { globalFilter: false, columnFilters: false, columnOrdering: true, rowSelection: true },
             initialState: { columnVisibility: viewVisibility(view), columnOrder: viewOrder(view) },
           }}
-          toolbar={view === "available" ? (table => <SpacesBulkBar table={table} />) : undefined}
+          toolbar={table => <SpacesBulkBar table={table} />}
           onRowClick={onSpaceClick}
           getRowLabel={s => `Open ${s.space} on ${s.floor}`}
         />
