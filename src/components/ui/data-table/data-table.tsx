@@ -2,6 +2,7 @@
 // TanStack Table keeps the same table, column and row objects while their state changes, so the
 // React Compiler would cache these components and leave inputs and labels stale.
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   flexRender,
   getCoreRowModel,
@@ -152,7 +153,10 @@ function ExpandButton({ expanded, onToggle }: { expanded: boolean; onToggle: () 
   );
 }
 
-function createSelectionColumn<TData>(acrossPages: boolean): ColumnDef<TData, unknown> {
+function createSelectionColumn<TData>(
+  acrossPages: boolean,
+  disabledReason?: (row: TData) => string | undefined,
+): ColumnDef<TData, unknown> {
   return {
     id: "__select__",
     header: ({ table }) => (
@@ -164,14 +168,25 @@ function createSelectionColumn<TData>(acrossPages: boolean): ColumnDef<TData, un
         label={MESSAGES.selectAll}
       />
     ),
-    cell: ({ row }) => (
-      <SelectCheckbox
-        checked={row.getIsSelected()}
-        disabled={!row.getCanSelect()}
-        onCheckedChange={(value) => row.toggleSelected(value)}
-        label={MESSAGES.selectRow}
-      />
-    ),
+    cell: ({ row }) => {
+      const canSelect = row.getCanSelect();
+      const reason = canSelect ? undefined : disabledReason?.(row.original);
+      const checkbox = (
+        <SelectCheckbox
+          checked={row.getIsSelected()}
+          disabled={!canSelect}
+          onCheckedChange={(value) => row.toggleSelected(value)}
+          label={MESSAGES.selectRow}
+        />
+      );
+      if (!reason) return checkbox;
+      return (
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex" tabIndex={0} />}>{checkbox}</TooltipTrigger>
+          <TooltipContent>{reason}</TooltipContent>
+        </Tooltip>
+      );
+    },
     enableSorting: false,
     enableHiding: false,
     // Pinned along with the first left-pinned column (see `pinFixedLeft`), never on its own.
@@ -296,6 +311,8 @@ export interface DataTableData<TData> {
   getSubRows?: (row: TData, index: number) => TData[] | undefined;
   /** Which rows can be selected. Rows that return false get a disabled checkbox. */
   canSelectRow?: (row: TData) => boolean;
+  /** Why a row can't be selected, shown as a tooltip on its disabled checkbox. */
+  selectDisabledReason?: (row: TData) => string | undefined;
 
   /** Parts of the table's state you own. Each one you pass is controlled by you. */
   state?: Partial<DataTableState>;
@@ -376,6 +393,7 @@ export function DataTable<TData>({
     getRowId,
     getSubRows,
     canSelectRow,
+    selectDisabledReason,
     state: controlledState,
     initialState,
     initialSorting = DEFAULT_SORTING,
@@ -433,7 +451,7 @@ export function DataTable<TData>({
 
   const allColumns = React.useMemo<ColumnDef<TData, unknown>[]>(() => {
     const cols: ColumnDef<TData, unknown>[] = [];
-    if (enableRowSelection) cols.push(createSelectionColumn<TData>(selectAcrossPages));
+    if (enableRowSelection) cols.push(createSelectionColumn<TData>(selectAcrossPages, selectDisabledReason));
     if (enableExpanding) cols.push(createExpandColumn<TData>());
     // A column that asks for a filter type gets the matching filter function unless it sets one.
     const withFilters = columns.map((column) => {
@@ -444,7 +462,7 @@ export function DataTable<TData>({
       return enableGrouping && !next.aggregatedCell ? ({ ...next, aggregatedCell: () => null } as ColumnDef<TData, unknown>) : next;
     });
     return [...cols, ...withFilters];
-  }, [columns, enableRowSelection, enableExpanding, selectAcrossPages, enableGrouping]);
+  }, [columns, enableRowSelection, enableExpanding, selectAcrossPages, enableGrouping, selectDisabledReason]);
 
   // A new pinning object every render would make TanStack rebuild the headers and every row's cells.
   const columnPinning = React.useMemo(
