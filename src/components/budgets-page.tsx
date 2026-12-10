@@ -288,8 +288,8 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
             getRowId: b => b.id,
             initialSorting: [{ id: "label", desc: false }],
             initialState: { columnVisibility: INITIAL_VISIBILITY },
-            pageSize: 15,
-            pageSizeOptions: [15, 30, 50],
+            pageSize: 10,
+            pageSizeOptions: [10, 25, 50],
             emptyMessage: "No budgets match your filters.",
             features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false },
           }}
