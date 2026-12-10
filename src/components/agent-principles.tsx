@@ -70,8 +70,8 @@ const SECTIONS = [
 function SectionHeader({ kicker, title, description }: { kicker: string; title: string; description?: string }) {
   return (
     <div className="mb-10">
-      <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-3.5">{kicker}</p>
-      <h2 className="text-[33px] font-semibold tracking-[-0.015em] text-foreground mb-3 leading-snug">{title}</h2>
+      <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-3.5">{kicker}</p>
+      <h2 className="text-3xl font-semibold tracking-[-0.015em] text-foreground mb-3 leading-snug">{title}</h2>
       {description && <p className="text-base text-muted-foreground leading-relaxed max-w-[680px]">{description}</p>}
     </div>
   )
@@ -126,10 +126,10 @@ export function AgentPrinciples({ isDark, onToggleDark }: AgentPrinciplesProps) 
             <div />
           </div>
 
-          <h1 className="text-[60px] font-semibold tracking-[-0.02em] leading-[1.08] text-foreground mb-5 max-w-[780px]">
+          <h1 className="text-6xl font-semibold tracking-[-0.02em] leading-[1.08] text-foreground mb-5 max-w-[780px]">
             Transform CRE.<br /><span className="text-primary">Agents that assist,<br />automate, and accelerate.</span>
           </h1>
-          <p className="text-[19px] text-muted-foreground leading-relaxed max-w-[640px]">
+          <p className="text-lg text-muted-foreground leading-relaxed max-w-[640px]">
             The principles that guide how VTS agents work alongside users. A framework for balancing automation with judgment, and making AI feel native to how commercial real estate gets done.
           </p>
         </div>

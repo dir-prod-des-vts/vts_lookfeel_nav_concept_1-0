@@ -59,7 +59,7 @@ const TopTenants = React.forwardRef<HTMLDivElement, TopTenantsProps>(
       <div ref={ref} className={cn(cardBase, className)}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Tenants</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">Tenants</p>
             <h2 className="text-xl font-semibold text-foreground">Top tenants by % of RBA</h2>
           </div>
           <Button variant="outline" size="sm" className="shrink-0 text-primary border-primary bg-transparent hover:bg-primary/10 hover:text-primary dark:bg-sidebar-accent dark:border-sidebar-border dark:text-sidebar-foreground dark:hover:bg-sidebar-accent/80">View tenants</Button>

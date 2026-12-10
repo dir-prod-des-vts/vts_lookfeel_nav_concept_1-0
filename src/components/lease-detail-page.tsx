@@ -24,7 +24,7 @@ export function LeaseStatusBadge({ status, onChange }: { status: LeaseStatus; on
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button variant="outline" className={cn("gap-1.5", cfg.cls)} />}>
         {status}
-        <ChevronDown className="h-3 w-3 opacity-60" />
+        <ChevronDown />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1" align="start">
         {ALL_STATUSES.map(opt => {

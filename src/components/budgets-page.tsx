@@ -285,7 +285,7 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem className="gap-2 text-sm"><FileType2 className="h-3.5 w-3.5" />Download as PDF</DropdownMenuItem>

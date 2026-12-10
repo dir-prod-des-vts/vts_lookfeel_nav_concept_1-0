@@ -274,14 +274,14 @@ function ConfirmDetail({ onBack }: { onBack?: () => void }) {
 
             <div className="px-8 py-7 flex items-center justify-between bg-sidebar">
               <VtsLogo height={28} color="white" />
-              <span className="text-xs font-medium uppercase tracking-widest text-white">
+              <span className="eyebrow text-xs text-white">
                 Action required
               </span>
             </div>
 
             <div className="bg-card px-8 py-8 space-y-6">
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+                <p className="text-xxs font-semibold uppercase tracking-[0.12em] text-primary">
                   New comp ready
                 </p>
                 <h3 className="text-2xl font-semibold tracking-tight text-foreground">

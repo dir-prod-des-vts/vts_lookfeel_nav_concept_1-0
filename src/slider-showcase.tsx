@@ -7,7 +7,7 @@ import { Slider } from "@/components/ui/slider"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1 flex flex-wrap items-center gap-6">{children}</div>
     </div>
   )
@@ -28,7 +28,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Slider</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI Slider. Supports single thumb, range (two thumbs), discrete steps, disabled state, and vertical orientation.
@@ -42,7 +42,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default (single thumb)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default (single thumb)</p>
           <Row label="occupancy">
             <div className="w-72 flex flex-col gap-2">
               <div className="flex justify-between text-xs text-muted-foreground">
@@ -65,7 +65,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Range (two thumbs)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Range (two thumbs)</p>
           <Row label="rent range">
             <div className="w-80 flex flex-col gap-2">
               <div className="flex justify-between text-xs text-muted-foreground">
@@ -106,7 +106,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Steps (discrete)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Steps (discrete)</p>
           <Row label="floor">
             <div className="w-72 flex flex-col gap-2">
               <div className="flex justify-between text-xs text-muted-foreground">
@@ -130,7 +130,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Disabled</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Disabled</p>
           <Row label="disabled">
             <div className="w-72 flex flex-col gap-2">
               <Slider defaultValue={[60]} disabled />
@@ -146,7 +146,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · With value display</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · With value display</p>
           <Row label="lease term">
             <ValueSlider />
           </Row>
@@ -155,7 +155,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Vertical orientation</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Vertical orientation</p>
           <Row label="priority">
             <div className="flex gap-8 h-40 items-end">
               {["Low", "Medium", "High"].map((label, i) => (

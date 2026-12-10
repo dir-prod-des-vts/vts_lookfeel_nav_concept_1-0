@@ -44,7 +44,7 @@ const ExpiringTenants = React.forwardRef<HTMLDivElement, ExpiringTenantsProps>(
       <div ref={ref} className={cn(cardBase, "flex flex-col border-transparent bg-sidebar", className)}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4 shrink-0">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/75">Leases</p>
+            <p className="eyebrow text-xs mb-1 text-sidebar-foreground/75">Leases</p>
             <h2 className="text-xl font-semibold text-sidebar-foreground">Expiring tenants by SF</h2>
           </div>
           <Button variant="outline" size="sm" className="shrink-0 text-sidebar-foreground/80 border-sidebar-border/40 hover:text-sidebar-foreground bg-transparent hover:bg-sidebar-accent/60">View expiring leases</Button>

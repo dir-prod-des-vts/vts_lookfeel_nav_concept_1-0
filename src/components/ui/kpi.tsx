@@ -1,5 +1,5 @@
 // Synced from reimagined @ 149b3d52 (design-system/src/ui/kpi.tsx). Edit only to fix imports.
-// Source: VTS, added 2026-11-18.
+// Source: VTS, added 2026-11-18. Modified: kpi-label uses the prototype eyebrow style (uppercase, tracked) to match card eyebrows.
 // KPIs: one figure, a ruled strip of them, and a set of them that filters.
 //
 // `Kpi` is a single figure: a label, a value and optional context, including a breakdown.
@@ -152,7 +152,7 @@ function KpiContent({
     <>
       <span
         data-slot="kpi-label"
-        className="text-muted-foreground flex min-h-6 items-center gap-1 text-xs font-medium"
+        className="eyebrow text-muted-foreground flex min-h-6 items-center gap-1 text-xs"
       >
         {label}
       </span>

@@ -17,7 +17,7 @@ import { Info, SlidersHorizontal, Filter } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-4">{children}</div>
     </div>
   )
@@ -75,7 +75,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Popover</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Non-modal overlay anchored to a trigger. Built on Base UI Popover with portal, positioner, and animated popup.
@@ -90,7 +90,7 @@ function App() {
 
         {/* Default */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default — info popover</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default — info popover</p>
           <Row label="simple">
             <Popover>
               <PopoverTrigger render={<Button variant="outline" size="sm"><Info className="size-3.5" data-icon="inline-start" />About this metric</Button>} />
@@ -122,7 +122,7 @@ function App() {
 
         {/* With form */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With form</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With form</p>
           <Row label="date filter">
             <Popover>
               <PopoverTrigger render={<Button variant="outline"><SlidersHorizontal className="size-3.5" data-icon="inline-start" />Filter by date</Button>} />
@@ -154,7 +154,7 @@ function App() {
 
         {/* Placement variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Placement variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Placement variants</p>
           <Row label="sides">
             <Popover>
               <PopoverTrigger render={<Button variant="outline" size="sm">Top</Button>} />
@@ -190,7 +190,7 @@ function App() {
 
         {/* Real-world column filter */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Real-world — column filter</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Real-world — column filter</p>
           <Row label="table filter">
             <ColumnFilterPopover />
           </Row>

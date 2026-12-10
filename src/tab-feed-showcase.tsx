@@ -8,7 +8,7 @@ import type { TabFeedTab } from "@/components/ui/tab-feed"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-40 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-40 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1">{children}</div>
     </div>
   )
@@ -27,10 +27,10 @@ function PropsTable({ rows }: { rows: PropRow[] }) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/40">
-            <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground w-36">Prop</th>
-            <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground w-72">Type</th>
-            <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground w-20">Required</th>
-            <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Description</th>
+            <th className="px-4 py-2.5 text-left eyebrow text-xs text-muted-foreground w-36">Prop</th>
+            <th className="px-4 py-2.5 text-left eyebrow text-xs text-muted-foreground w-72">Type</th>
+            <th className="px-4 py-2.5 text-left eyebrow text-xs text-muted-foreground w-20">Required</th>
+            <th className="px-4 py-2.5 text-left eyebrow text-xs text-muted-foreground">Description</th>
           </tr>
         </thead>
         <tbody>
@@ -220,7 +220,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Tab feed</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Tabbed activity feed for deal panels. Composed from Tabs, Item, Avatar, Skeleton, Textarea, and DropdownMenu.
@@ -234,7 +234,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <Row label="with entries">
             <div className="max-w-sm border border-border rounded-xl p-4 bg-card">
               <TabFeed tabs={readonly.tabs} onAddEntry={readonly.addEntry} onEntryAction={readonly.handleEntryAction} />
@@ -245,7 +245,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With actions</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With actions</p>
           <Row label="editable">
             <div className="max-w-sm border border-border rounded-xl p-4 bg-card">
               <TabFeed tabs={editable.tabs} onAddEntry={editable.addEntry} onEntryAction={editable.handleEntryAction} />
@@ -256,7 +256,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Loading skeleton</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Loading skeleton</p>
           <Row label="skeleton">
             <div className="max-w-sm border border-border rounded-xl p-4 bg-card">
               <TabFeed tabs={DEAL_TABS} loading />
@@ -267,7 +267,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Empty state</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Empty state</p>
           <Row label="empty tab">
             <div className="max-w-sm border border-border rounded-xl p-4 bg-card">
               <TabFeed tabs={empty.tabs} onAddEntry={empty.addEntry} />
@@ -278,7 +278,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Props</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Props</p>
 
           <div className="flex flex-col gap-8">
 

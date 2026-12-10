@@ -148,7 +148,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
           <LineChart className="h-6 w-6 sm:h-7 sm:w-7" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Cash flow</p>
+          <p className="eyebrow text-xs text-muted-foreground">Cash flow</p>
           <h1 className="truncate text-xl font-medium leading-tight text-foreground sm:text-2xl lg:text-3xl">
             {deal.tenant}<span className="font-light text-muted-foreground"> | {deal.asset}</span>
           </h1>
@@ -165,7 +165,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
           <SelectContent>{rounds.map((r, i) => <SelectItem key={`${r.label}-${i}`} value={String(i)}>{r.label}</SelectItem>)}</SelectContent>
         </Select>
         <div className="flex flex-col items-end gap-0.5">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">NER/sf/yr</p>
+          <p className="eyebrow text-xs text-muted-foreground">NER/sf/yr</p>
           <p className="text-3xl font-medium tabular-nums text-foreground">{usd2(result.ner)}</p>
         </div>
       </div>

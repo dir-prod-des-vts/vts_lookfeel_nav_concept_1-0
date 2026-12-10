@@ -9,7 +9,7 @@ function Section({ title, description, children }: { title: string; description?
   return (
     <div className="mb-14">
       <div className="mb-4">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1">{title}</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-1">{title}</p>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {children}
@@ -40,7 +40,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Components</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-2">Components</p>
           <h1 className="text-4xl font-semibold text-foreground mb-2">Filter menu</h1>
           <p className="text-base text-muted-foreground max-w-xl">
             A responsive filter row that collapses gracefully on narrow viewports. Desktop shows inline dropdown pills;

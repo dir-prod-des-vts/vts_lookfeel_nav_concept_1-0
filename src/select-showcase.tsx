@@ -16,7 +16,7 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-4">{children}</div>
     </div>
   )
@@ -35,7 +35,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Select</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI Select. Supports grouped options, placeholder, disabled state, sizes, and error/invalid state.
@@ -49,7 +49,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <Row label="building type">
             <Select>
               <SelectTrigger className="w-48">
@@ -69,7 +69,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With groups</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With groups</p>
           <Row label="market">
             <Select value={market} onValueChange={v => setMarket(v ?? "")}>
               <SelectTrigger className="w-52">
@@ -127,7 +127,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled state</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled state</p>
           <Row label="disabled">
             <Select disabled>
               <SelectTrigger className="w-48">
@@ -151,7 +151,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Sizes</p>
           <Row label="default (h-8)">
             <Select>
               <SelectTrigger size="default" className="w-44">
@@ -179,7 +179,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Error/invalid state</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Error/invalid state</p>
           <Row label="invalid">
             <Select>
               <SelectTrigger className="w-48" aria-invalid="true">
@@ -198,7 +198,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · With placeholder</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · With placeholder</p>
           <Row label="deal stage">
             <Select>
               <SelectTrigger className="w-48">

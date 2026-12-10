@@ -8,7 +8,7 @@ import { CheckCircle2, AlertTriangle, Clock, Building2, TrendingUp, Star, Bell }
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </div>
   )
@@ -28,7 +28,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Badge</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Small status labels with five variants, optional icons, and composable render prop.
@@ -43,7 +43,7 @@ function App() {
 
         {/* Variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
           <div className="flex flex-col gap-5">
             {VARIANTS.map(v => (
               <Row key={v} label={v}>
@@ -60,7 +60,7 @@ function App() {
 
         {/* With icons */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
           <Row label="leading icon">
             <Badge variant="default"><CheckCircle2 data-icon="inline-start" />Executed</Badge>
             <Badge variant="secondary"><Clock data-icon="inline-start" />Pending review</Badge>
@@ -79,7 +79,7 @@ function App() {
 
         {/* Deal status badges */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal and lease status</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal and lease status</p>
           <Row label="deal stage">
             <Badge variant="secondary">Prospect</Badge>
             <Badge variant="outline">Touring</Badge>
@@ -107,7 +107,7 @@ function App() {
 
         {/* In context: table row */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Real-world: lease table</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Real-world: lease table</p>
           <Row label="table rows">
             <div className="w-full max-w-2xl border rounded-xl overflow-hidden">
               <table className="w-full text-sm">
@@ -143,15 +143,15 @@ function App() {
 
         {/* Notification count */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Notification count</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Notification count</p>
           <Row label="count badges">
             <div className="relative inline-flex">
               <Button variant="outline" size="icon"><Bell /></Button>
-              <Badge variant="destructive" className="absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full px-1 text-[10px]">3</Badge>
+              <Badge variant="destructive" className="absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full px-1 text-xxs">3</Badge>
             </div>
             <div className="relative inline-flex">
               <Button variant="outline">Critical dates</Button>
-              <Badge variant="destructive" className="absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full px-1 text-[10px]">12</Badge>
+              <Badge variant="destructive" className="absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full px-1 text-xxs">12</Badge>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm">Deals needing attention</span>

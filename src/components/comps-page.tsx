@@ -578,7 +578,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem className="gap-2 text-sm">
@@ -614,7 +614,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-5">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Comps</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">Comps</p>
             <h2 className="text-xl font-semibold text-foreground">
               {chartView === "executed" ? "By execution year" : chartView === "year" ? "By commencement year" : chartView === "market" ? "By market" : "By submarket"}
             </h2>

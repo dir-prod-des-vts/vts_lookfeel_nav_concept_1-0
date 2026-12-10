@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-5">{children}</div>
     </div>
   )
@@ -97,7 +97,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Checkbox</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI. Supports checked, unchecked, indeterminate ("mixed"), and disabled states.
@@ -112,7 +112,7 @@ function App() {
 
         {/* States */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · States</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · States</p>
           <Row label="unchecked">
             <Checkbox />
           </Row>
@@ -136,7 +136,7 @@ function App() {
 
         {/* With label */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With label</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With label</p>
           <Row label="label only">
             <LabeledCheckbox label="Active leases only" />
             <LabeledCheckbox label="Include expired" checked={false} />
@@ -161,7 +161,7 @@ function App() {
 
         {/* Form group */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Form group — notification preferences</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Form group — notification preferences</p>
           <Row label="vertical list">
             <div className="flex flex-col gap-4 max-w-sm w-full">
               <div className="border rounded-xl p-4 flex flex-col gap-4">
@@ -190,7 +190,7 @@ function App() {
 
         {/* Select all pattern */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Select all — indeterminate pattern</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Select all — indeterminate pattern</p>
           <Row label="select all">
             <div className="flex flex-col gap-3 max-w-xs w-full">
               <div className="border rounded-xl p-4 flex flex-col gap-3">
@@ -222,7 +222,7 @@ function App() {
 
         {/* Real-world: table row selection */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world: table row selection</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world: table row selection</p>
           <Row label="table">
             <TableWithCheckboxes />
           </Row>

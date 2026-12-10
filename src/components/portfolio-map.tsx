@@ -62,7 +62,7 @@ function makeLabelPin(label: string) {
       <path d="M14 0C6.27 0 0 6.27 0 14c0 9.75 14 22 14 22S28 23.75 28 14C28 6.27 21.73 0 14 0z" fill="var(--color-primary)" stroke="white" stroke-width="2"/>
       <circle cx="14" cy="14" r="6" fill="white" opacity="0.9"/>
     </svg>
-    <span class="mb-5 whitespace-nowrap rounded-md border border-border bg-card px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground shadow-sm">${label}</span>
+    <span class="mb-5 whitespace-nowrap rounded-md border border-border bg-card px-1.5 py-0.5 text-xxs font-semibold tabular-nums text-foreground shadow-sm">${label}</span>
   </div>`
   return L.divIcon({ html, className: "", iconSize: [28, 36], iconAnchor: [14, 36], popupAnchor: [0, -42] })
 }
@@ -155,7 +155,7 @@ function ClusterLayer({ assets, onAssetClick, dimmed, markerLabel, renderPopup }
         minWidth: Math.min(400, window.innerWidth - 96),
         maxWidth: Math.min(400, window.innerWidth - 96),
         autoPan: true,
-        autoPanPaddingTopLeft: [20, renderPopup ? 20 : 320],
+        autoPanPaddingTopLeft: [20, 20],
         autoPanPaddingBottomRight: [20, 20],
       })
 
@@ -236,7 +236,7 @@ function MapControls({
 function Legend() {
   return (
     <div className="absolute top-3 right-3 z-[1000] bg-card border border-border rounded-md shadow-sm px-3 py-2 flex flex-col gap-1.5">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Occupancy</span>
+      <span className="text-xxs font-semibold uppercase tracking-wider text-muted-foreground">Occupancy</span>
       {[
         { label: "90%+", cls: "bg-success" },
         { label: "75–90%", cls: "bg-warning" },

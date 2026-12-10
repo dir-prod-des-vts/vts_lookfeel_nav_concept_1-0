@@ -118,7 +118,7 @@ function BudgetSummaryCard({ nerByAsset, portfolioAvgNer, onViewAll }: BudgetSum
     <div className={cardBase}>
       <div className="flex items-start justify-between mb-6">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">2026</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">2026</p>
           <h2 className="text-xl font-semibold text-foreground">Budget NER</h2>
         </div>
         {onViewAll && (
@@ -168,7 +168,7 @@ function AppraisalSummaryCard({ nerByAsset, nerRange, onViewAll }: AppraisalSumm
     <div className={cardBase}>
       <div className="flex items-start justify-between mb-6">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Portfolio</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">Portfolio</p>
           <h2 className="text-xl font-semibold text-foreground">Appraisal NER</h2>
         </div>
         {onViewAll && (
@@ -229,7 +229,7 @@ function CompsSummaryCard({ chartData, recentComps, onViewAll }: CompsSummaryCar
     <div className={cardBase}>
       <div className="flex items-start justify-between mb-6">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Market</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">Market</p>
           <h2 className="text-xl font-semibold text-foreground">Avg rent</h2>
         </div>
         {onViewAll && (
@@ -238,7 +238,7 @@ function CompsSummaryCard({ chartData, recentComps, onViewAll }: CompsSummaryCar
       </div>
       <CompsSubmarketChart data={chartData} />
       <div className="mt-4">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-2">Most recent deals</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Most recent deals</p>
         {recentComps.length > 0 ? (
           <div className="space-y-2">
             {recentComps.map(c => (
@@ -389,7 +389,7 @@ function RecentActivityFeed({ items, className }: { items: ActivityItem[]; class
     <div className={cn(cardBase, className)}>
       <div className="flex items-start justify-between mb-6">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Activity</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">Activity</p>
           <h2 className="text-xl font-semibold text-foreground">Recent planning activity</h2>
         </div>
       </div>
@@ -438,7 +438,7 @@ function PlanningAgentsCard({
   return (
     <div className={cn(cardBase, "border-transparent bg-sidebar-accent flex flex-col gap-4", className)}>
       <div>
-        <p className="text-[10px] font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/70">VTS agents</p>
+        <p className="eyebrow text-xs mb-1 text-sidebar-foreground/70">VTS agents</p>
         <h2 className="text-xl font-semibold text-sidebar-foreground">Planning intelligence</h2>
       </div>
 
@@ -452,7 +452,7 @@ function PlanningAgentsCard({
 
       {budgetAlerts.length > 0 && (
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest mb-2 text-sidebar-foreground/50">Budget alerts</p>
+          <p className="eyebrow text-xs mb-2 text-sidebar-foreground/50">Budget alerts</p>
           <div className="flex flex-col gap-2">
             {budgetAlerts.map((item, i) => (
               <div key={i} className="flex items-start gap-2.5 rounded-lg p-3 group/row border border-primary/25 bg-primary/15">
@@ -472,7 +472,7 @@ function PlanningAgentsCard({
 
       {appraisalItems.length > 0 && (
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest mb-2 text-sidebar-foreground/50">Appraisals active</p>
+          <p className="eyebrow text-xs mb-2 text-sidebar-foreground/50">Appraisals active</p>
           <div className="flex flex-col gap-2">
             {appraisalItems.map((item, i) => (
               <div key={i} className="flex items-start gap-2.5 rounded-lg p-3 group/row border border-primary/25 bg-primary/15">
@@ -492,7 +492,7 @@ function PlanningAgentsCard({
 
       {marketInsights.length > 0 && (
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest mb-2 text-sidebar-foreground/50">Market insight</p>
+          <p className="eyebrow text-xs mb-2 text-sidebar-foreground/50">Market insight</p>
           <div className="flex flex-col gap-2">
             {marketInsights.map((item, i) => (
               <div key={i} className="flex items-start gap-2.5 rounded-lg p-3 group/row border border-primary/25 bg-primary/15">

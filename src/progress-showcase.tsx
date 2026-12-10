@@ -13,7 +13,7 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-1.5 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-1.5 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-col gap-3 flex-1 max-w-sm">{children}</div>
     </div>
   )
@@ -30,7 +30,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Progress</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Accessible progress bar built on Base UI. Supports label, value display, indeterminate state, and custom track/indicator styling.
@@ -45,7 +45,7 @@ function App() {
 
         {/* Values */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Values</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Values</p>
           <Row label="0–100%">
             {[0, 25, 50, 75, 100].map(v => (
               <Progress key={v} value={v}>
@@ -60,7 +60,7 @@ function App() {
 
         {/* Track sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Track sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Track sizes</p>
           <Row label="sm / md / lg">
             <Progress value={60}>
               <ProgressLabel>Small</ProgressLabel>
@@ -90,7 +90,7 @@ function App() {
 
         {/* Indicator colors */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Indicator colors</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Indicator colors</p>
           <Row label="semantic">
             <Progress value={85}>
               <ProgressLabel>Healthy occupancy</ProgressLabel>
@@ -127,7 +127,7 @@ function App() {
 
         {/* Indeterminate */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Indeterminate / loading</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Indeterminate / loading</p>
           <Row label="loading state">
             <Progress value={null}>
               <ProgressLabel>Loading portfolio data…</ProgressLabel>
@@ -148,7 +148,7 @@ function App() {
 
         {/* Real-world */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world — portfolio summary</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world — portfolio summary</p>
           <Row label="buildings">
             <div className="flex flex-col gap-4 w-full">
               <div>

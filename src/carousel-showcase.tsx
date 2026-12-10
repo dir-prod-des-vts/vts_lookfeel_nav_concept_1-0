@@ -14,7 +14,7 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1">{children}</div>
     </div>
   )
@@ -87,7 +87,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Carousel</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Embla Carousel. Horizontal and vertical orientations, navigation arrows, partial-slide peek, and variable basis.
@@ -102,7 +102,7 @@ function App() {
 
         {/* Horizontal property cards */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Horizontal — property cards</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Horizontal — property cards</p>
           <Row label="with arrows">
             <div className="px-12 max-w-2xl">
               <Carousel opts={{ align: "start" }}>
@@ -147,7 +147,7 @@ function App() {
 
         {/* One slide at a time */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · One slide at a time</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · One slide at a time</p>
           <Row label="full width">
             <div className="px-12 max-w-xl">
               <Carousel opts={{ align: "center" }}>
@@ -180,7 +180,7 @@ function App() {
 
         {/* Deal cards */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal cards</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal cards</p>
           <Row label="deals">
             <div className="px-12 max-w-2xl">
               <Carousel opts={{ align: "start" }}>
@@ -210,7 +210,7 @@ function App() {
 
         {/* Vertical */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Vertical</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Vertical</p>
           <Row label="vertical">
             <div className="relative h-80 py-12 w-72">
               <Carousel orientation="vertical" opts={{ align: "start" }} className="h-full">

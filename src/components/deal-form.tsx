@@ -136,7 +136,7 @@ function validate(v: DealFormValues, initialProjected: Date | null): Errors {
 
 // ── Field building blocks ──────────────────────────────────────────────────────
 
-function Row({ id, label, error, hint, required, children, className }: {
+export function Row({ id, label, error, hint, required, children, className }: {
   id: string; label: string; error?: string; hint?: string; required?: boolean; children: React.ReactNode; className?: string
 }) {
   return (
@@ -151,7 +151,7 @@ function Row({ id, label, error, hint, required, children, className }: {
   )
 }
 
-function Pick({ id, items, value, onChange, placeholder }: { id: string; items: string[]; value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function Pick({ id, items, value, onChange, placeholder }: { id: string; items: string[]; value: string; onChange: (v: string) => void; placeholder?: string }) {
   const opts = items.map(i => ({ value: i, label: i }))
   return (
     <Select items={opts} value={value || null} onValueChange={x => x && onChange(x as string)}>
@@ -163,7 +163,7 @@ function Pick({ id, items, value, onChange, placeholder }: { id: string; items: 
 
 const match = (items: string[], q: string) => (q.trim() ? items.filter(i => i.toLowerCase().includes(q.trim().toLowerCase())) : items)
 
-function Search({ id, items, value, onChange, placeholder, invalid }: {
+export function Search({ id, items, value, onChange, placeholder, invalid }: {
   id: string; items: string[]; value: string; onChange: (v: string) => void; placeholder: string; invalid?: boolean
 }) {
   const [q, setQ] = React.useState("")
@@ -180,7 +180,7 @@ function Search({ id, items, value, onChange, placeholder, invalid }: {
   )
 }
 
-function Multi({ id, items, value, onChange, placeholder, invalid }: {
+export function Multi({ id, items, value, onChange, placeholder, invalid }: {
   id: string; items: string[]; value: string[]; onChange: (v: string[]) => void; placeholder: string; invalid?: boolean
 }) {
   const anchor = useComboboxAnchor()
@@ -207,7 +207,7 @@ function Multi({ id, items, value, onChange, placeholder, invalid }: {
   )
 }
 
-function Num({ id, value, onChange, suffix, placeholder, invalid }: {
+export function Num({ id, value, onChange, suffix, placeholder, invalid }: {
   id: string; value: string; onChange: (v: string) => void; suffix?: string; placeholder?: string; invalid?: boolean
 }) {
   return (
@@ -219,7 +219,7 @@ function Num({ id, value, onChange, suffix, placeholder, invalid }: {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
@@ -228,7 +228,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2"
+export const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2"
 
 function spacesFor(assets: string[], availableOnly: boolean) {
   const out: string[] = []

@@ -14,7 +14,7 @@ import { AlertTriangle } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </div>
   )
@@ -31,7 +31,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Dialog</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Modal dialogs for confirmations, forms, and scrollable content. Built on Base UI Dialog.
@@ -45,7 +45,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <Row label="confirmation">
             <Dialog>
               <DialogTrigger render={<Button variant="outline">Archive lease</Button>} />
@@ -73,7 +73,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With form</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With form</p>
           <Row label="new tenant">
             <Dialog>
               <DialogTrigger render={<Button><span data-icon="inline-start">+</span>New tenant</Button>} />
@@ -116,7 +116,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Large with scrollable content</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Large with scrollable content</p>
           <Row label="lease terms">
             <Dialog>
               <DialogTrigger render={<Button variant="outline">View lease terms</Button>} />
@@ -158,7 +158,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Non-closeable</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Non-closeable</p>
           <Row label="no X button">
             <Dialog>
               <DialogTrigger render={<Button variant="outline">Open required dialog</Button>} />

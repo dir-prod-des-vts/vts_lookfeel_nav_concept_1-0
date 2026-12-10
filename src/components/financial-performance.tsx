@@ -296,7 +296,7 @@ const FinancialPerformance = React.forwardRef<HTMLDivElement, FinancialPerforman
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-5">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">2026</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">2026</p>
             <h2 className="text-xl font-semibold text-foreground">Rent performance</h2>
           </div>
           <Button variant="outline" size="sm" className="shrink-0" onClick={onViewReport}>
@@ -410,10 +410,10 @@ const FinancialPerformance = React.forwardRef<HTMLDivElement, FinancialPerforman
             <table className="w-full min-w-[360px] text-sm border-collapse">
               <thead>
                 <tr className="border-b border-border/50">
-                  <th className="pb-2 text-left text-[10px] font-medium uppercase tracking-widest text-foreground/40 w-full">Line item</th>
-                  <th className="pb-2 pr-4 text-right text-[10px] font-medium uppercase tracking-widest text-foreground/40 whitespace-nowrap">Budget</th>
-                  <th className="pb-2 pr-4 text-right text-[10px] font-medium uppercase tracking-widest text-foreground/40 whitespace-nowrap">Actual</th>
-                  <th className="pb-2 text-right text-[10px] font-medium uppercase tracking-widest text-foreground/40 whitespace-nowrap">vs Budget</th>
+                  <th className="pb-2 text-left eyebrow text-xs text-foreground/40 w-full">Line item</th>
+                  <th className="pb-2 pr-4 text-right eyebrow text-xs text-foreground/40 whitespace-nowrap">Budget</th>
+                  <th className="pb-2 pr-4 text-right eyebrow text-xs text-foreground/40 whitespace-nowrap">Actual</th>
+                  <th className="pb-2 text-right eyebrow text-xs text-foreground/40 whitespace-nowrap">vs Budget</th>
                 </tr>
               </thead>
               <tbody>

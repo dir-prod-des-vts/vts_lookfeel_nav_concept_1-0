@@ -15,7 +15,7 @@ import { UserIcon } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-4">{children}</div>
     </div>
   )
@@ -38,7 +38,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Avatar</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI. Three sizes, image with fallback, status badge, stacked groups.
@@ -53,7 +53,7 @@ function App() {
 
         {/* Sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Sizes</p>
           <Row label="with image">
             <Avatar size="sm">
               <AvatarImage src={AVATAR_URL} alt="Sarah Chen" />
@@ -86,7 +86,7 @@ function App() {
 
         {/* With image */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With image</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With image</p>
           <Row label="real photos">
             <Avatar>
               <AvatarImage src={AVATAR_URL} alt="Sarah Chen" />
@@ -111,7 +111,7 @@ function App() {
 
         {/* Initials fallback */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Initials fallback</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Initials fallback</p>
           <Row label="no image">
             <Avatar>
               <AvatarFallback>SC</AvatarFallback>
@@ -144,7 +144,7 @@ function App() {
 
         {/* With badge */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With status badge</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With status badge</p>
           <Row label="sizes">
             <Avatar size="sm">
               <AvatarImage src={AVATAR_URL} alt="Sarah Chen" />
@@ -179,7 +179,7 @@ function App() {
 
         {/* Group */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Avatar group</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Avatar group</p>
           <Row label="stacked sm">
             <AvatarGroup>
               <Avatar size="sm"><AvatarImage src={AVATAR_URL} alt="Sarah Chen" /><AvatarFallback>SC</AvatarFallback></Avatar>
@@ -212,7 +212,7 @@ function App() {
 
         {/* Real-world: deal team */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world: deal team members</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world: deal team members</p>
           <Row label="team list">
             <div className="flex flex-col gap-3">
               {[

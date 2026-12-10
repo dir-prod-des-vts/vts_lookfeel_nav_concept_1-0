@@ -8,7 +8,7 @@ import { ChevronDown, ChevronRight } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-start gap-3 flex-1">{children}</div>
     </div>
   )
@@ -65,11 +65,11 @@ function AdditionalClausesForm() {
     <div className="w-full max-w-sm space-y-4 rounded-xl border border-border p-4">
       <p className="text-sm font-medium">Lease form</p>
       <div className="space-y-2">
-        <label className="text-xs font-medium text-muted-foreground uppercase tracking-widest">Base rent</label>
+        <label className="eyebrow text-xs text-muted-foreground">Base rent</label>
         <input className="w-full h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm" placeholder="$0.00 / SF / yr" />
       </div>
       <div className="space-y-2">
-        <label className="text-xs font-medium text-muted-foreground uppercase tracking-widest">Lease term</label>
+        <label className="eyebrow text-xs text-muted-foreground">Lease term</label>
         <input className="w-full h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm" placeholder="e.g. 60 months" />
       </div>
       <Collapsible className="rounded-lg border border-border">
@@ -105,7 +105,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Collapsible</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Expandable content panels with animated open/close transitions. Built on Base UI Collapsible.
@@ -119,7 +119,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <Row label="closed">
             <LeasePanel />
           </Row>
@@ -128,7 +128,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Open by default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Open by default</p>
           <Row label="expanded">
             <LeasePanel defaultOpen />
           </Row>
@@ -137,7 +137,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled</p>
           <Row label="non-interactive">
             <LeasePanel disabled />
           </Row>
@@ -146,7 +146,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Controlled</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Controlled</p>
           <Row label="external state">
             <ControlledPanel />
           </Row>
@@ -155,7 +155,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world</p>
           <Row label="lease form">
             <AdditionalClausesForm />
           </Row>

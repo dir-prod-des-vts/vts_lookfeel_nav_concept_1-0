@@ -73,7 +73,7 @@ const DealActions = React.forwardRef<HTMLDivElement, DealActionsProps>(
     return (
       <div ref={ref} className={cn(cardBase, "border-transparent flex flex-col gap-4 bg-sidebar-accent", className)}>
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/70">VTS agents</p>
+          <p className="eyebrow text-xs mb-1 text-sidebar-foreground/70">VTS agents</p>
           <h2 className="text-xl font-semibold text-sidebar-foreground">Deal actions</h2>
         </div>
 

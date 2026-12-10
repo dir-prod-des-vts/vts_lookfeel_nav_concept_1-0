@@ -364,7 +364,7 @@ export function DealTasksPage({ onTaskClick, assetContext }: { onTaskClick?: (de
         <div className="ml-auto flex items-center gap-2 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
-              <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
+              <Download className="h-3.5 w-3.5" />Export<ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>

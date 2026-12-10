@@ -283,7 +283,7 @@ function TodoCard({ enc, first, state, compact = false, onRespond, onLetter }: {
   return (
     <div className={cn(sm ? "py-3" : "py-4", first && "pt-0")}>
       <div className={cn("flex items-start", sm ? "mb-2 gap-2" : "mb-3 gap-3")}>
-        <span className={cn("mt-0.5 flex shrink-0 items-center justify-center rounded-full font-bold text-primary-foreground", sm ? "size-4 bg-primary text-[10px]" : "size-6 bg-destructive text-xs")}>{enc.priority}</span>
+        <span className={cn("mt-0.5 flex shrink-0 items-center justify-center rounded-full font-bold text-primary-foreground", sm ? "size-4 bg-primary text-xxs" : "size-6 bg-destructive text-xs")}>{enc.priority}</span>
         <div className="min-w-0 flex-1">
           <p className={cn("font-semibold leading-tight text-foreground", sm ? "text-sm" : "text-base")}>{enc.optionType}</p>
           <p className={cn("mt-0.5 text-muted-foreground", sm ? "text-xs leading-tight" : "text-sm")}>{enc.holder} · {enc.suite}</p>
@@ -297,7 +297,7 @@ function TodoCard({ enc, first, state, compact = false, onRespond, onLetter }: {
         <div className="overflow-hidden rounded-md border border-border">
           {rows.map(({ label, value }, fi) => (
             <div key={label} className={cn("flex items-baseline", sm ? "gap-2 px-2.5 py-1.5" : "gap-3 px-3 py-2", fi % 2 === 0 ? "bg-muted/50" : "bg-background")}>
-              <span className={cn("shrink-0 whitespace-nowrap font-semibold uppercase tracking-wide text-muted-foreground", sm ? "w-28 text-[10px]" : "w-20 text-xs")}>{label}</span>
+              <span className={cn("shrink-0 whitespace-nowrap font-semibold uppercase tracking-wide text-muted-foreground", sm ? "w-28 text-xxs" : "w-20 text-xs")}>{label}</span>
               <span className={cn("font-medium text-foreground", sm ? "text-xs" : "text-sm")}>{value}</span>
             </div>
           ))}

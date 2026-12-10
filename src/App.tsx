@@ -9,6 +9,8 @@ import type { CriticalDate } from "@/components/critical-dates"
 import { FinancialPerformance } from "@/components/financial-performance"
 import { ActionLevers } from "@/components/action-levers"
 import { DealActions } from "@/components/deal-actions"
+import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
+import { matchesSearch } from "@/lib/search"
 import { PortfolioGrid, SORT_OPTIONS, type SortKey as PortfolioSortKey } from "@/components/portfolio-grid"
 import { PortfolioMap } from "@/components/portfolio-map"
 import { KpiBar } from "@/components/kpi-bar"
@@ -16,7 +18,7 @@ import { AgentsPage } from "@/components/agents-page"
 import { GlobalDealForm } from "@/components/global-deal-form"
 import { DealsPage, DEALS, CardManager } from "@/components/deals-page"
 import type { Deal as DealsPageDeal } from "@/components/deals-page"
-import { DealProfile, TenantLogoImage, getDealHealth, type DealStatus } from "@/components/deal-profile"
+import { DealProfile, TenantLogoImage, type DealStatus } from "@/components/deal-profile"
 import { ThemeShowcase } from "@/components/theme-showcase"
 import { FilterMenu } from "@/components/filter-menu"
 import { AgentPrinciples } from "@/components/agent-principles"
@@ -38,6 +40,8 @@ import { CriticalDatesPage } from "@/components/critical-dates-page"
 import { BudgetsPage, BUDGETS, type Budget } from "@/components/budgets-page"
 import { BudgetProfile } from "@/components/budget-profile"
 import { BudgetFormPage } from "@/components/budget-form-page"
+import { RequirementsPage, type Requirement } from "@/components/requirements-page"
+import { RequirementFormDialog } from "@/components/requirement-form-dialog"
 import { assetFullName } from "@/lib/budget-profile-data"
 
 /** Spaces with budgets on file, by full building name, for the add budget spaces picker. */
@@ -107,18 +111,16 @@ function SidePushMain({ children, fullPage }: { children: React.ReactNode; fullP
     </div>
   )
 }
-import { cn, cardBase } from "@/lib/utils"
-import { type LucideIcon, UserCircle, BellRing, Activity, Plus, Pencil, Trash2, Bookmark, ChevronDownIcon, Sparkles, AlertTriangle, Clock, Download, Share2, FileType2, FileSpreadsheet, ChevronDown, LayoutGrid, Table2, Map } from "lucide-react"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { cn } from "@/lib/utils"
+import { type LucideIcon, UserCircle, BellRing, Activity, Pencil, Download, Share2, FileType2, FileSpreadsheet, ChevronDown, LayoutGrid, Table2, Map } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import buildingImg from "@/assets/building.jpg"
 
 // ── Overview view switcher ─────────────────────────────────────────────────────
 
-type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "asset-valuation" | "leasing-strategy" | "deal-monitor" | "deal-hygiene"
+type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "deal-monitor" | "deal-hygiene"
 
 interface OverviewView {
   id: string
@@ -126,6 +128,10 @@ interface OverviewView {
   cards: OverviewCardId[]
   isDefault: boolean
   builtIn?: boolean
+  /** Portfolio views also remember the applied filters, search and sort. */
+  filters?: Record<string, string[]>
+  search?: string
+  sort?: string
 }
 
 const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 2 | 3 }[] = [
@@ -153,237 +159,6 @@ function withMissingBuiltIns(saved: OverviewView[], builtIns: OverviewView[]): O
   if (missing.length === 0) return saved
   const last = saved.map(v => Boolean(v.builtIn)).lastIndexOf(true)
   return [...saved.slice(0, last + 1), ...missing, ...saved.slice(last + 1)]
-}
-
-function AssetValuationCard({ deals, dates, assetId, className, onNavigate }: {
-  deals: DealsPageDeal[]
-  dates: CriticalDate[]
-  assetId: string
-  className?: string
-  onNavigate?: (page: string) => void
-}) {
-  const kpis = ASSET_KPIS[assetId] ?? ASSET_KPIS["vts-tower"]
-  const lateStage = deals.filter(d => ["LOI", "Legal", "Lease Out"].includes(d.stage) && d.status !== "executed")
-  const lateStageNewSf = lateStage.reduce((a, d) => a + d.sf, 0)
-  const totalSf = 1368054
-  const occupiedSf = Math.round(totalSf * kpis.occupancy / 100)
-  const projectedOccupancy = Math.min(100, Math.round((occupiedSf + lateStageNewSf) / totalSf * 100))
-  const monthlyNer = lateStage.filter(d => d.ner > 0).reduce((a, d) => a + (d.ner * d.sf) / 12, 0)
-  const expiringDates = dates.filter(d => d.category === "expiring")
-  const netAbsorption = lateStageNewSf - _expiringSf
-
-  const statTiles = [
-    { label: "Total RSF",      value: kpis.rsf,                sub: "Rentable sq ft",      colorCls: "" },
-    { label: "In-place rent",  value: `$${kpis.inPlaceRent}/sf`, sub: "Per sf / yr",       colorCls: "" },
-    { label: "Vs budget", value: fmtDelta(kpis.uwDelta), sub: "In-place rent",       colorCls: kpis.uwDelta >= 0 ? "text-success" : "text-destructive" },
-    { label: "Net absorption", value: `${netAbsorption >= 0 ? "+" : ""}${(netAbsorption / 1000).toFixed(0)}K sf`, sub: "Pipeline vs expiring", colorCls: netAbsorption >= 0 ? "text-success" : "text-destructive" },
-  ]
-
-  return (
-    <div className={cn(cardBase, "!p-0 overflow-hidden", className)}>
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Asset overview</p>
-          <h2 className="text-xl font-semibold text-foreground">Asset performance & valuation</h2>
-        </div>
-      </div>
-
-      {/* KPI tiles row — flush with card edges, border-separated */}
-      <div className="flex divide-x divide-border/60 border-y border-border/60">
-        {statTiles.map(t => (
-          <div key={t.label} className="flex-1 px-5 py-3 min-w-0">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{t.label}</p>
-            <p className={cn("text-xl font-medium", t.colorCls || "text-foreground")}>{t.value}</p>
-            <p className="text-xs text-muted-foreground mt-1">{t.sub}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Content area */}
-      <div className="flex flex-col gap-5 px-5 py-5">
-        {/* Occupancy outlook */}
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-3">Occupancy outlook</p>
-          <div className="space-y-3">
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs text-muted-foreground">Current</span>
-                <span className="text-xs font-medium tabular-nums text-foreground">{kpis.occupancy}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-muted overflow-hidden">
-                <div className="h-full rounded-full bg-primary/40" style={{ width: `${kpis.occupancy}%` }} />
-              </div>
-            </div>
-            {lateStage.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs text-muted-foreground">Projected ({lateStage.length} late-stage)</span>
-                  <span className="text-xs font-medium tabular-nums text-foreground">{projectedOccupancy}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-muted overflow-hidden">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${projectedOccupancy}%` }} />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Insight + alert items */}
-        <div className="flex flex-col gap-2">
-          {lateStage.length > 0 && (
-            <button onClick={() => onNavigate?.("deals")} className="w-full text-left rounded-lg border border-primary/25 bg-primary/15 p-3 hover:bg-primary/20 transition-colors cursor-pointer">
-              <div className="flex items-start gap-2.5">
-                <Sparkles className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium leading-snug text-foreground">Occupancy upside from late-stage deals</p>
-                  <p className="text-sm text-muted-foreground mt-0.5 leading-snug">
-                    {lateStage.length} deal{lateStage.length !== 1 ? "s" : ""} totaling{" "}
-                    <span className="font-medium text-foreground">{(lateStageNewSf / 1000).toFixed(0)}K sf</span> could add{" "}
-                    <span className="font-medium text-foreground">${(monthlyNer / 1000).toFixed(0)}K/mo</span> NER and lift occupancy to{" "}
-                    <span className="font-medium text-foreground">{projectedOccupancy}%</span>.
-                  </p>
-                </div>
-              </div>
-            </button>
-          )}
-          {expiringDates.length > 0 && (
-            <button onClick={() => onNavigate?.("critical-dates")} className="w-full text-left rounded-lg border border-primary/25 bg-primary/15 p-3 hover:bg-primary/20 transition-colors cursor-pointer">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium leading-snug text-foreground">Leases expiring within 12 months</p>
-                  <p className="text-sm text-muted-foreground mt-0.5 leading-snug truncate">
-                    {expiringDates.map(d => d.tenant).join(", ")}
-                  </p>
-                </div>
-              </div>
-            </button>
-          )}
-        </div>
-      </div>
-      {/* Added by Ask VTS footer */}
-      <div className="flex items-center gap-1.5 px-5 py-3 border-t border-border/60">
-        <Sparkles className="h-3 w-3 text-primary/60" />
-        <span className="text-[10px] font-medium uppercase tracking-widest text-primary/60">Added by Ask VTS</span>
-      </div>
-    </div>
-  )
-}
-
-function LeasingStrategyCard({ deals, dates, className, onNavigate }: {
-  deals: DealsPageDeal[]
-  dates: CriticalDate[]
-  className?: string
-  onNavigate?: (page: string) => void
-}) {
-  const PIPELINE_STAGES = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out"] as const
-  const activeDeals = deals.filter(d => d.status !== "executed")
-  const stageCounts = PIPELINE_STAGES.map(s => ({
-    stage: s,
-    count: activeDeals.filter(d => d.stage === s).length,
-    isLate: ["LOI", "Legal", "Lease Out"].includes(s),
-  })).filter(s => s.count > 0)
-
-  const lateStage = activeDeals.filter(d => ["LOI", "Legal", "Lease Out"].includes(d.stage))
-  const atRisk = activeDeals.filter(d => getDealHealth(d.id, d.stage as any).score === "at-risk")
-  const stalled = activeDeals.filter(d => d.status === "stalled")
-  const belowBudget = activeDeals.filter(d => d.ner > 0 && d.ner < d.budgetNer)
-  const renewalWindows = dates.filter(d => d.category === "renewal")
-  const maxCount = Math.max(...stageCounts.map(s => s.count), 1)
-
-  const statTiles = [
-    { label: "Active deals", value: String(activeDeals.length), sub: "In pipeline",   colorCls: "" },
-    { label: "Late stage",   value: String(lateStage.length),   sub: "LOI, legal & out", colorCls: "" },
-    { label: "At risk",      value: String(atRisk.length),      sub: "Need attention", colorCls: atRisk.length > 0 ? "text-destructive" : "" },
-    { label: "Renewals",     value: String(renewalWindows.length), sub: "Windows open", colorCls: renewalWindows.length > 0 ? "text-warning" : "" },
-  ]
-
-  const alertItems = [
-    belowBudget.length > 0 && {
-      icon: AlertTriangle,
-      title: `${belowBudget.length} deal${belowBudget.length !== 1 ? "s" : ""} below budget NER`,
-      desc: `${belowBudget.map(d => d.tenant).slice(0, 3).join(", ")}${belowBudget.length > 3 ? ` +${belowBudget.length - 3} more` : ""}`,
-      navTo: "deals",
-    },
-    stalled.length > 0 && {
-      icon: Clock,
-      title: `${stalled.length} stalled deal${stalled.length !== 1 ? "s" : ""} need follow-up`,
-      desc: `${stalled.map(d => d.tenant).slice(0, 3).join(", ")}${stalled.length > 3 ? ` +${stalled.length - 3} more` : ""}`,
-      navTo: "deals",
-    },
-    renewalWindows.length > 0 && {
-      icon: Sparkles,
-      title: `${renewalWindows.length} renewal window${renewalWindows.length !== 1 ? "s" : ""} opening`,
-      desc: renewalWindows.map(d => d.tenant).join(", "),
-      navTo: "critical-dates",
-    },
-  ].filter(Boolean) as { icon: React.ElementType; title: string; desc: string; navTo: string }[]
-
-  return (
-    <div className={cn(cardBase, "!p-0 overflow-hidden", className)}>
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Pipeline</p>
-          <h2 className="text-xl font-semibold text-foreground">Leasing pipeline & negotiation</h2>
-        </div>
-      </div>
-
-      {/* KPI tiles row */}
-      <div className="flex divide-x divide-border/60 border-y border-border/60">
-        {statTiles.map(t => (
-          <div key={t.label} className="flex-1 px-5 py-3 min-w-0">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{t.label}</p>
-            <p className={cn("text-xl font-medium", t.colorCls || "text-foreground")}>{t.value}</p>
-            <p className="text-xs text-muted-foreground mt-1">{t.sub}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Content area */}
-      <div className="flex flex-col gap-5 px-5 py-5">
-        {/* Pipeline by stage chart */}
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-3">Pipeline by stage</p>
-          <div className="flex items-end gap-3 h-16">
-            {stageCounts.map(({ stage, count, isLate }) => (
-              <div key={stage} className="flex-1 flex flex-col items-center gap-1">
-                <span className="text-xs font-medium tabular-nums text-foreground">{count}</span>
-                <div className="w-full flex flex-col justify-end" style={{ height: "40px" }}>
-                  <div
-                    className={cn("w-full rounded-sm", isLate ? "bg-primary" : "bg-primary/30")}
-                    style={{ height: `${Math.max((count / maxCount) * 32 + 6, 6)}px` }}
-                  />
-                </div>
-                <span className="text-[10px] text-muted-foreground text-center leading-tight whitespace-nowrap">{stage}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Alert items */}
-        <div className="flex flex-col gap-2">
-          {alertItems.map((item, i) => (
-            <button key={i} onClick={() => onNavigate?.(item.navTo)} className="w-full text-left rounded-lg border border-primary/25 bg-primary/15 p-3 hover:bg-primary/20 transition-colors cursor-pointer">
-              <div className="flex items-start gap-2.5">
-                <item.icon className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium leading-snug text-foreground">{item.title}</p>
-                  <p className="text-xs mt-0.5 text-muted-foreground truncate">{item.desc}</p>
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-      {/* Added by Ask VTS footer */}
-      <div className="flex items-center gap-1.5 px-5 py-3 border-t border-border/60">
-        <Sparkles className="h-3 w-3 text-primary/60" />
-        <span className="text-[10px] font-medium uppercase tracking-widest text-primary/60">Added by Ask VTS</span>
-      </div>
-    </div>
-  )
 }
 
 function migrateViews(saved: OverviewView[]): OverviewView[] {
@@ -460,7 +235,7 @@ function useOverviewViews() {
 }
 
 // Portfolio card views use the same OverviewCardId set but exclude "kpis" (portfolio has its own KPI bar)
-type PortfolioCardId = Exclude<OverviewCardId, "kpis" | "asset-valuation" | "leasing-strategy">
+type PortfolioCardId = Exclude<OverviewCardId, "kpis">
 const PORTFOLIO_CARD_DEFS = OVERVIEW_CARD_DEFS.filter(c => c.id !== "kpis") as { id: PortfolioCardId; label: string; span: 1 | 2 | 3 }[]
 
 const BUILT_IN_PORTFOLIO_VIEWS: OverviewView[] = [
@@ -470,6 +245,45 @@ const BUILT_IN_PORTFOLIO_VIEWS: OverviewView[] = [
   { id: "pv-financial", name: "Financial focus",   cards: ["financial","critical-dates","action-levers"] as OverviewCardId[],             isDefault: false, builtIn: true },
   { id: "pv-pipeline",  name: "Deal Agents",       cards: ["deal-monitor","deal-hygiene"] as OverviewCardId[],                            isDefault: false, builtIn: true },
 ]
+
+const portfolioFilterDefs = (): FilterDef[] => [
+  { key: "market", label: "Market", options: [...new Set(ASSETS.map(a => a.market))].sort().map(v => ({ label: v, value: v })) },
+  { key: "_occupancy", label: "Occupancy", options: ["90% or more", "75 to 90%", "Under 75%"].map(v => ({ label: v, value: v })) },
+  { key: "_vsBudget", label: "In-place rent vs budget", options: ["Above budget", "Below budget"].map(v => ({ label: v, value: v })) },
+  { key: "_rollover", label: "Rollover, 12 mo", options: ["None", "Under 100K sf", "100K sf or more"].map(v => ({ label: v, value: v })) },
+  { key: "_walt", label: "WALT", options: ["Under 3 years", "3 to 5 years", "5+ years"].map(v => ({ label: v, value: v })) },
+  { key: "_deals", label: "Active deals", options: ["None", "1 to 3", "4 or more"].map(v => ({ label: v, value: v })) },
+]
+
+function assetBuckets(id: string): Record<string, string> {
+  const k = ASSET_KPIS[id]
+  if (!k) return {}
+  const walt = parseFloat(k.walt) || 0
+  return {
+    _occupancy: k.occupancy >= 90 ? "90% or more" : k.occupancy >= 75 ? "75 to 90%" : "Under 75%",
+    _vsBudget: k.uwDelta >= 0 ? "Above budget" : "Below budget",
+    _rollover: k.rolloverSf === 0 ? "None" : k.rolloverSf < 100000 ? "Under 100K sf" : "100K sf or more",
+    _walt: walt < 3 ? "Under 3 years" : walt < 5 ? "3 to 5 years" : "5+ years",
+    _deals: k.activeDeals === 0 ? "None" : k.activeDeals <= 3 ? "1 to 3" : "4 or more",
+  }
+}
+
+function assetMatchesFilters(a: (typeof ASSETS)[number], filters: Record<string, string[]>, search: string) {
+  const buckets = assetBuckets(a.id)
+  for (const [key, values] of Object.entries(filters)) {
+    if (!values.length) continue
+    const mine = key === "market" ? a.market : buckets[key]
+    if (!values.includes(mine)) return false
+  }
+  return !search.trim() || matchesSearch({ name: a.name, address: a.address, market: a.market }, search)
+}
+
+/** The sort menu lists each sortable column once. SORT_OPTIONS holds one key per direction. */
+const portfolioSortFields = () => SORT_OPTIONS.reduce<{ id: string; label: string }[]>((out, o) => {
+  const id = o.key.replace(/_(asc|desc)$/, "")
+  if (!out.some(f => f.id === id)) out.push({ id, label: o.group ?? o.label })
+  return out
+}, [])
 
 const migratePortfolioViews = (saved: OverviewView[]) => withMissingBuiltIns(saved.map(v => (v.id === "pv-pipeline" ? { ...v, name: "Deal Agents" } : v)), BUILT_IN_PORTFOLIO_VIEWS)
 
@@ -486,9 +300,9 @@ function usePortfolioViews() {
     const v = views.find(v => v.id === id)
     if (v) setLiveCards(v.cards)
   }
-  function saveView(name: string) {
+  function saveView(name: string, extra?: Partial<OverviewView>) {
     const id = `pv-${Date.now()}`
-    const newView: OverviewView = { id, name, cards: liveCards, isDefault: false }
+    const newView: OverviewView = { id, name, cards: liveCards, isDefault: false, ...extra }
     persist([...views, newView]); selectView(id)
   }
   function renameView(id: string, name: string) { persist(views.map(v => v.id === id ? { ...v, name } : v)) }
@@ -508,101 +322,6 @@ function usePortfolioViews() {
 
   const activeView = views.find(v => v.id === activeViewId) ?? views[0]
   return { views, activeView, liveCards, selectView, saveView, renameView, deleteView, setDefault, toggleCard, reorderCards }
-}
-
-function ViewSwitcher({ views, activeView, onSelect, onSave, onRename, onDelete, onSetDefault, prefix = "Asset view:" }: {
-  views: OverviewView[]
-  activeView: OverviewView
-  onSelect: (id: string) => void
-  onSave: (name: string) => void
-  onRename: (id: string, name: string) => void
-  onDelete: (id: string) => void
-  onSetDefault: (id: string) => void
-  prefix?: string
-}) {
-  const [open, setOpen] = React.useState(false)
-  const [editingId, setEditingId] = React.useState<string | null>(null)
-  const [editName, setEditName] = React.useState("")
-  const [saving, setSaving] = React.useState(false)
-  const [saveName, setSaveName] = React.useState("")
-
-  function commitRename(id: string) {
-    if (editName.trim()) onRename(id, editName.trim())
-    setEditingId(null)
-  }
-  function commitSave() {
-    if (saveName.trim()) { onSave(saveName.trim()); setSaveName(""); setSaving(false); setOpen(false) }
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" className="whitespace-nowrap" />}>
-        <span>{prefix}</span>
-        {activeView?.name ?? "Select view"}
-        <ChevronDownIcon data-icon="inline-end" />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-2">
-        <p className="text-xs font-medium text-muted-foreground px-2 pb-2">Views</p>
-        <div className="flex flex-col gap-0.5">
-          {views.map(v => (
-            <div key={v.id} className={cn("flex items-center gap-1 px-2 py-1.5 rounded-md group", v.id === activeView?.id ? "bg-primary/10" : "hover:bg-muted/60")}>
-              {editingId === v.id ? (
-                <Input
-                  autoFocus
-                  value={editName}
-                  onChange={e => setEditName(e.target.value)}
-                  onBlur={() => commitRename(v.id)}
-                  onKeyDown={e => { if (e.key === "Enter") commitRename(v.id); if (e.key === "Escape") setEditingId(null) }}
-                  className="flex-1 h-6 text-sm px-1 py-0 border-0 border-b border-primary rounded-none shadow-none focus-visible:ring-0 bg-transparent"
-                />
-              ) : (
-                <Button variant="ghost" size="sm" className={cn("flex-1 justify-start h-auto py-0 px-0 hover:bg-transparent truncate", v.id === activeView?.id ?"text-primary":"text-foreground")} onClick={() => { onSelect(v.id); setOpen(false) }}>
-                  {v.name}
-                </Button>
-              )}
-              <div className="flex items-center gap-0.5 w-[52px] shrink-0 justify-end">
-                {!v.builtIn ? (
-                  <>
-                    <Button variant="ghost" size="icon" className="h-5 w-5 shrink-0 text-primary/30 hover:text-primary" onClick={() => { setEditingId(v.id); setEditName(v.name) }}>
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-5 w-5 shrink-0 text-primary/30 hover:text-destructive hover:bg-destructive/10" onClick={() => onDelete(v.id)}>
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </>
-                ) : (
-                  <span className="w-[42px] shrink-0" />
-                )}
-                <Button variant="ghost" size="icon" title="Set as default" className="h-5 w-5 shrink-0" onClick={() => onSetDefault(v.id)}>
-                  <Bookmark className={cn("h-3 w-3", v.isDefault ? "fill-primary text-primary" : "text-primary/30")} />
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="border-t border-border/60 mt-2 pt-2">
-          {saving ? (
-            <div className="flex items-center gap-1.5 px-2">
-              <Input
-                autoFocus
-                value={saveName}
-                onChange={e => setSaveName(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter") commitSave(); if (e.key === "Escape") { setSaving(false); setSaveName("") } }}
-                placeholder="View name"
-                className="flex-1 h-7 text-sm px-2 py-0"
-              />
-              <Button variant="ghost" size="sm" className="h-7 px-2 text-primary" onClick={commitSave}>Save</Button>
-            </div>
-          ) : (
-            <Button variant="ghost" size="sm" className="w-full justify-start gap-1.5 text-muted-foreground hover:text-foreground px-2" onClick={() => setSaving(true)}>
-              <Plus className="h-3.5 w-3.5" />
-              Save current as view
-            </Button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
 }
 
 function GlobalPlaceholderPage({ icon: Icon, title, description }: {
@@ -723,11 +442,9 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
 
-import { ASSET_KPIS, rollupKpis, fmtDelta } from "@/lib/asset-kpis"
+import { ASSET_KPIS, rollupKpis } from "@/lib/asset-kpis"
 export { ASSET_KPIS }
 
-const _expiring12mo = LEASES.filter(l => l.remaining > 0 && l.remaining <= 12)
-const _expiringSf   = _expiring12mo.reduce((a, l) => a + l.sf, 0)
 
 
 
@@ -813,8 +530,6 @@ export default function App() {
     if (selectedDeal) setSelectedDealStatus(selectedDeal.status as DealStatus)
   }, [selectedDeal])
   const overviewViews = useOverviewViews()
-  const [overviewInsightCards, setOverviewInsightCards] = React.useState<Array<"asset-valuation" | "leasing-strategy">>([])
-  const [insightCardsNew, setInsightCardsNew] = React.useState(false)
   const portfolioViews = usePortfolioViews()
   React.useLayoutEffect(() => {
     // bookmark is the source of truth on mount — no URL override
@@ -822,6 +537,8 @@ export default function App() {
   const [portfolioMapView, setPortfolioMapView] = React.useState(() => parseHash().pvDisplay === "map")
   const [portfolioMapFilter, setPortfolioMapFilter] = React.useState<string | null>(null)
   const [portfolioCardSort, setPortfolioCardSort] = React.useState<PortfolioSortKey>(() => (parseHash().pvSort as PortfolioSortKey) ?? "name_asc")
+  const [portfolioFilters, setPortfolioFilters] = React.useState<Record<string, string[]>>({})
+  const [portfolioSearch, setPortfolioSearch] = React.useState("")
   const [portfolioView, setPortfolioView] = React.useState<"cards" | "table">(() => parseHash().pvDisplay === "table" ? "table" : "cards")
   const [selectedSpace, setSelectedSpace] = React.useState<SpaceRef | null>(null)
   const [selectedSpaceStatus, setSelectedSpaceStatus] = React.useState<SpaceStatus>("Available")
@@ -830,11 +547,16 @@ export default function App() {
   const [selectedBudget, setSelectedBudget] = React.useState<Budget | null>(() => BUDGETS.find(b => b.id === parseHash().budget) ?? null)
   const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new")
   const [editingBudget, setEditingBudget] = React.useState(() => Boolean(parseHash().budget) && parseHash().edit === "1")
+  const [addingRequirement, setAddingRequirement] = React.useState(false)
+  const [editingRequirement, setEditingRequirement] = React.useState<Requirement | null>(null)
+  const [sessionRequirements, setSessionRequirements] = React.useState<Requirement[]>([])
+  const [requirementOverrides, setRequirementOverrides] = React.useState<Record<string, Requirement>>({})
   const [sessionBudgets, setSessionBudgets] = React.useState<Budget[]>([])
   const [budgetOverrides, setBudgetOverrides] = React.useState<Record<string, Budget>>({})
   const findBudget = (id: string | null) => (id ? sessionBudgets.find(b => b.id === id) ?? budgetOverrides[id] ?? BUDGETS.find(b => b.id === id) ?? null : null)
   const findBudgetRef = React.useRef(findBudget)
   findBudgetRef.current = findBudget
+  React.useEffect(() => { if (currentPage !== "requirements") { setAddingRequirement(false); setEditingRequirement(null) } }, [currentPage])
   React.useEffect(() => { if (currentPage !== "budgets") { setSelectedBudget(null); setAddingBudget(false); setEditingBudget(false) } }, [currentPage])
   const [selectedLeaseStatus, setSelectedLeaseStatus] = React.useState<LeaseStatus>("Active")
   const [askVtsKey, setAskVtsKey] = React.useState(0)
@@ -1018,7 +740,7 @@ export default function App() {
       return (
         <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans max-w-4xl mx-auto">
           <div className="mb-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Components</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-2">Components</p>
             <h1 className="text-3xl font-semibold text-foreground mb-2">Filter menu</h1>
             <p className="text-sm text-muted-foreground">Responsive filter row with inline dropdown pills, overflow handling, and mobile full-screen takeover.</p>
           </div>
@@ -1142,10 +864,19 @@ export default function App() {
       const visibleAssets = selectedPortfolio
         ? ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id))
         : ASSETS
-      const filteredVisibleAssets = visibleAssets
-      const visibleAssetNames = new Set(visibleAssets.map(a => a.name))
+      const filteredVisibleAssets = visibleAssets.filter(a => assetMatchesFilters(a, portfolioFilters, portfolioSearch))
+      const visibleAssetNames = new Set(filteredVisibleAssets.map(a => a.name))
       const portfolioDeals = DEALS.filter(d => visibleAssetNames.has(d.asset))
-      const portfolioKpis = rollupKpis(visibleAssets.map(a => ASSET_KPIS[a.id]).filter(Boolean))
+      const portfolioKpis = rollupKpis(filteredVisibleAssets.map(a => ASSET_KPIS[a.id]).filter(Boolean))
+      const selectPortfolioView = (id: string) => {
+        portfolioViews.selectView(id)
+        if (id !== "pv-assets") setPortfolioMapView(false)
+        const v = portfolioViews.views.find(x => x.id === id)
+        if (v?.filters) setPortfolioFilters(v.filters)
+        if (v?.search !== undefined) setPortfolioSearch(v.search)
+        if (v?.sort) setPortfolioCardSort(v.sort as PortfolioSortKey)
+      }
+      const sortBase = portfolioCardSort.replace(/_(asc|desc)$/, "")
 
       const activePortfolioViewId = portfolioViews.activeView?.id ?? "pv-assets"
       const portfolioDates = CRITICAL_DATES.filter(d => visibleAssetNames.has(d.asset ?? ""))
@@ -1202,63 +933,31 @@ export default function App() {
             onCommand={portfolioMapView ? handleMapCommand : undefined}
           />
 
-          {/* Portfolio view switcher — above KPIs */}
+          {/* Filters, search, saved views and sort — above KPIs */}
           <div className="flex flex-wrap items-center gap-2">
-            <ViewSwitcher
-              views={portfolioViews.views}
-              activeView={portfolioViews.activeView}
-              onSelect={id => { portfolioViews.selectView(id); if (id !== "pv-assets") setPortfolioMapView(false) }}
-              onSave={portfolioViews.saveView}
-              onRename={portfolioViews.renameView}
-              onDelete={portfolioViews.deleteView}
-              onSetDefault={portfolioViews.setDefault}
-              prefix="Portfolio view:"
+            <FilterBar
+              filters={portfolioFilterDefs()}
+              active={portfolioFilters}
+              onToggle={(k, v) => setPortfolioFilters(prev => toggleFilterValue(prev, k, v))}
+              onClear={k => setPortfolioFilters(prev => clearFilterKey(prev, k))}
+              onClearAll={() => setPortfolioFilters({})}
+              search={portfolioSearch}
+              onSearchChange={setPortfolioSearch}
+              visibleCount={3}
+              views={portfolioViews.views.map(v => ({ id: v.id, label: v.name, builtIn: v.builtIn, isDefault: v.isDefault }))}
+              activeViewId={portfolioViews.activeView?.id}
+              onSelectView={selectPortfolioView}
+              onCreateView={name => portfolioViews.saveView(name, { filters: portfolioFilters, search: portfolioSearch, sort: portfolioCardSort })}
+              onRenameView={portfolioViews.renameView}
+              onDeleteView={portfolioViews.deleteView}
+              onSetDefaultView={portfolioViews.setDefault}
+              sort={activePortfolioViewId === "pv-assets" && !portfolioMapView ? {
+                fields: portfolioSortFields(),
+                value: { id: sortBase, dir: portfolioCardSort.endsWith("_desc") ? "desc" : "asc" },
+                defaultValue: { id: "name", dir: "asc" },
+                onChange: v => setPortfolioCardSort(v ? (`${v.id}_${v.dir}` as PortfolioSortKey) : "name_asc"),
+              } : undefined}
             />
-            {activePortfolioViewId === "pv-assets" && !portfolioMapView && portfolioView === "cards" && (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" className="whitespace-nowrap" />}>
-                  Sort: {SORT_OPTIONS.find(o => o.key === portfolioCardSort)?.group ?? SORT_OPTIONS.find(o => o.key === portfolioCardSort)?.label ?? "Name"}{portfolioCardSort.endsWith("_asc") ? " ↑" : portfolioCardSort.endsWith("_desc") ? " ↓" : ""}
-                  <ChevronDown className="h-3 w-3 opacity-60" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-52">
-                  {(() => {
-                    const groups: { label: string; ascKey: PortfolioSortKey | null; descKey: PortfolioSortKey | null }[] = []
-                    SORT_OPTIONS.forEach(opt => {
-                      if (!opt.group) return
-                      let g = groups.find(x => x.label === opt.group)
-                      if (!g) { g = { label: opt.group, ascKey: null, descKey: null }; groups.push(g) }
-                      if (opt.key.endsWith("_asc")) g.ascKey = opt.key
-                      else g.descKey = opt.key
-                    })
-                    return groups.map((g, i) => (
-                      <React.Fragment key={g.label}>
-                        {i > 0 && <DropdownMenuSeparator />}
-                        {(
-                          <div className="flex items-center justify-between px-2 py-1.5">
-                            <span className={cn("text-sm", (portfolioCardSort === g.ascKey || portfolioCardSort === g.descKey) ? "font-medium text-primary" : "text-foreground")}>
-                              {g.label}
-                            </span>
-                            <div className="flex items-center rounded-md border border-border overflow-hidden">
-                              <button
-                                onClick={() => setPortfolioCardSort(g.ascKey!)}
-                                title={g.label === "Name" ? "A → Z" : "Low → High"}
-                                className={cn("px-2 py-0.5 text-xs transition-colors", portfolioCardSort === g.ascKey ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground")}
-                              >↑</button>
-                              <div className="w-px h-4 bg-border" />
-                              <button
-                                onClick={() => setPortfolioCardSort(g.descKey!)}
-                                title={g.label === "Name" ? "Z → A" : "High → Low"}
-                                className={cn("px-2 py-0.5 text-xs transition-colors", portfolioCardSort === g.descKey ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground")}
-                              >↓</button>
-                            </div>
-                          </div>
-                        )}
-                      </React.Fragment>
-                    ))
-                  })()}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
             <div className="ml-auto flex items-center gap-2">
               {activePortfolioViewId === "pv-assets" && (
                 <div className="flex items-center gap-1">
@@ -1288,7 +987,7 @@ export default function App() {
               <Separator orientation="vertical" className="mx-1 bg-foreground/35 !h-5 !self-center" />
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" />}>
-                  <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
+                  <Download className="h-3.5 w-3.5" />Export<ChevronDown />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-40">
                   <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
@@ -1500,6 +1199,36 @@ export default function App() {
         </div>
       )
     }
+    if (page === "requirements") {
+      return (
+        <div className="space-y-4">
+          <BuildingHeader {...pagedHeaderProps} />
+          <RequirementsPage
+            onAddRequirement={() => setAddingRequirement(true)}
+            onEditRequirement={setEditingRequirement}
+            extraRequirements={sessionRequirements}
+            overrides={requirementOverrides}
+          />
+          <RequirementFormDialog
+            open={addingRequirement || Boolean(editingRequirement)}
+            requirement={editingRequirement}
+            onOpenChange={o => { if (!o) { setAddingRequirement(false); setEditingRequirement(null) } }}
+            onSave={r => {
+              if (editingRequirement) {
+                if (sessionRequirements.some(x => x.id === r.id)) setSessionRequirements(prev => prev.map(x => (x.id === r.id ? r : x)))
+                else setRequirementOverrides(prev => ({ ...prev, [r.id]: r }))
+                toast.success("Requirement updated", { description: r.tenant })
+              } else {
+                setSessionRequirements(prev => [r, ...prev])
+                toast.success("Requirement added", { description: r.tenant })
+              }
+              setAddingRequirement(false)
+              setEditingRequirement(null)
+            }}
+          />
+        </div>
+      )
+    }
     if (page === "budgets" && addingBudget) {
       return (
         <BudgetFormPage
@@ -1664,14 +1393,19 @@ export default function App() {
         <BuildingHeader {...pagedHeaderProps} />
         {/* View controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <ViewSwitcher
-            views={overviewViews.views}
-            activeView={overviewViews.activeView}
-            onSelect={overviewViews.selectView}
-            onSave={overviewViews.saveView}
-            onRename={overviewViews.renameView}
-            onDelete={overviewViews.deleteView}
-            onSetDefault={overviewViews.setDefault}
+          <FilterBar
+            filters={[]}
+            active={{}}
+            onToggle={() => {}}
+            onClear={() => {}}
+            onClearAll={() => {}}
+            views={overviewViews.views.map(v => ({ id: v.id, label: v.name, builtIn: v.builtIn, isDefault: v.isDefault }))}
+            activeViewId={overviewViews.activeView?.id}
+            onSelectView={overviewViews.selectView}
+            onCreateView={name => overviewViews.saveView(name)}
+            onRenameView={overviewViews.renameView}
+            onDeleteView={overviewViews.deleteView}
+            onSetDefaultView={overviewViews.setDefault}
           />
           <CardManager
             defs={OVERVIEW_CARD_DEFS}
@@ -1683,7 +1417,7 @@ export default function App() {
           <div className="ml-auto flex items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" />}>
-                <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
+                <Download className="h-3.5 w-3.5" />Export<ChevronDown />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
                 <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
@@ -1719,8 +1453,6 @@ export default function App() {
               case "deal-actions":    return <DealActions key={id} deals={overviewDeals} className={cls} />
               case "critical-dates":  return <CriticalDates key={id} dates={overviewDates} className={cls} onViewAll={() => setCurrentPage("critical-dates")} onRowClick={tenant => { const l = findLease(tenant); if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus); setCurrentPage("leases") } }} />
               case "action-levers":   return <ActionLevers key={id} deals={overviewDeals} criticalDates={overviewDates} onNavigate={setCurrentPage} className={cls} />
-              case "asset-valuation":  return <AssetValuationCard key={id} className={cls} deals={overviewDeals} dates={overviewDates} assetId={selectedAssetId} />
-              case "leasing-strategy": return <LeasingStrategyCard key={id} className={cls} deals={overviewDeals} dates={overviewDates} />
               case "deal-monitor":    return <DealMonitorCard key={`${id}-${selectedAssetId}`} className={cls} deals={overviewDeals} />
               case "deal-hygiene":    return <DealHygieneCard key={`${id}-${selectedAssetId}`} className={cls} deals={overviewDeals} />
             }
@@ -1739,33 +1471,11 @@ export default function App() {
             )
           })
 
-          // Insight cards triggered by Ask VTS — inserted after the first row (KPIs)
-          const insightRow = overviewInsightCards.length > 0 ? (
-            <div key="insight-cards" className="flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-6 duration-500">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {overviewInsightCards.map((id, i) => {
-                  const ringCls = insightCardsNew ? "ring-2 ring-primary/40 ring-offset-2 ring-offset-background transition-shadow duration-700" : ""
-                  const delayCls = i === 1 ? "animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-500 delay-100" : "animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-500"
-                  return id === "asset-valuation"
-                    ? <AssetValuationCard key={id} className={cn("md:col-span-1 rounded-2xl", delayCls, ringCls)} deals={overviewDeals} dates={overviewDates} assetId={selectedAssetId} onNavigate={setCurrentPage} />
-                    : <LeasingStrategyCard key={id} className={cn("md:col-span-2 rounded-2xl", delayCls, ringCls)} deals={overviewDeals} dates={overviewDates} onNavigate={setCurrentPage} />
-                })}
-              </div>
-            </div>
-          ) : null
-
-          return [gridRows[0], insightRow, ...gridRows.slice(1)]
+          return gridRows
         })()}
       </div>
     )
   }
-
-  const handleInsightTrigger = React.useCallback(() => {
-    setOverviewInsightCards(["asset-valuation"])
-    setInsightCardsNew(true)
-    setTimeout(() => setOverviewInsightCards(["asset-valuation", "leasing-strategy"]), 350)
-    setTimeout(() => setInsightCardsNew(false), 2200)
-  }, [])
 
   if (currentPage === "document-agent") {
     return (
@@ -1805,7 +1515,7 @@ export default function App() {
 
   return (
     <>
-      <ChatPatternProvider onOpenChat={goAskVts} onInsightTrigger={currentPage === "dashboard" ? handleInsightTrigger : undefined}>
+      <ChatPatternProvider onOpenChat={goAskVts}>
         <AppShell
           navCollapsed={navCollapsed}
           setNavCollapsed={setNavCollapsed}
@@ -1818,6 +1528,7 @@ export default function App() {
           onLeasesNav={() => setSelectedLease(null)}
           onTenantsNav={() => setSelectedTenant(null)}
           onBudgetsNav={() => { setSelectedBudget(null); setAddingBudget(false); setEditingBudget(false) }}
+          onRequirementsNav={() => { setAddingRequirement(false); setEditingRequirement(null) }}
           hideNav={(currentPage === "budgets" && (addingBudget || (editingBudget && Boolean(selectedBudget)))) || (currentPage === "deals" && Boolean(selectedDeal) && dealFullScreen)}
           setAskVtsKey={setAskVtsKey}
           isDark={isDark}
@@ -1843,6 +1554,7 @@ interface AppShellProps {
   onLeasesNav: () => void
   onTenantsNav: () => void
   onBudgetsNav: () => void
+  onRequirementsNav: () => void
   /** Full-page flows like the add budget form render without the side navigation. */
   hideNav?: boolean
   setAskVtsKey: (fn: (k: number) => number) => void
@@ -1851,7 +1563,7 @@ interface AppShellProps {
   renderPage: (page: string) => React.ReactNode
 }
 
-function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedAssetId, currentPage, setCurrentPage, setSelectedDeal, onSpacesNav, onLeasesNav, onTenantsNav, onBudgetsNav, hideNav, setAskVtsKey, isDark, toggleDark, renderPage }: AppShellProps) {
+function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedAssetId, currentPage, setCurrentPage, setSelectedDeal, onSpacesNav, onLeasesNav, onTenantsNav, onBudgetsNav, onRequirementsNav, hideNav, setAskVtsKey, isDark, toggleDark, renderPage }: AppShellProps) {
   const { closeSideOver, closeSidePush, sidePushOpen } = useChatPattern()
   React.useEffect(() => {
     closeSideOver()
@@ -1873,6 +1585,7 @@ function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedA
     if (id === "leases") onLeasesNav()
     if (id === "tenants") onTenantsNav()
     if (id === "budgets") onBudgetsNav()
+    if (id === "requirements") onRequirementsNav()
     if (id === "ask-vts") setAskVtsKey(k => k + 1)
   }
   return (

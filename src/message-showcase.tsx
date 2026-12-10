@@ -15,7 +15,7 @@ import { ThumbsUp, Reply, MoreHorizontal } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-1.5 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-1.5 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-col gap-3 flex-1 max-w-lg">{children}</div>
     </div>
   )
@@ -48,7 +48,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Message</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Chat message component with avatar, content, header, and footer slots. Supports start and end alignment for two-sided conversations.
@@ -63,7 +63,7 @@ function App() {
 
         {/* Align start */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Align start (received)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Align start (received)</p>
           <Row label="basic">
             <Message>
               <MessageContent>
@@ -100,7 +100,7 @@ function App() {
 
         {/* Align end */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Align end (sent)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Align end (sent)</p>
           <Row label="basic">
             <Message align="end">
               <MessageContent>
@@ -137,7 +137,7 @@ function App() {
 
         {/* With footer / actions */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With footer and actions</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With footer and actions</p>
           <Row label="actions">
             <Message>
               <MessageAvatar><Avatar initials="JK" color="bg-blue-100 dark:bg-blue-950" /></MessageAvatar>
@@ -160,7 +160,7 @@ function App() {
 
         {/* Conversation thread */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Real-world — lease negotiation thread</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Real-world — lease negotiation thread</p>
           <Row label="thread">
             <MessageGroup>
               <Message>

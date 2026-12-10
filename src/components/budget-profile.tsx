@@ -93,7 +93,7 @@ function OverviewTab({ d }: { d: BudgetDetail }) {
     <div className="flex flex-col gap-4">
       <section className="rounded-xl p-4 flex flex-col gap-4 bg-sidebar-accent">
         <div>
-          <p className="text-xs font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/70">VTS agents</p>
+          <p className="eyebrow text-xs mb-1 text-sidebar-foreground/70">VTS agents</p>
           <h2 className="text-xl font-semibold text-sidebar-foreground">Budget intelligence</h2>
         </div>
         <div className="rounded-lg px-3 py-2 flex items-center gap-2 bg-sidebar-foreground/10">

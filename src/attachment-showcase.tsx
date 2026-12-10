@@ -17,7 +17,7 @@ import { FileText, ImageIcon, File, X, RotateCcw, Loader2, AlertCircle, CheckCir
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap gap-3 items-start">{children}</div>
     </div>
   )
@@ -35,7 +35,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Attachment</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             File attachment component with multiple states (idle, uploading, done, error), sizes, orientations, and action buttons.
@@ -50,7 +50,7 @@ function App() {
 
         {/* States */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · States</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · States</p>
           <Row label="idle">
             <Attachment state="idle">
               <AttachmentMedia><FileText /></AttachmentMedia>
@@ -113,7 +113,7 @@ function App() {
 
         {/* Sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
           <Row label="default">
             <Attachment size="default" state="done">
               <AttachmentMedia><FileText /></AttachmentMedia>
@@ -158,7 +158,7 @@ function App() {
 
         {/* Orientations */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Orientations</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Orientations</p>
           <Row label="horizontal">
             <Attachment orientation="horizontal" state="done">
               <AttachmentMedia><FileText /></AttachmentMedia>
@@ -192,7 +192,7 @@ function App() {
 
         {/* Media variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Media variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Media variants</p>
           <Row label="icon">
             <Attachment state="done">
               <AttachmentMedia variant="icon"><FileText /></AttachmentMedia>
@@ -234,7 +234,7 @@ function App() {
 
         {/* Group */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Attachment group</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Attachment group</p>
           <Row label="scrollable">
             <div className="max-w-xl w-full">
               <AttachmentGroup>
@@ -278,7 +278,7 @@ function App() {
 
         {/* Real-world: deal documents */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world: deal documents panel</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world: deal documents panel</p>
           <Row label="deal docs">
             <div className="flex flex-col gap-2 max-w-sm">
               <p className="text-xs font-medium text-muted-foreground mb-1">Documents (4)</p>

@@ -265,7 +265,7 @@ function ConvListItem({ conv, selected, onSelect }: {
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm truncate">{conv.title}</p>
-        <p className={cn("text-[11px] mt-0.5", selected ? "text-primary/70" : "text-muted-foreground")}>{conv.time}</p>
+        <p className={cn("text-xxs mt-0.5", selected ? "text-primary/70" : "text-muted-foreground")}>{conv.time}</p>
       </div>
 
       <DropdownMenu>
@@ -318,7 +318,7 @@ function AgentChip({ agentId }: { agentId: string }) {
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">{agent.name}</p>
-        <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
+        <p className="text-xxs text-muted-foreground leading-snug">{agent.tagline}</p>
       </div>
       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0 group-hover:text-muted-foreground transition-colors" />
     </button>
@@ -344,7 +344,7 @@ function MessageRow({ message }: { message: Message }) {
         </div>
         {!isUser && message.agents && message.agents.length > 0 && (
           <div className="flex flex-col gap-1.5 mt-1">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground px-1">Suggested agents</p>
+            <p className="eyebrow text-xs text-muted-foreground px-1">Suggested agents</p>
             {message.agents.map(id => <AgentChip key={id} agentId={id} />)}
           </div>
         )}
@@ -575,7 +575,7 @@ export function AskVTSPage({ className, newChatKey }: { className?: string; newC
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-foreground truncate">{agent.name}</p>
-                              <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
+                              <p className="text-xxs text-muted-foreground leading-snug">{agent.tagline}</p>
                             </div>
                           </button>
                         ))}
@@ -599,7 +599,7 @@ export function AskVTSPage({ className, newChatKey }: { className?: string; newC
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-foreground truncate">{agent.name}</p>
-                              <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
+                              <p className="text-xxs text-muted-foreground leading-snug">{agent.tagline}</p>
                             </div>
                           </button>
                         ))}

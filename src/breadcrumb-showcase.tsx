@@ -16,7 +16,7 @@ import { Building2, Home, FolderOpen, FileText, Slash } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1 flex flex-col gap-3">{children}</div>
     </div>
   )
@@ -34,7 +34,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Breadcrumb</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Navigation trail with links, current page indicator, ellipsis for collapsed paths, and icon support.
@@ -49,7 +49,7 @@ function App() {
 
         {/* 2-item */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Two items</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Two items</p>
           <Row label="2 items">
             <Breadcrumb>
               <BreadcrumbList>
@@ -69,7 +69,7 @@ function App() {
 
         {/* 3-item */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Three items</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Three items</p>
           <Row label="3 items">
             <Breadcrumb>
               <BreadcrumbList>
@@ -109,7 +109,7 @@ function App() {
 
         {/* 4-item with ellipsis */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Four items with ellipsis collapse</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Four items with ellipsis collapse</p>
           <Row label="collapsed">
             <Breadcrumb>
               <BreadcrumbList>
@@ -157,7 +157,7 @@ function App() {
 
         {/* With icons */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With icons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With icons</p>
           <Row label="icons">
             <Breadcrumb>
               <BreadcrumbList>
@@ -197,7 +197,7 @@ function App() {
 
         {/* Custom separator */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Custom separator</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Custom separator</p>
           <Row label="slash">
             <Breadcrumb>
               <BreadcrumbList>
@@ -243,7 +243,7 @@ function App() {
 
         {/* Real-world page header */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world: page header</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world: page header</p>
           <Row label="page header">
             <div className="flex flex-col gap-1.5 max-w-xl">
               <Breadcrumb>

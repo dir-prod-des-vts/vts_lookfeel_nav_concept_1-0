@@ -121,6 +121,17 @@ export const TENANT_LOGO: Record<string, string> = {
 }
 
 export const TENANT_DOMAIN: Record<string, string> = {
+  // Requirements page tenants
+  "Amazon.com LLC":                "amazon.com",
+  "Columbia University":           "columbia.edu",
+  "Condé Nast":                    "condenast.com",
+  "Datadog":                       "datadoghq.com",
+  "Deloitte":                      "deloitte.com",
+  "Kirkland & Ellis":              "kirkland.com",
+  "Mount Sinai Health":            "mountsinai.org",
+  "Stripe, Inc.":                  "stripe.com",
+  "Warby Parker":                  "warbyparker.com",
+  "Netflix, Inc.":                 "netflix.com",
   // Stacking plan / options & rights tenants
   "Starbucks Corporation":         "starbucks.com",
   "Pfizer Inc.":                   "pfizer.com",

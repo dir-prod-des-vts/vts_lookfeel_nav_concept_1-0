@@ -43,7 +43,7 @@ const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOvervi
       )}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-6">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Overview</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">Overview</p>
             <h2 className="text-xl font-semibold text-foreground">Occupancy</h2>
           </div>
           <Button variant="outline" size="sm" className="shrink-0" onClick={onViewStackingPlan}>
@@ -62,7 +62,7 @@ const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOvervi
               </Pie>
             </PieChart>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-[9px] font-medium uppercase tracking-widest text-muted-foreground">Total SF</span>
+              <span className="eyebrow text-xs text-muted-foreground">Total SF</span>
               <span className="text-lg font-medium text-foreground">{fmtM(totalSf)}</span>
             </div>
           </div>

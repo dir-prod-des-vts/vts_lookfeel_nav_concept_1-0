@@ -40,7 +40,7 @@ export function TenantAvatar({ name, size = "sm" }: { name: string; size?: "sm" 
     : "h-7 w-7 rounded-full object-contain bg-background ring-1 ring-border/30 shrink-0"
   const fallbackCls = size === "md"
     ? "h-9 w-9 rounded-full flex items-center justify-center text-xs font-medium text-primary-foreground shrink-0 ring-1 ring-border/30 bg-primary/80"
-    : "h-7 w-7 rounded-full flex items-center justify-center text-[10px] font-medium text-primary-foreground shrink-0 ring-1 ring-border/30 bg-primary/80"
+    : "h-7 w-7 rounded-full flex items-center justify-center text-xxs font-medium text-primary-foreground shrink-0 ring-1 ring-border/30 bg-primary/80"
   if (src) {
     return (
       <img src={src} alt={name}
@@ -379,7 +379,7 @@ function StageTabs({ deals, selected, onSelect }: { deals: Deal[]; selected: str
             data-on={on(t.id)}
             className="h-auto min-w-32 flex-col items-start gap-0 rounded-none border-0 border-b border-l border-t-2 border-border px-5 py-3 text-left first:rounded-tl-lg first:border-l-0 last:rounded-tr-lg hover:bg-muted data-[on=true]:border-b-transparent data-[on=true]:border-t-primary data-[on=true]:bg-card data-[on=true]:hover:bg-card data-active:bg-card data-active:shadow-none"
           >
-            <span className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{t.label}</span>
+            <span className="mb-1 eyebrow text-xs text-muted-foreground">{t.label}</span>
             <span className="text-xl font-medium text-foreground">{fmtValue(t.list.reduce((a, d) => a + dealValue(d), 0))}</span>
             <span className="mt-1 text-xs font-medium text-muted-foreground">{t.list.length} {t.list.length === 1 ? "deal" : "deals"}</span>
           </TabsTrigger>
@@ -450,7 +450,7 @@ export function DealHealthModal({ dealId, onClose }: { dealId: string; onClose: 
         <DialogPrimitive.Popup className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border-transparent bg-sidebar-accent p-6 shadow-xl transition-all duration-150 data-ending-style:opacity-0 data-ending-style:scale-95 data-starting-style:opacity-0 data-starting-style:scale-95">
           <div className="flex items-start justify-between mb-5">
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/70 mb-1">VTS agents</p>
+              <p className="eyebrow text-xs text-sidebar-foreground/70 mb-1">VTS agents</p>
               <div className="flex items-baseline gap-3">
                 <DialogPrimitive.Title className="text-xl font-semibold text-sidebar-foreground">Deal health</DialogPrimitive.Title>
                 <span className={cn("text-xl font-semibold", hCfg.textCls)}>{hCfg.label}</span>
@@ -462,7 +462,7 @@ export function DealHealthModal({ dealId, onClose }: { dealId: string; onClose: 
             <HeartPulse className="h-4 w-4 shrink-0 text-sidebar-primary mt-0.5" />
             <p className="text-sm leading-snug text-sidebar-foreground/80">{hCfg.summary}</p>
           </div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/50 mb-3">Signals</p>
+          <p className="eyebrow text-xs text-sidebar-foreground/50 mb-3">Signals</p>
           <div className="flex flex-col gap-3">
             {hCfg.signals.map((s, i) => (
               <div key={i} className="flex items-start gap-2 text-sm text-sidebar-foreground/80 leading-snug">
@@ -564,7 +564,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
         <div className="ml-auto flex items-center gap-2 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
-              <Download className="h-3.5 w-3.5" />Export<ChevronDown className="h-3 w-3 opacity-60" />
+              <Download className="h-3.5 w-3.5" />Export<ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Leasing activity (PDF)</DropdownMenuItem>

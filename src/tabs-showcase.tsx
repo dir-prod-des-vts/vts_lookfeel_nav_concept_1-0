@@ -15,7 +15,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Tabs</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI Tabs. Supports default and line variants, disabled tabs, badge counts, and vertical orientation.
@@ -29,7 +29,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <Tabs defaultValue="overview">
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -55,7 +55,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Disabled tab</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Disabled tab</p>
           <Tabs defaultValue="leases">
             <TabsList>
               <TabsTrigger value="leases">Leases</TabsTrigger>
@@ -75,7 +75,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With badge/count</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With badge/count</p>
           <Tabs defaultValue="leases">
             <TabsList>
               <TabsTrigger value="leases">
@@ -106,7 +106,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Vertical tabs</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Vertical tabs</p>
           <Tabs defaultValue="overview" orientation="vertical">
             <TabsList className="w-36 h-auto">
               <TabsTrigger value="overview" className="w-full justify-start">Overview</TabsTrigger>
@@ -132,7 +132,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Line variant</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Line variant</p>
           <Tabs defaultValue="active">
             <TabsList variant="line">
               <TabsTrigger value="active">Active</TabsTrigger>
@@ -158,7 +158,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world content panels</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world content panels</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Tabs defaultValue="summary">
               <div className="border-b border-border px-4 pt-3">

@@ -38,7 +38,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Scroll area</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI ScrollArea. Custom scrollbars for vertical, horizontal, and both-axes overflow.
@@ -52,10 +52,10 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Vertical scroll</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Vertical scroll</p>
           <ScrollArea className="h-72 rounded-lg border border-border">
             <div className="p-4">
-              <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground mb-3">Active leases (20)</p>
+              <p className="eyebrow text-xs text-muted-foreground mb-3">Active leases (20)</p>
               <div className="flex flex-col gap-px">
                 {LEASES.map(l => (
                   <div key={l.id} className="flex items-center justify-between py-2.5 border-b border-border/40 last:border-0">
@@ -77,7 +77,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Horizontal scroll</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Horizontal scroll</p>
           <ScrollArea className="rounded-lg border border-border w-full">
             <div className="p-4" style={{ width: "900px" }}>
               <table className="w-full text-sm">
@@ -112,10 +112,10 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Both axes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Both axes</p>
           <ScrollArea className="h-48 rounded-lg border border-border w-full">
             <div style={{ width: "800px" }} className="p-4">
-              <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground mb-3">Deal pipeline</p>
+              <p className="eyebrow text-xs text-muted-foreground mb-3">Deal pipeline</p>
               <div className="flex flex-col gap-px">
                 {LEASES.map(l => (
                   <div key={l.id} className="flex gap-8 py-2 border-b border-border/40 last:border-0 whitespace-nowrap text-sm">
@@ -134,7 +134,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Fixed height with overflow</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Fixed height with overflow</p>
           <div className="flex gap-6">
             <div className="flex-1">
               <p className="text-xs text-muted-foreground mb-2">Contacts panel (h-40)</p>

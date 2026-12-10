@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-start gap-4">{children}</div>
     </div>
   )
@@ -25,7 +25,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Native select</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Styled native <code className="text-xs bg-muted px-1 py-0.5 rounded">&lt;select&gt;</code> with a custom chevron. Two sizes, disabled state, option groups, and error state.
@@ -40,7 +40,7 @@ function App() {
 
         {/* Default */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <div className="flex flex-col gap-5">
             <Row label="with value">
               <NativeSelect defaultValue="nnn">
@@ -65,7 +65,7 @@ function App() {
 
         {/* Sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
           <div className="flex flex-col gap-5">
             <Row label="default">
               <NativeSelect size="default" defaultValue="active">
@@ -90,7 +90,7 @@ function App() {
 
         {/* Disabled */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled</p>
           <div className="flex flex-col gap-5">
             <Row label="disabled">
               <NativeSelect disabled defaultValue="office">
@@ -110,7 +110,7 @@ function App() {
 
         {/* Option groups */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Option groups</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Option groups</p>
           <div className="flex flex-col gap-5">
             <Row label="building type">
               <NativeSelect defaultValue="">
@@ -156,7 +156,7 @@ function App() {
 
         {/* Error state */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Error state</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Error state</p>
           <div className="flex flex-col gap-5">
             <Row label="invalid">
               <div className="flex flex-col gap-1.5">
@@ -178,7 +178,7 @@ function App() {
 
         {/* Real-world form */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world — deal filter bar</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world — deal filter bar</p>
           <Row label="filters">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex flex-col gap-1">

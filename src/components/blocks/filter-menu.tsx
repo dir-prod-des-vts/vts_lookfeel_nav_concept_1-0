@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/blocks/filter-menu.tsx). Edit only to fix imports. Modified: the Filters button shows its applied count as a badge, like the mobile button and filter pills.
+// Synced from reimagined @ 149b3d52 (design-system/src/blocks/filter-menu.tsx). Edit only to fix imports. Modified: the Filters button shows its applied count as a badge, like the mobile button and filter pills; added Sort (sort prop) and view management (activeViewId, onRenameView, onDeleteView, onSetDefaultView).
 import {
   defineMessages,
   useMessages,
@@ -16,8 +16,11 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { BackArrow, FullScreenDialog } from "@/components/ui/full-screen-dialog";
 import {
   InputGroup,
@@ -32,15 +35,19 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
+  ArrowDown,
+  ArrowUp,
   Bookmark,
   Calendar as CalendarIcon,
   Check,
   ChevronDown,
   ChevronRight,
   ListFilter,
+  Pencil,
   Pin,
   Plus,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -49,6 +56,18 @@ const MESSAGES = defineMessages("filter_menu", {
   filters: "Filters",
   filters_count: "Filters {{ count }}",
   saved_views: "Saved views",
+  view: "View:",
+  manage_views: "Manage views",
+  manage_views_description: "Rename, delete or choose the view that opens by default.",
+  set_default: "Set as default",
+  rename: "Rename",
+  delete_view: "Delete",
+  sort: "Sort",
+  sort_by: "Sort by",
+  order: "Order",
+  ascending: "Ascending",
+  descending: "Descending",
+  clear_sort: "Clear sort",
   create_view: "Create view",
   clear: "Clear",
   clear_all: "Clear all",
@@ -152,6 +171,27 @@ type PillField = FilterMenuOptionsField | FilterMenuRangeField | FilterMenuDateR
 export interface FilterMenuSavedView {
   id: string;
   label: string;
+  /** Built-in views can be renamed only by a copy, so they get no rename or delete. */
+  builtIn?: boolean;
+  isDefault?: boolean;
+}
+
+export interface FilterMenuSortField {
+  id: string;
+  label: string;
+}
+
+export interface FilterMenuSortValue {
+  id: string;
+  dir: "asc" | "desc";
+}
+
+export interface FilterMenuSort {
+  fields: FilterMenuSortField[];
+  value: FilterMenuSortValue | null;
+  /** The sort when none is chosen. It still shows on the button, but isn't styled as applied and has no clear button. */
+  defaultValue?: FilterMenuSortValue;
+  onChange: (value: FilterMenuSortValue | null) => void;
 }
 
 export interface FilterMenuData {
@@ -184,6 +224,14 @@ export interface FilterMenuProps {
   onSelectView?: (id: string) => void;
   /** Omit to hide "Create view". Receives the view name and the filter labels to save. */
   onCreateView?: (name: string, filters: string[]) => void;
+  /** The view that is applied now. Its name shows on the Saved views button. */
+  activeViewId?: string;
+  /** With these, a "Manage views" row opens a dialog to rename, delete and set the default view. */
+  onRenameView?: (id: string, name: string) => void;
+  onDeleteView?: (id: string) => void;
+  onSetDefaultView?: (id: string) => void;
+  /** Adds a Sort menu next to Saved views. */
+  sort?: FilterMenuSort;
   /** Override which field IDs show as default pills. When omitted, `field.pinned` controls it. */
   pinnedFields?: string[];
   /** When provided, a customize icon appears in the desktop row to toggle pinned fields. */
@@ -1050,12 +1098,16 @@ function MobileFieldValues({
 
 function SavedViewRows({
   savedViews,
+  activeViewId,
   onSelectView,
   onCreateView,
+  onManageViews,
 }: {
   savedViews: FilterMenuSavedView[];
+  activeViewId?: string;
   onSelectView?: (id: string) => void;
   onCreateView?: () => void;
+  onManageViews?: () => void;
 }) {
   const m = useMessages(MESSAGES);
   return (
@@ -1070,8 +1122,20 @@ function SavedViewRows({
             className="hover:bg-accent cursor-pointer gap-2 rounded-md px-0 py-1.5 text-start"
           >
             {view.label}
+            {view.id === activeViewId && <Check className="text-muted-foreground ms-auto size-4" />}
           </Item>
         ))}
+      {onManageViews && (
+        <Item
+          // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- `manage_views` is this button's content; Item projects its children onto the render target at runtime, which the static check can't see.
+          render={<button type="button" />}
+          onClick={onManageViews}
+          className="hover:bg-accent cursor-pointer gap-2 rounded-md py-1.5 text-start"
+        >
+          <Pencil className="text-muted-foreground size-4" />
+          {m("manage_views")}
+        </Item>
+      )}
       {onCreateView && (
         <Item
           // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- `create_view` is this button's content; Item projects its children onto the render target at runtime, which the static check can't see.
@@ -1087,6 +1151,220 @@ function SavedViewRows({
   );
 }
 
+function RadioIndicator({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "border-input flex size-4 shrink-0 items-center justify-center rounded-full border",
+        checked && "border-primary",
+      )}
+    >
+      {checked && <span className="bg-primary size-2 rounded-full" />}
+    </span>
+  );
+}
+
+/**
+ * Two steps, both visible: pick the order, then pick the field. Changing the order re-sorts the
+ * current field at once; with no field picked it sets the order the next pick uses.
+ */
+function SortMenu({ sort, compact }: { sort: FilterMenuSort; compact?: boolean }) {
+  const m = useMessages(MESSAGES);
+  const [pendingDir, setPendingDir] = useState<"asc" | "desc">("asc");
+  const dir = sort.value?.dir ?? pendingDir;
+  const active = sort.fields.find((f) => f.id === sort.value?.id);
+  const isDefault =
+    Boolean(sort.value) &&
+    sort.value?.id === sort.defaultValue?.id &&
+    sort.value?.dir === sort.defaultValue?.dir;
+  const isActive = Boolean(active) && !isDefault;
+  function setDir(next: "asc" | "desc") {
+    setPendingDir(next);
+    if (sort.value) sort.onChange({ id: sort.value.id, dir: next });
+  }
+  return (
+    <ButtonGroup className={cn("shrink-0 rounded-lg", isActive && "bg-primary/10")}>
+      <Popover>
+        <PopoverTrigger
+          render={<Button type="button" variant="outline" size="chip" className={cn(isActive && "border-e-0")} />}
+        >
+          {m("sort")}
+          {active ? `: ${active.label}` : ""}
+          {active && (dir === "desc" ? <ArrowDown className="size-3.5" /> : <ArrowUp className="size-3.5" />)}
+          {!compact && !isActive && <ChevronDown data-icon="inline-end" className="size-4" />}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-56 overflow-hidden p-1">
+          <div className="flex items-center justify-between py-1 ps-2 pe-2">
+            <span className="text-muted-foreground text-xs font-medium">{m("order")}</span>
+            {isActive && (
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                onClick={() => sort.onChange(null)}
+                className="h-auto p-0 text-xs font-medium"
+              >
+                {m("clear")}
+              </Button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-1 px-1 pb-2">
+            {(["asc", "desc"] as const).map((d) => (
+              <Button
+                key={d}
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-pressed={dir === d}
+                onClick={() => setDir(d)}
+                className={cn(dir === d && "border-primary bg-primary/10 text-primary")}
+              >
+                {d === "asc" ? <ArrowUp data-icon="inline-start" /> : <ArrowDown data-icon="inline-start" />}
+                {d === "asc" ? m("ascending") : m("descending")}
+              </Button>
+            ))}
+          </div>
+          <Separator className="mb-1" />
+          <div className="text-muted-foreground px-2 py-1 text-xs font-medium">{m("sort_by")}</div>
+          <div role="radiogroup" aria-label={m("sort_by")}>
+            {sort.fields.map((field) => {
+              const checked = sort.value?.id === field.id;
+              return (
+                <button
+                  key={field.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  onClick={() => sort.onChange({ id: field.id, dir })}
+                  className="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none"
+                >
+                  <RadioIndicator checked={checked} />
+                  <span className="truncate">{field.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
+      {isActive && (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-chip"
+          aria-label={m("clear_sort")}
+          onClick={() => sort.onChange(null)}
+        >
+          <X />
+        </Button>
+      )}
+    </ButtonGroup>
+  );
+}
+
+function ManageViewsDialog({
+  open,
+  onOpenChange,
+  savedViews,
+  activeViewId,
+  onRenameView,
+  onDeleteView,
+  onSetDefaultView,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  savedViews: FilterMenuSavedView[];
+  activeViewId?: string;
+  onRenameView?: (id: string, name: string) => void;
+  onDeleteView?: (id: string) => void;
+  onSetDefaultView?: (id: string) => void;
+}) {
+  const m = useMessages(MESSAGES);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  function commit(id: string) {
+    if (name.trim() && onRenameView) onRenameView(id, name.trim());
+    setEditingId(null);
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{m("manage_views")}</DialogTitle>
+          <DialogDescription>{m("manage_views_description")}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1">
+          {savedViews.map((view) => (
+            <div
+              key={view.id}
+              className={cn(
+                "flex items-center gap-1 rounded-md px-2 py-1.5",
+                view.id === activeViewId ? "bg-primary/10" : "hover:bg-muted/60",
+              )}
+            >
+              {editingId === view.id ? (
+                <Input
+                  autoFocus
+                  aria-label={m("rename")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onBlur={() => commit(view.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commit(view.id);
+                    if (e.key === "Escape") setEditingId(null);
+                  }}
+                  className="h-7 flex-1"
+                />
+              ) : (
+                <span className="flex-1 truncate text-sm">{view.label}</span>
+              )}
+              {onRenameView && !view.builtIn && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={`${m("rename")} ${view.label}`}
+                  onClick={() => {
+                    setEditingId(view.id);
+                    setName(view.label);
+                  }}
+                >
+                  <Pencil className="size-3.5" />
+                </Button>
+              )}
+              {onDeleteView && !view.builtIn && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="hover:text-destructive size-7"
+                  aria-label={`${m("delete_view")} ${view.label}`}
+                  onClick={() => onDeleteView(view.id)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              )}
+              {onSetDefaultView && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={`${m("set_default")}: ${view.label}`}
+                  onClick={() => onSetDefaultView(view.id)}
+                >
+                  <Bookmark className={cn("size-3.5", view.isDefault && "fill-primary text-primary")} />
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FiltersButtonContent({ count }: { count?: number }) {
   const m = useMessages(MESSAGES);
   return (
@@ -1098,12 +1376,12 @@ function FiltersButtonContent({ count }: { count?: number }) {
   );
 }
 
-function SavedViewsButtonContent() {
+function SavedViewsButtonContent({ activeLabel }: { activeLabel?: string }) {
   const m = useMessages(MESSAGES);
   return (
     <>
       <Bookmark data-icon="inline-start" className="size-4" />
-      {m("saved_views")}
+      {activeLabel ? `${m("view")} ${activeLabel}` : m("saved_views")}
       <ChevronDown data-icon="inline-end" className="size-4" />
     </>
   );
@@ -1183,6 +1461,11 @@ export function FilterMenu({
   onValueChange,
   onSelectView,
   onCreateView,
+  activeViewId,
+  onRenameView,
+  onDeleteView,
+  onSetDefaultView,
+  sort,
   pinnedFields,
   onPinnedFieldsChange,
 }: FilterMenuProps) {
@@ -1203,6 +1486,7 @@ export function FilterMenu({
   const [mobileFieldId, setMobileFieldId] = useState<string | null>(null);
   const [mobileSavedViewsOpen, setMobileSavedViewsOpen] = useState(false);
   const [createViewOpen, setCreateViewOpen] = useState(false);
+  const [manageViewsOpen, setManageViewsOpen] = useState(false);
   const [openPillId, setOpenPillId] = useState<string | null>(null);
 
   function setField(fieldId: string, next: FilterMenuFieldValue | undefined) {
@@ -1340,7 +1624,9 @@ export function FilterMenu({
   const hasSavedViews = (onSelectView && savedViews.length > 0) || onCreateView;
   const openCreateView = onCreateView ? () => setCreateViewOpen(true) : undefined;
 
-  const hasLead = keywordFields.length > 0 || hasSavedViews || pillFields.length > 0;
+  const canManageViews = Boolean(onRenameView || onDeleteView || onSetDefaultView);
+  const activeViewLabel = savedViews.find((v) => v.id === activeViewId)?.label;
+  const hasLead = keywordFields.length > 0 || hasSavedViews || Boolean(sort) || pillFields.length > 0;
 
   const clearAll = appliedCount > 0 && (
     <Button
@@ -1393,7 +1679,7 @@ export function FilterMenu({
           {hasSavedViews && (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger render={<Button type="button" variant="outline" size="chip" />}>
-                <SavedViewsButtonContent />
+                <SavedViewsButtonContent activeLabel={activeViewLabel} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
                 {onSelectView &&
@@ -1404,19 +1690,31 @@ export function FilterMenu({
                       onClick={() => onSelectView(view.id)}
                     >
                       {view.label}
+                      {view.id === activeViewId && <Check className="text-muted-foreground ms-auto size-4" />}
                     </DropdownMenuItem>
                   ))}
+                {(openCreateView || canManageViews) && onSelectView && savedViews.length > 0 && (
+                  <DropdownMenuSeparator />
+                )}
                 {openCreateView && (
                   <DropdownMenuItem className="py-1.5" onClick={openCreateView}>
                     <Plus className="text-muted-foreground size-4" />
                     {m("create_view")}
                   </DropdownMenuItem>
                 )}
+                {canManageViews && (
+                  <DropdownMenuItem className="py-1.5" onClick={() => setManageViewsOpen(true)}>
+                    <Pencil className="text-muted-foreground size-4" />
+                    {m("manage_views")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
 
-          {(hasSavedViews || keywordFields.length > 0) && pillFields.length > 0 && (
+          {sort && <SortMenu sort={sort} />}
+
+          {(hasSavedViews || Boolean(sort) || keywordFields.length > 0) && pillFields.length > 0 && (
             <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
           )}
 
@@ -1458,7 +1756,7 @@ export function FilterMenu({
             onOpenChange={setMobileSavedViewsOpen}
             trigger={
               <Button type="button" variant="outline" size="chip">
-                {m("saved_views")}
+                {activeViewLabel ? `${m("view")} ${activeViewLabel}` : m("saved_views")}
               </Button>
             }
             closeLabel={m("close_saved_views")}
@@ -1466,6 +1764,15 @@ export function FilterMenu({
           >
             <SavedViewRows
               savedViews={savedViews}
+              activeViewId={activeViewId}
+              onManageViews={
+                canManageViews
+                  ? () => {
+                      setMobileSavedViewsOpen(false);
+                      setManageViewsOpen(true);
+                    }
+                  : undefined
+              }
               onSelectView={
                 onSelectView &&
                 ((id) => {
@@ -1477,6 +1784,8 @@ export function FilterMenu({
             />
           </FullScreenDialog>
         )}
+
+        {sort && <SortMenu sort={sort} compact />}
 
         <FullScreenDialog
           open={mobileFiltersOpen}
@@ -1532,6 +1841,18 @@ export function FilterMenu({
           </Button>
         )}
       </div>
+
+      {canManageViews && (
+        <ManageViewsDialog
+          open={manageViewsOpen}
+          onOpenChange={setManageViewsOpen}
+          savedViews={savedViews}
+          activeViewId={activeViewId}
+          onRenameView={onRenameView}
+          onDeleteView={onDeleteView}
+          onSetDefaultView={onSetDefaultView}
+        />
+      )}
 
       {onCreateView && (
         <CreateViewDialog

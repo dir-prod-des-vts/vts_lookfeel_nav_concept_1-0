@@ -17,7 +17,7 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-36 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+      <span className="w-36 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">
         {label}
       </span>
       <div className="flex flex-wrap items-start gap-4">{children}</div>
@@ -310,7 +310,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">
+          <p className="eyebrow text-xs text-muted-foreground mb-1">
             VTS design system
           </p>
           <h1 className="text-3xl font-semibold text-foreground">Date picker</h1>
@@ -327,7 +327,7 @@ function App() {
 
         {/* Date picker (popover) */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">
             01 · Date picker
           </p>
           <div className="flex flex-col gap-5">
@@ -347,7 +347,7 @@ function App() {
 
         {/* Date range */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">
             02 · Date range
           </p>
           <div className="flex flex-col gap-5">
@@ -364,7 +364,7 @@ function App() {
 
         {/* Presets */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">
             03 · Presets
           </p>
           <div className="flex flex-col gap-5">
@@ -378,7 +378,7 @@ function App() {
 
         {/* Dropdown caption */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">
             04 · Month and year dropdowns
           </p>
           <div className="flex flex-col gap-5">
@@ -392,7 +392,7 @@ function App() {
 
         {/* Disabled dates */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">
             05 · Disabled dates
           </p>
           <div className="flex flex-col gap-5">
@@ -406,7 +406,7 @@ function App() {
 
         {/* Inline calendar */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">
             06 · Inline calendar
           </p>
           <div className="flex flex-col gap-5">
