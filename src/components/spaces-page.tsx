@@ -4,21 +4,29 @@ import { matchesSearch } from "@/lib/search"
 import { getSpaceEncumbranceCount } from "@/components/deal-profile"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
-import { FileText, Download, FileType2, FileSpreadsheet, ChevronDown, Plus } from "lucide-react"
+import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuRange } from "@/components/blocks/filter-menu"
+import { FileText, Download, FileType2, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { AgentBtn } from "@/components/agent-btn"
-import { KpiBar } from "@/components/kpi-bar"
+import { Card } from "@/components/ui/card"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { Kpi, KpiGroup, type KpiProps } from "@/components/ui/kpi"
 import { LEASES, type Lease } from "@/components/leases-page"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
+import type { Table as TanTable } from "@tanstack/react-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 type SpaceStatus   = "Available" | "Unavailable" | "Archived"
 type ListingStatus = "Active" | "Inactive" | "Draft"
+
+/** How VTS names a listing status. */
+const LISTING_LABEL: Record<ListingStatus, string> = { Active: "On-market", Draft: "Onboarding", Inactive: "Off-market" }
 type Condition     = "As-Is" | "Pre-Built" | "Cold Dark Shell" | "Warm Shell"
 
 export interface Space {
@@ -193,7 +201,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
   lcol("lxd", "LXD", l => l.lxd),
   {
     id: "listingStatus", accessorFn: s => s.listingStatus, header: textHeader("Listing status"),
-    cell: ({ row }) => <Badge variant="secondary" className={LISTING_CLS[row.original.listingStatus]}>{row.original.listingStatus}</Badge>,
+    cell: ({ row }) => <Badge variant="secondary" className={LISTING_CLS[row.original.listingStatus]}>{LISTING_LABEL[row.original.listingStatus]}</Badge>,
     meta: { label: "Listing status" },
   },
   {
@@ -291,20 +299,94 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     },
     meta: { label: "Encumbrances" },
   },
-  {
-    id: "actions", header: () => null, enableSorting: false, enableHiding: false, size: 48,
-    cell: ({ row }) => {
-      const s = row.original
-      return (
-        <div className="flex items-center justify-end">
-          <AgentBtn entity="Space" label={`${s.floor} · ${s.space} · ${fmtSf(s.sf)} · ${s.status} · asking $${s.askingRent ?? "TBD"}/sf · ${s.availability}`} />
-        </div>
-      )
-    },
-  },
 ]
 
-const COLUMNS_NO_ASSET = ALL_COLUMNS.filter(c => c.id !== "asset")
+
+// ── Row actions and bulk actions, as in the VTS spaces list ─────────────────────
+
+function NoteDialog({ space, note, open, onOpenChange, onSave }: {
+  space: Space; note: string; open: boolean; onOpenChange: (open: boolean) => void; onSave: (id: string, note: string) => void
+}) {
+  const [draft, setDraft] = React.useState(note)
+  React.useEffect(() => { if (open) setDraft(note) }, [open, note])
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onClick={e => e.stopPropagation()}>
+        <DialogHeader>
+          <DialogTitle>{note ? "Edit note" : "Add note"}</DialogTitle>
+        </DialogHeader>
+        <Textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder={`Note for ${space.space}`} aria-label="Note" />
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={() => { onSave(space.id, draft); onOpenChange(false) }}>Update</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function RowActions({ space, note, onSaveNote }: { space: Space; note: string; onSaveNote: (id: string, note: string) => void }) {
+  const [noteOpen, setNoteOpen] = React.useState(false)
+  return (
+    <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
+      <AgentBtn entity="Space" label={`${space.floor} · ${space.space} · ${fmtSf(space.sf)} · ${space.status} · asking $${space.askingRent ?? "TBD"}/sf · ${space.availability}`} />
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground" aria-label={`Actions for ${space.space}`} />}>
+          <MoreHorizontal className="h-3.5 w-3.5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          {space.status === "Available" && <DropdownMenuItem className="gap-2"><Plus className="h-3.5 w-3.5" />Add lease</DropdownMenuItem>}
+          <DropdownMenuItem className="gap-2"><Pencil className="h-3.5 w-3.5" />Edit space</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2" onClick={() => setNoteOpen(true)}><StickyNote className="h-3.5 w-3.5" />{note ? "Edit note" : "Add note"}</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2"><FileText className="h-3.5 w-3.5" />Documents</DropdownMenuItem>
+          {leaseOf(space) && <DropdownMenuItem className="gap-2"><FilePenLine className="h-3.5 w-3.5" />Edit lease</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <NoteDialog space={space} note={note} open={noteOpen} onOpenChange={setNoteOpen} onSave={onSaveNote} />
+    </div>
+  )
+}
+
+/** Quick actions live in the row menu beside the agent button: add lease, edit space, note, documents and edit lease. */
+function actionsColumn(notes: Record<string, string>, onSaveNote: (id: string, note: string) => void): ColumnDef<Space> {
+  return {
+    id: "actions", header: () => null, enableSorting: false, enableHiding: false, size: 80,
+    cell: ({ row }) => <RowActions space={row.original} note={notes[row.original.id] ?? ""} onSaveNote={onSaveNote} />,
+  }
+}
+
+/** Bulk bar, like the other tables: nothing until rows are selected. Links need on-market (active) listings. */
+function SpacesBulkBar({ table }: { table: TanTable<Space> }) {
+  const rows = table.getSelectedRowModel().rows
+  if (rows.length === 0) return null
+  const onMarket = rows.every(r => r.original.listingStatus === "Active")
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
+        {rows.length} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => table.resetRowSelection()}>
+        <Mail className="h-3.5 w-3.5" />Email
+      </Button>
+      {(["Personal links", "Channel-tracking links"] as const).map(label => (
+        onMarket ? (
+          <Button key={label} variant="outline" size="sm"><Link2 className="h-3.5 w-3.5" />{label}</Button>
+        ) : (
+          <Tooltip key={label}>
+            <TooltipTrigger render={<span tabIndex={0} />}>
+              <Button variant="outline" size="sm" disabled><Link2 className="h-3.5 w-3.5" />{label}</Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {label === "Personal links"
+                ? "Personal links can only be created for on-market listings"
+                : "Channel-tracking links are only available for on-market listings"}
+            </TooltipContent>
+          </Tooltip>
+        )
+      ))}
+    </div>
+  )
+}
 
 // ── Views: the same four options as the VTS app tabs, each with its own default columns ───
 
@@ -345,60 +427,177 @@ function viewOrder(view: View): string[] {
   const rest = ALL_COLUMNS.map(c => c.id as string).filter(id => id !== "listingStatus")
   const after = view === "available" ? "availability" : "lxd"
   const i = rest.indexOf(after)
-  return [...rest.slice(0, i + 1), "listingStatus", ...rest.slice(i + 1)]
+  return ["__select__", ...rest.slice(0, i + 1), "listingStatus", ...rest.slice(i + 1), "actions"]
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-const FLOORS_SORTED = Array.from(new Set(SPACES.map(s => s.floor))).sort((a, b) =>
-  parseInt(a.replace(/\D/g, "")) - parseInt(b.replace(/\D/g, ""))
-)
+// The same filters as the VTS spaces list, in the same groups. VTS shows Occupancy, Listing status
+// and Size range beside the search; Status is added to them here.
+interface AssetAttrs {
+  region: string; market: string; submarket: string; city: string
+  assetManager: string; fund: string; client: string; jvPartner: string; developmentStatus: string; assetType: string
+}
 
-const BASE_FILTER_DEFS = [
-  { key: "view",          label: "Status",          options: VIEWS.map(v => ({ label: v.label, value: v.value })) },
-  { key: "listingStatus", label: "Listing status",  options: (["Active","Draft","Inactive"] as ListingStatus[]).map(v => ({ label: v, value: v })) },
-  { key: "condition",     label: "Condition",       options: (["As-Is","Pre-Built","Warm Shell","Cold Dark Shell"] as Condition[]).map(v => ({ label: v, value: v })) },
-  { key: "floor",         label: "Floor",           options: FLOORS_SORTED.map(f => ({ label: f, value: f })) },
-  { key: "availability",  label: "Availability",    options: Array.from(new Set(SPACES.map(s => s.availability))).map(v => ({ label: v, value: v })) },
-  { key: "term",          label: "Term",            options: Array.from(new Set(SPACES.map(s => s.term))).map(v => ({ label: v, value: v })) },
-]
+const ASSET_ATTRS: Record<string, AssetAttrs> = {
+  "VTS Tower Headquarters": { region: "Northeast", market: "New York", submarket: "Midtown", city: "New York", assetManager: "Dana Whitfield", fund: "VTS Core Fund I", client: "Hudson Capital", jvPartner: "Brookfield", developmentStatus: "Stabilized", assetType: "Office" },
+  "Empire State Building": { region: "Northeast", market: "New York", submarket: "Midtown South", city: "New York", assetManager: "Marcus Lee", fund: "VTS Core Fund I", client: "Hudson Capital", jvPartner: "Brookfield", developmentStatus: "Stabilized", assetType: "Office" },
+  "One Financial Plaza": { region: "Northeast", market: "Providence", submarket: "Downtown Providence", city: "Providence", assetManager: "Marcus Lee", fund: "VTS Value Fund II", client: "Anchor Partners", jvPartner: "Meridian JV", developmentStatus: "Stabilized", assetType: "Office" },
+  "Salesforce Tower": { region: "West", market: "San Francisco", submarket: "SoMa", city: "San Francisco", assetManager: "Priya Patel", fund: "VTS Core Fund I", client: "Pacific Holdings", jvPartner: "Brookfield", developmentStatus: "Lease-up", assetType: "Office" },
+}
+
+const attr = (key: keyof AssetAttrs) => (s: Space) => ASSET_ATTRS[s.asset]?.[key] ?? ""
+const unique = (key: keyof AssetAttrs) => Array.from(new Set(Object.values(ASSET_ATTRS).map(a => a[key]))).sort()
+
+/** The value each filter key matches on, where it isn't a plain field of the space. */
+const FILTER_VALUE: Record<string, (s: Space) => string> = {
+  occupancy: s => (s.status === "Unavailable" ? "Occupied" : "Vacant"),
+  listingStatus: s => LISTING_LABEL[s.listingStatus],
+  spaceType: s => (s.floorNum === 1 ? "Retail" : "Office"),
+  divisible: s => (s.status === "Available" && s.sf >= 15000 ? "Yes" : "No"),
+  retailSpaceType: s => (s.floorNum === 1 ? "Inline" : ""),
+  region: attr("region"), market: attr("market"), submarket: attr("submarket"), city: attr("city"),
+  assetManager: attr("assetManager"), fund: attr("fund"), client: attr("client"), jvPartner: attr("jvPartner"),
+  developmentStatus: attr("developmentStatus"), assetType: attr("assetType"),
+}
+
+const opts = (values: string[]) => values.map(v => ({ id: v, label: v }))
+const options = (id: string, label: string, values: string[], pinned = false) =>
+  ({ type: "options" as const, id, label, options: opts(values), pinned })
+
+const SEARCH_ID = "_search"
+const SIZE_MAX = 60000
+
+function filterData(assets?: AssetRef[]): FilterMenuData {
+  const multi = (assets?.length ?? 0) > 1
+  return {
+    savedViews: [],
+    groups: [
+      {
+        label: "Space",
+        fields: [
+          { type: "keyword", id: SEARCH_ID, label: "Keyword", placeholder: "Keyword filter" },
+          { type: "options", id: "view", label: "Status", pinned: true, options: VIEWS.map(v => ({ id: v.value, label: v.label })) },
+          ...(multi ? [options("asset", "Asset", assets!.map(a => a.name))] : []),
+          options("occupancy", "Occupancy", ["Vacant", "Occupied", "Committed lease"], true),
+          options("listingStatus", "Listing status", ["Onboarding", "Needs review", "On-market", "Off-market"], true),
+          { type: "range" as const, id: "size", label: "Size range", min: 0, max: SIZE_MAX, step: 500, pinned: true },
+          options("spaceType", "Space type", ["Office", "Retail", "Industrial and warehouse", "Flex", "Lab", "Storage", "Parking", "Other"]),
+          options("divisible", "Include divisible and contiguous", ["Yes", "No"]),
+          options("condition", "Space condition", ["As-Is", "Pre-Built", "Warm Shell", "Cold Dark Shell"]),
+          options("assetType", "Asset type", unique("assetType")),
+          options("retailSpaceType", "Retail space type", ["Inline", "Anchor", "Pad", "Food court"]),
+        ],
+      },
+      {
+        label: "Location",
+        fields: [
+          options("region", "Region", unique("region")),
+          options("market", "Market", unique("market")),
+          options("submarket", "Submarket", unique("submarket")),
+          options("city", "City", unique("city")),
+        ],
+      },
+      {
+        label: "Other",
+        fields: [
+          options("assetManager", "Asset manager", unique("assetManager")),
+          options("fund", "Fund", unique("fund")),
+          options("client", "Client", unique("client")),
+          options("jvPartner", "JV partner", unique("jvPartner")),
+          options("developmentStatus", "Development status", unique("developmentStatus")),
+        ],
+      },
+    ],
+  }
+}
 
 interface AssetRef { id: string; name: string }
 
 /** The portfolio metrics VTS shows above the spaces list: area, occupancy, vacancy, available, lease roll and sublease. */
 function SpacesKpi({ spaces }: { spaces: Space[] }) {
   const live = spaces.filter(s => s.status !== "Archived")
-  const area = live.reduce((a, s) => a + s.sf, 0)
-  const pct = (n: number) => (area ? `${((n / area) * 100).toFixed(1)}%` : "—")
-  const leasedSpaces = live.filter(s => s.status === "Unavailable")
-  const leased = leasedSpaces.reduce((a, s) => a + s.sf, 0)
-  const available = live.filter(s => s.status === "Available").reduce((a, s) => a + s.sf, 0)
-  const vacant = area - leased
-  const horizon = new Date(); horizon.setFullYear(horizon.getFullYear() + 1)
-  const leases = leasedSpaces.map(leaseOf).filter((l): l is Lease => !!l)
-  const roll = leases.filter(l => new Date(l.lxd) <= horizon).reduce((a, l) => a + l.sf, 0)
-  const subleased = leases.filter(l => l.type === "Sublease").reduce((a, l) => a + l.sf, 0)
+  const sizeOf = (list: Space[]) => list.reduce((a, s) => a + s.sf, 0)
+  const area = sizeOf(live)
+  const pct = (n: number, of = area) => (of ? `${((n / of) * 100).toFixed(1)}%` : "—")
+  const horizon = new Date(); horizon.setMonth(horizon.getMonth() + 18)
+  const leaseOfSpace = new Map(live.map(s => [s.id, leaseOf(s)] as const))
+  const isLeased = (s: Space) => s.status === "Unavailable"
+  const isAvailable = (s: Space) => s.status === "Available"
+  const rolls = (s: Space) => { const l = leaseOfSpace.get(s.id); return !!l && new Date(l.lxd) <= horizon }
+  const subleased = (s: Space) => leaseOfSpace.get(s.id)?.type === "Sublease"
+  const isVacant = (s: Space) => !isLeased(s)
+
+  const leased = sizeOf(live.filter(isLeased))
+  const vacant = sizeOf(live.filter(isVacant))
+  const available = sizeOf(live.filter(isAvailable))
+  const roll = sizeOf(live.filter(rolls))
+  const sub = sizeOf(live.filter(subleased))
+
+  // Like VTS: the five biggest groups, then the rest rolled into one row. Grouped by asset when
+  // several are shown, otherwise by floor.
+  const multi = new Set(live.map(s => s.asset)).size > 1
+  function breakdown(title: string, part: string, test: (s: Space) => boolean) {
+    const groups = new Map<string, { part: number; total: number }>()
+    for (const s of live) {
+      const key = multi ? s.asset : s.floor
+      const g = groups.get(key) ?? { part: 0, total: 0 }
+      g.total += s.sf
+      if (test(s)) g.part += s.sf
+      groups.set(key, g)
+    }
+    const sorted = [...groups.entries()].sort((x, y) => y[1].total - x[1].total)
+    const row = (label: string, g: { part: number; total: number }) => ({ label, values: [fmtSf(g.part), fmtSf(g.total), pct(g.part, g.total)] })
+    const head = sorted.slice(0, 5).map(([label, g]) => row(label, g))
+    const rest = sorted.slice(5)
+    if (rest.length) head.push(row(`${rest.length} remaining`, { part: rest.reduce((a, [, g]) => a + g.part, 0), total: rest.reduce((a, [, g]) => a + g.total, 0) }))
+    return { title, columns: [multi ? "Asset" : "Floor", part, "Total", "Share"], rows: head }
+  }
+
+  const kpis: KpiProps[] = [
+      { label: "Area", value: fmtSf(area), subtext: `${live.length} spaces`,
+        info: "Area is the total size of the spaces shown, not counting archived spaces." },
+      { label: "Leased occupancy", value: pct(leased), subtext: fmtSf(leased),
+        info: "Leased occupancy represents the percentage of size in your assets that currently have either in-place tenants or committed leases.",
+        breakdown: breakdown("Leased occupancy", "Leased", isLeased) },
+      { label: "Physical occupancy", value: pct(leased), subtext: fmtSf(leased),
+        info: "Physical occupancy represents the percentage of size in your assets that currently have in-place tenants.",
+        breakdown: breakdown("Physical occupancy", "Occupied", isLeased) },
+      { label: "Physical vacancy", value: pct(vacant), subtext: fmtSf(vacant),
+        info: "Physical vacancy represents the percentage of size that does not currently have an in-place tenant.",
+        breakdown: breakdown("Physical vacancy", "Vacant", isVacant) },
+      { label: "Total available", value: pct(available), subtext: fmtSf(available),
+        info: "Total available represents the percentage of size that is currently marked as available. You can set a space as available or not available by editing it.",
+        breakdown: breakdown("Total available", "Available", isAvailable) },
+      { label: "18 month lease roll", value: pct(roll), subtext: fmtSf(roll),
+        info: "The 18 month lease roll represents the percentage of size with leases expiring in the next 18 months.",
+        breakdown: breakdown("18 month lease roll", "Rolling", rolls) },
+      { label: "Subleased area", value: pct(sub), subtext: fmtSf(sub),
+        info: "Subleased area represents the percentage of size currently subleased by the tenant.",
+        breakdown: breakdown("Subleased area", "Subleased", subleased) },
+      { label: "Sublease available", value: "—", subtext: "none listed",
+        info: "Sublease available represents the percentage of size that tenants have listed as available for sublease." },
+  ]
+
   return (
-    <KpiBar kpis={[
-      { label: "Area",                 value: fmtSf(area),   subtitle: `${live.length} spaces` },
-      { label: "Leased occupancy",     value: pct(leased),   subtitle: fmtSf(leased) },
-      { label: "Physical occupancy",   value: pct(leased),   subtitle: fmtSf(leased) },
-      { label: "Physical vacancy",     value: pct(vacant),   subtitle: fmtSf(vacant) },
-      { label: "Total available",      value: pct(available), subtitle: fmtSf(available) },
-      { label: "Lease roll",           value: pct(roll),     subtitle: fmtSf(roll) },
-      { label: "Subleased area",       value: pct(subleased), subtitle: fmtSf(subleased) },
-      { label: "Sublease available",   value: "—",           subtitle: "none listed" },
-    ]} />
+    <Card className="gap-0 py-0">
+      <KpiGroup className="@6xl:grid-cols-8">
+        {kpis.map(k => <Kpi key={k.label} {...k} />)}
+      </KpiGroup>
+    </Card>
   )
 }
 
 export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSpaceClick?: (s: Space) => void }) {
   const isMultiAsset = (assets?.length ?? 0) > 1
-  const [search, setSearch] = React.useState("")
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ view: ["available"] })
+  const [notes, setNotes] = React.useState<Record<string, string>>({})
+  const saveNote = React.useCallback((id: string, note: string) => setNotes(prev => ({ ...prev, [id]: note })), [])
+  const [filterValue, setFilterValue] = React.useState<FilterMenuValue>({ view: ["available"] })
+  const listOf = (key: string) => (Array.isArray(filterValue[key]) ? (filterValue[key] as string[]) : [])
+  const search = typeof filterValue[SEARCH_ID] === "string" ? (filterValue[SEARCH_ID] as string) : ""
 
   // The status filter picks which spaces show and which columns start on. Nothing picked is the same as All.
-  const selectedViews = (activeFilters.view ?? []) as View[]
+  const selectedViews = listOf("view") as View[]
   const statuses = React.useMemo(
     () => selectedViews.length ? Array.from(new Set(selectedViews.flatMap(v => VIEW_STATUSES[v]))) : VIEW_STATUSES.all,
     [selectedViews],
@@ -407,20 +606,21 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
     ? (statuses[0] === "Available" ? "available" : statuses[0] === "Archived" ? "archived" : "not_available")
     : "all"
 
-  // When switching between single/multi-asset view, reset asset filter
+  // When switching to a single asset, drop the asset filter
   React.useEffect(() => {
-    if (!isMultiAsset) setActiveFilters(prev => { const n = {...prev}; delete n.asset; return n })
+    if (!isMultiAsset) setFilterValue(prev => { if (!("asset" in prev)) return prev; const n = { ...prev }; delete n.asset; return n })
   }, [isMultiAsset])
 
-  const FILTER_DEFS = React.useMemo(() => {
-    if (!isMultiAsset || !assets?.length) return BASE_FILTER_DEFS
-    const assetFilter = { key: "asset", label: "Asset", options: assets.map(a => ({ label: a.name, value: a.name })) }
-    return [BASE_FILTER_DEFS[0], assetFilter, ...BASE_FILTER_DEFS.slice(1)]
-  }, [isMultiAsset, assets])
+  const data = React.useMemo(() => filterData(assets), [assets])
+  const pinnedFields = React.useMemo(
+    () => data.groups.flatMap(g => g.fields).filter(f => f.type === "keyword" || ("pinned" in f && f.pinned)).map(f => f.id),
+    [data],
+  )
 
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
-  function onClearAll() { setActiveFilters({}) }
+  const columns = React.useMemo(
+    () => [...(isMultiAsset ? ALL_COLUMNS : ALL_COLUMNS.filter(c => c.id !== "asset")), actionsColumn(notes, saveNote)],
+    [isMultiAsset, notes, saveNote],
+  )
 
   const kpiSpaces = React.useMemo(
     () => (isMultiAsset ? SPACES : SPACES.filter(s => !assets?.length || assets.some(a => a.name === s.asset))),
@@ -430,25 +630,27 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
   const filtered = React.useMemo(() => {
     let r = (isMultiAsset ? [...SPACES] : [...SPACES].filter(s => !assets?.length || assets.some(a => a.name === s.asset)))
       .filter(s => statuses.includes(s.status))
-    for (const [key, values] of Object.entries(activeFilters)) {
-      if (!values.length || key === "view") continue
-      r = r.filter(s => values.includes(String(s[key as keyof Space])))
+    for (const [key, v] of Object.entries(filterValue)) {
+      if (key === "view" || key === SEARCH_ID) continue
+      if (key === "size") {
+        const { min, max } = v as FilterMenuRange
+        r = r.filter(s => s.sf >= min && (max >= SIZE_MAX || s.sf <= max))
+        continue
+      }
+      const values = v as string[]
+      if (!values.length) continue
+      r = r.filter(s => values.includes(FILTER_VALUE[key]?.(s) ?? String(s[key as keyof Space])))
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [activeFilters, isMultiAsset, assets, search, statuses])
+  }, [filterValue, isMultiAsset, assets, search, statuses])
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar search={search} onSearchChange={setSearch}
-          filters={FILTER_DEFS}
-          active={activeFilters}
-          onToggle={onToggle}
-          onClear={onClear}
-          onClearAll={onClearAll}
-          visibleCount={6}
-        />
+        <div className="@container min-w-0 flex-1 *:min-w-0 *:flex-1">
+          <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
+        </div>
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
@@ -481,16 +683,17 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
         <DataTable
           key={view}
           data={{
-            columns: isMultiAsset ? ALL_COLUMNS : COLUMNS_NO_ASSET,
+            columns,
             rows: filtered,
             getRowId: s => s.id,
             initialSorting: [{ id: "floor", desc: false }],
             pageSize: 10,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No spaces match your filters.",
-            features: { globalFilter: false, columnFilters: false, columnOrdering: true },
+            features: { globalFilter: false, columnFilters: false, columnOrdering: true, rowSelection: view === "available" },
             initialState: { columnVisibility: viewVisibility(view), columnOrder: viewOrder(view) },
           }}
+          toolbar={view === "available" ? (table => <SpacesBulkBar table={table} />) : undefined}
           onRowClick={onSpaceClick}
           getRowLabel={s => `Open ${s.space} on ${s.floor}`}
         />
