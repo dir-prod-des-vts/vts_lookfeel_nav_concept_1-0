@@ -201,7 +201,7 @@ export function TenantAvatar({ name }: { name: string }) {
     )
   }
   return (
-    <div className="h-7 w-7 rounded-full flex items-center justify-center text-[10px] font-medium text-primary-foreground shrink-0 ring-1 ring-border/30 bg-primary/80">
+    <div className="h-7 w-7 rounded-full flex items-center justify-center text-xxs font-medium text-primary-foreground shrink-0 ring-1 ring-border/30 bg-primary/80">
       {initials}
     </div>
   )

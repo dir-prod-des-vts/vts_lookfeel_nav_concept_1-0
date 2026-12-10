@@ -18,7 +18,7 @@ import { Building2, FileText, Plus, Search, ArrowRight, Clock, Layers, BarChart2
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-start gap-3 flex-1">{children}</div>
     </div>
   )
@@ -82,7 +82,7 @@ function CommandPaletteDemo() {
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         <Search className="size-4" data-icon="inline-start" />
         Open palette
-        <kbd className="ml-2 text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded">⌘K</kbd>
+        <kbd className="ml-2 text-xxs font-mono bg-muted px-1.5 py-0.5 rounded">⌘K</kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen} title="VTS command palette" description="Search for actions, leases, deals, and more">
         <CommandInput placeholder="Search actions, leases, deals..." />
@@ -121,7 +121,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Command</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Command palette with grouped actions, keyboard shortcuts, and empty state. Built on cmdk.
@@ -135,7 +135,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Full palette</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Full palette</p>
           <Row label="inline">
             <InlineCommand />
           </Row>
@@ -144,7 +144,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Empty state</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Empty state</p>
           <Row label="no results">
             <EmptyStateCommand />
           </Row>
@@ -153,7 +153,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Dialog (⌘K)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Dialog (⌘K)</p>
           <Row label="modal palette">
             <CommandPaletteDemo />
           </Row>

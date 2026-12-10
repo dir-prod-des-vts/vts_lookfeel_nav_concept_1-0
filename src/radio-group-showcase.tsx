@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-1 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-start gap-6">{children}</div>
     </div>
   )
@@ -28,7 +28,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Radio group</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI RadioGroup. Supports vertical and horizontal layouts, disabled states, and descriptive sub-labels.
@@ -42,7 +42,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Vertical group</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Vertical group</p>
           <Row label="lease type">
             <RadioGroup value={leaseType} onValueChange={setLeaseType} className="gap-3">
               {[
@@ -62,7 +62,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Horizontal group</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Horizontal group</p>
           <Row label="view mode">
             <RadioGroup value={viewMode} onValueChange={setViewMode} className="flex flex-row gap-6">
               {[
@@ -82,7 +82,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With descriptions</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With descriptions</p>
           <Row label="deal stage">
             <RadioGroup value={dealStage} onValueChange={setDealStage} className="gap-4">
               {[
@@ -106,7 +106,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Disabled options</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Disabled options</p>
           <Row label="access level">
             <RadioGroup defaultValue="viewer" className="gap-3">
               {[
@@ -132,7 +132,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Pre-selected</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Pre-selected</p>
           <Row label="property class">
             <RadioGroup defaultValue="a" className="flex flex-row gap-6">
               {["A", "B", "C"].map(cls => (

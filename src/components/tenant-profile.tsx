@@ -679,7 +679,7 @@ function BriefCard({ actions, headline, know = [], actionCount = 0, className }:
     <section className={cn("rounded-xl p-4 flex flex-col gap-4 bg-sidebar-accent", className)}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/70">VTS agents</p>
+          <p className="eyebrow text-xs mb-1 text-sidebar-foreground/70">VTS agents</p>
           <h2 className="text-xl font-semibold text-sidebar-foreground">Tenant intelligence</h2>
         </div>
         {know.length > 0 && (
@@ -1731,7 +1731,7 @@ function AssetMap({ assets, names, where, markerFor, statsFor, rowsFor }: {
         <div className="grid grid-cols-3 divide-x divide-border/60">
           {stats.map((s, i) => (
             <div key={s.label} className={cn(i === 0 ? "pr-3" : i === 1 ? "px-3" : "pl-3")}>
-              <p className="text-xs uppercase tracking-widest text-muted-foreground mb-0.5">{s.label}</p>
+              <p className="eyebrow text-xs text-muted-foreground mb-0.5">{s.label}</p>
               <p className="text-sm font-semibold text-foreground">{s.value}</p>
               <p className={cn("text-xs font-medium text-muted-foreground", s.tone)}>{s.sub}</p>
             </div>

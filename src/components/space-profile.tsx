@@ -153,7 +153,7 @@ function CardSection({ title, action, children, className }: { title: string; ac
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="min-w-0 px-5 py-3">
-      <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="mb-1 eyebrow text-xs text-muted-foreground">{label}</p>
       <p className="truncate text-sm font-medium text-foreground">{value}</p>
       {sub && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</p>}
     </div>
@@ -235,7 +235,7 @@ export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef:
               </div>
 
               <div>
-                <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Internal notes</p>
+                <p className="mb-1 eyebrow text-xs text-muted-foreground">Internal notes</p>
                 <p className="text-sm text-foreground">{space.internalNote ?? "No internal notes."}</p>
               </div>
 

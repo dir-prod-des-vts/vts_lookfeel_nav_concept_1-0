@@ -336,7 +336,7 @@ function ReminderDialog({ row, onClose }: { row: CriticalDateRow; onClose: () =>
         </SheetHeader>
         <div className="flex flex-col gap-4 py-4">
           <div>
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-1.5 block">Days before date</label>
+            <label className="eyebrow text-xs text-muted-foreground mb-1.5 block">Days before date</label>
             <Input
               type="number"
               value={days}
@@ -346,7 +346,7 @@ function ReminderDialog({ row, onClose }: { row: CriticalDateRow; onClose: () =>
             />
           </div>
           <div>
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-1.5 block">Notify</label>
+            <label className="eyebrow text-xs text-muted-foreground mb-1.5 block">Notify</label>
             <Input
               value={email}
               onChange={e => setEmail(e.target.value)}
@@ -648,7 +648,7 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
               Export
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem className="gap-2 text-sm"><FileType2 className="h-3.5 w-3.5" />Download as PDF</DropdownMenuItem>

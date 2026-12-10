@@ -42,7 +42,6 @@ interface ChatPatternContextValue {
   closeSidePush: () => void
   agentsView: AgentsView
   setAgentsView: (v: AgentsView) => void
-  onInsightTrigger: (() => void) | null
 }
 
 const ChatPatternContext = React.createContext<ChatPatternContextValue>({
@@ -59,7 +58,6 @@ const ChatPatternContext = React.createContext<ChatPatternContextValue>({
   closeSidePush: () => {},
   agentsView: "ask-vts",
   setAgentsView: () => {},
-  onInsightTrigger: null as (() => void) | null,
 })
 
 export function useChatPattern() {
@@ -69,10 +67,9 @@ export function useChatPattern() {
 interface ChatPatternProviderProps {
   children: React.ReactNode
   onOpenChat: () => void
-  onInsightTrigger?: () => void
 }
 
-export function ChatPatternProvider({ children, onOpenChat, onInsightTrigger }: ChatPatternProviderProps) {
+export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProviderProps) {
   const [pattern, setPattern] = React.useState<ChatPattern>("side-push")
   const [pending, setPending] = React.useState<ChatContext | null>(null)
   const [sideOverOpen, setSideOverOpen] = React.useState(false)
@@ -102,7 +99,7 @@ export function ChatPatternProvider({ children, onOpenChat, onInsightTrigger }: 
   const closeSidePush = React.useCallback(() => { setSidePushOpen(false); setPending(null) }, [])
 
   return (
-    <ChatPatternContext.Provider value={{ pageContext, setPageContext, pattern, setPattern, pending, openChat, clearPending, sideOverOpen, closeSideOver, sidePushOpen, closeSidePush, agentsView, setAgentsView, onInsightTrigger: onInsightTrigger ?? null }}>
+    <ChatPatternContext.Provider value={{ pageContext, setPageContext, pattern, setPattern, pending, openChat, clearPending, sideOverOpen, closeSideOver, sidePushOpen, closeSidePush, agentsView, setAgentsView }}>
       {children}
     </ChatPatternContext.Provider>
   )

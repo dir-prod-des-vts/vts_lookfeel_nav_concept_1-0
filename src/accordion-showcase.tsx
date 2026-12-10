@@ -12,7 +12,7 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1">{children}</div>
     </div>
   )
@@ -31,7 +31,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Accordion</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI. Supports single and multiple expand modes, disabled items, and controlled state.
@@ -46,7 +46,7 @@ function App() {
 
         {/* Single expand */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Single expand</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Single expand</p>
           <Row label="default">
             <div className="max-w-xl">
               <Accordion>
@@ -83,7 +83,7 @@ function App() {
 
         {/* Multiple expand */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Multiple expand</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Multiple expand</p>
           <Row label="openMultiple">
             <div className="max-w-xl">
               <Accordion multiple>
@@ -114,7 +114,7 @@ function App() {
 
         {/* Disabled item */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled item</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled item</p>
           <Row label="mixed">
             <div className="max-w-xl">
               <Accordion>
@@ -145,7 +145,7 @@ function App() {
 
         {/* Controlled */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Controlled</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Controlled</p>
           <Row label="controlled">
             <div className="flex flex-col gap-4 max-w-xl">
               <div className="flex gap-2 flex-wrap">
@@ -186,7 +186,7 @@ function App() {
 
         {/* Real-world lease detail panel */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world: lease detail panel</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Real-world: lease detail panel</p>
           <Row label="lease panel">
             <div className="max-w-xl">
               <div className="px-4 py-3 border-b border-border">

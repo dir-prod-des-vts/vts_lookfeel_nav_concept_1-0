@@ -31,7 +31,7 @@ const MultiDonutCard = React.forwardRef<HTMLDivElement, MultiDonutCardProps>(
         className
       )}>
         <div className="mb-5">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{eyebrow}</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">{eyebrow}</p>
           <h2 className="text-xl font-semibold text-foreground">{title}</h2>
         </div>
 
@@ -60,9 +60,9 @@ const MultiDonutCard = React.forwardRef<HTMLDivElement, MultiDonutCardProps>(
               </Pie>
             </PieChart>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-[12px] font-medium text-foreground leading-none">{centerLabel}</span>
+              <span className="text-xs font-medium text-foreground leading-none">{centerLabel}</span>
               {centerSub && (
-                <span className="text-[8px] text-muted-foreground mt-0.5">{centerSub}</span>
+                <span className="text-xxs text-muted-foreground mt-0.5">{centerSub}</span>
               )}
             </div>
           </div>
@@ -72,9 +72,9 @@ const MultiDonutCard = React.forwardRef<HTMLDivElement, MultiDonutCardProps>(
               <div key={s.label} className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className={cn("h-2 w-2 rounded-full shrink-0", s.dotClass)} />
-                  <span className="text-[10px] text-muted-foreground truncate">{s.label}</span>
+                  <span className="text-xxs text-muted-foreground truncate">{s.label}</span>
                 </div>
-                <span className="text-[11px] font-medium text-foreground tabular-nums shrink-0">{s.pct}%</span>
+                <span className="text-xxs font-medium text-foreground tabular-nums shrink-0">{s.pct}%</span>
               </div>
             ))}
           </div>

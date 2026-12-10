@@ -250,7 +250,7 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, on
           <Wallet className="h-6 w-6 sm:h-7 sm:w-7" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Budgets</p>
+          <p className="eyebrow text-xs text-muted-foreground">Budgets</p>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight">{editing ? `Edit ${budget!.label}` : "Add budget"}</h1>
         </div>
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Close and go back" onClick={onClose}><X /></Button>
@@ -565,7 +565,7 @@ function buildBudget(v: FormValues, area: number, term: number, discountRate: nu
 
 /* ------------------------------- Field helpers ------------------------------- */
 
-function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+export function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(true)
   return (
     <Collapsible open={open} onOpenChange={setOpen} className={cn(subCard, "flex flex-col gap-4")}>
@@ -579,7 +579,7 @@ function FormSection({ title, children }: { title: string; children: React.React
 }
 
 /** Label on the left, control on the right, like the VTS form's horizontal labels. Stacks in narrow columns. */
-function Row({ label, required, htmlFor, hint, children }: { label: string; required?: boolean; htmlFor?: string; hint?: string; children: React.ReactNode }) {
+export function Row({ label, required, htmlFor, hint, children }: { label: string; required?: boolean; htmlFor?: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 @md:flex-row @md:items-start @md:gap-4">
       <Label htmlFor={htmlFor} className="shrink-0 @md:w-2/5 @md:pt-2 font-normal text-muted-foreground">
@@ -623,7 +623,7 @@ function Repeatable<T extends { id: number }>({ title, items, required, onAdd, o
   )
 }
 
-function Unit({ id, unit, prefix, value, onChange }: { id: string; unit: string; prefix?: string; value: string; onChange: (v: string) => void }) {
+export function Unit({ id, unit, prefix, value, onChange }: { id: string; unit: string; prefix?: string; value: string; onChange: (v: string) => void }) {
   return (
     <InputGroup>
       {prefix && <InputGroupAddon><InputGroupText>{prefix}</InputGroupText></InputGroupAddon>}
@@ -648,7 +648,7 @@ function AmountWithUnit({ id, label, value, onChange, unit, units, onUnit }: {
   )
 }
 
-function Choice({ label, items, value, onChange, placeholder, disabled }: { label: string; items: Opt[]; value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
+export function Choice({ label, items, value, onChange, placeholder, disabled }: { label: string; items: Opt[]; value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
   return (
     <Select items={items} value={value || null} onValueChange={x => x && onChange(x as string)} disabled={disabled}>
       <SelectTrigger className="w-full" aria-label={label}><SelectValue placeholder={placeholder} /></SelectTrigger>

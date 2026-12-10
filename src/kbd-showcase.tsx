@@ -8,7 +8,7 @@ import { Command } from "lucide-react"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-1.5 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-1.5 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </div>
   )
@@ -25,7 +25,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Kbd</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Keyboard key indicator. Use <code className="text-xs bg-muted px-1 py-0.5 rounded">Kbd</code> for single keys and <code className="text-xs bg-muted px-1 py-0.5 rounded">KbdGroup</code> for combinations.
@@ -40,7 +40,7 @@ function App() {
 
         {/* Single keys */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Single keys</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Single keys</p>
           <div className="flex flex-col gap-5">
             <Row label="letters">
               {["K", "P", "N", "S", "D", "F"].map(k => (
@@ -76,7 +76,7 @@ function App() {
 
         {/* Key combinations */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Key combinations</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Key combinations</p>
           <div className="flex flex-col gap-5">
             <Row label="common">
               <KbdGroup><Kbd><Command className="size-3" /></Kbd><Kbd>K</Kbd></KbdGroup>
@@ -103,7 +103,7 @@ function App() {
 
         {/* In context */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · In context</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · In context</p>
           <div className="flex flex-col gap-5">
             <Row label="inline prose">
               <p className="text-sm text-muted-foreground">

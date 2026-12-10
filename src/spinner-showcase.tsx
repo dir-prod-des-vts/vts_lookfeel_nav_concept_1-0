@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-8">
-      <span className="w-32 shrink-0 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-6">{children}</div>
     </div>
   )
@@ -36,7 +36,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Spinner</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             An animated loading indicator. Compose with size utilities and color tokens for any context.
@@ -50,7 +50,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Sizes</p>
           <div className="flex flex-col gap-5">
             <Row label="xs (size-3)">
               <Spinner className="size-3" />
@@ -76,7 +76,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Colors</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Colors</p>
           <div className="flex flex-col gap-5">
             <Row label="foreground">
               <Spinner className="size-5 text-foreground" />
@@ -101,7 +101,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Inside a button</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Inside a button</p>
           <div className="flex flex-wrap gap-3">
             <Button disabled={saving} onClick={handleSave}>
               {saving ? (
@@ -129,11 +129,11 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Replacing content during loading</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Replacing content during loading</p>
           <div className="flex gap-4">
             <div className="w-56 rounded-lg border border-border p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Leases expiring</p>
+                <p className="eyebrow text-xs text-muted-foreground">Leases expiring</p>
               </div>
               <div className="flex items-center justify-center h-12">
                 <Spinner className="size-6 text-muted-foreground" />
@@ -141,7 +141,7 @@ function App() {
               <p className="text-xs text-muted-foreground text-center">Loading metrics…</p>
             </div>
             <div className="w-56 rounded-lg border border-border p-4 flex flex-col gap-2">
-              <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Total NER</p>
+              <p className="eyebrow text-xs text-muted-foreground">Total NER</p>
               <p className="text-2xl font-semibold">$78.40/SF</p>
               <p className="text-xs text-muted-foreground">Avg across 47 leases</p>
             </div>
@@ -151,7 +151,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Full-page overlay</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Full-page overlay</p>
           <div className="relative h-40 rounded-lg border border-border overflow-hidden bg-background">
             <div className="p-4 text-sm text-muted-foreground">
               <p>Portfolio data would render here.</p>

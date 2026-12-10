@@ -272,17 +272,17 @@ function AgentRail({
                 )}>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">{agent.name}</p>
-                  <p className={cn("text-[11px] mt-0.5", activeAgentId === agent.id ? "text-primary/70" : "text-muted-foreground")}>
+                  <p className={cn("text-xxs mt-0.5", activeAgentId === agent.id ? "text-primary/70" : "text-muted-foreground")}>
                     {agent.schedule}
                   </p>
                   <div className="flex items-center gap-1.5 mt-1">
                     <span className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded-full font-medium",
+                      "text-xxs px-1.5 py-0.5 rounded-full font-medium",
                       agent.status === "active" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"
                     )}>
                       {agent.status === "active" ? "Active" : "Paused"}
                     </span>
-                    <span className={cn("text-[10px]", activeAgentId === agent.id ? "text-primary/70" : "text-muted-foreground")}>
+                    <span className={cn("text-xxs", activeAgentId === agent.id ? "text-primary/70" : "text-muted-foreground")}>
                       {agent.lastRun}
                     </span>
                   </div>
@@ -591,7 +591,7 @@ function AgentSettingsPanel({
             <span className="text-sm text-foreground">Every</span>
             <DropdownMenu>
               <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
-                {day} <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                {day} <ChevronDown />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {DAYS.map(dd => (
@@ -602,7 +602,7 @@ function AgentSettingsPanel({
             <span className="text-sm text-foreground">at</span>
             <DropdownMenu>
               <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1")}>
-                {time} <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                {time} <ChevronDown />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {TIMES.map(t => (
@@ -671,7 +671,7 @@ function AgentSettingsPanel({
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox checked={emailSummary} onCheckedChange={v => setEmailSummary(!!v)} />
             <span className="text-sm text-foreground">Also email me a summary with a link to the list</span>
-            <Badge variant="secondary" className="text-[10px] h-5 px-1.5 bg-muted text-muted-foreground">Later</Badge>
+            <Badge variant="secondary" className="text-xxs h-5 px-1.5 bg-muted text-muted-foreground">Later</Badge>
           </label>
         </div>
 

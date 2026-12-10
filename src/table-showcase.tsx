@@ -76,7 +76,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Table</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Semantic HTML table with hover states, sorting indicators, row selection, and an empty state.
@@ -90,7 +90,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Default</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
@@ -122,7 +122,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With sorting indicators</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With sorting indicators</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
@@ -164,7 +164,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With row selection</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With row selection</p>
           {selected.size > 0 && (
             <div className="flex items-center gap-3 mb-3 text-sm">
               <span className="font-medium">{selected.size} selected</span>
@@ -211,7 +211,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Striped rows</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Striped rows</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
@@ -239,7 +239,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Dense/compact</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Dense/compact</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
@@ -269,7 +269,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Empty state</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Empty state</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>

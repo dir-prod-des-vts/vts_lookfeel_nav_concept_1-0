@@ -8,7 +8,7 @@ import { AlertTriangle, Info, CheckCircle2, XCircle, Bell, CalendarClock, Buildi
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1 flex flex-col gap-3">{children}</div>
     </div>
   )
@@ -26,7 +26,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Alert</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Inline status messages with optional icons, descriptions, and actions. Two variants: default and destructive.
@@ -41,7 +41,7 @@ function App() {
 
         {/* Variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
           <Row label="default">
             <Alert>
               <AlertTitle>Lease synced</AlertTitle>
@@ -59,7 +59,7 @@ function App() {
 
         {/* With icons */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
           <Row label="info">
             <Alert>
               <Info />
@@ -93,7 +93,7 @@ function App() {
 
         {/* With descriptions */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With descriptions</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With descriptions</p>
           <Row label="info">
             <Alert>
               <Info />
@@ -129,7 +129,7 @@ function App() {
 
         {/* With action */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With action</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With action</p>
           <Row label="default">
             <Alert>
               <Bell />
@@ -161,7 +161,7 @@ function App() {
 
         {/* Title only */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Title only (no description)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Title only (no description)</p>
           <Row label="default">
             <Alert>
               <AlertTitle>Saved</AlertTitle>
@@ -187,7 +187,7 @@ function App() {
 
         {/* Real-world patterns */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world patterns</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Real-world patterns</p>
           <Row label="deal page">
             <div className="flex flex-col gap-3 max-w-xl">
               <Alert>

@@ -330,7 +330,7 @@ function App() {
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground mb-1">Components</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">Components</p>
             <h1 className="text-2xl font-semibold text-foreground">Data table (TanStack)</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Reusable data table built on TanStack Table v8 and shadcn/ui. All controls are functional.

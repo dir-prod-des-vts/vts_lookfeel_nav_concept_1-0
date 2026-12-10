@@ -116,7 +116,7 @@ function EmailCard({ actionLabel, from, recipients, subject, date, asset, childr
       {/* VTS header */}
       <div className="px-8 py-6 flex items-center justify-between bg-sidebar">
         <VtsLogo height={28} className="text-white" />
-        <span className="text-xs font-semibold uppercase tracking-widest text-white">{actionLabel}</span>
+        <span className="eyebrow text-xs text-white">{actionLabel}</span>
       </div>
 
       {/* Email meta */}
@@ -169,7 +169,7 @@ export function AmPipelineEmailPage() {
         asset="VTS Tower HQ"
       >
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Pipeline velocity digest</p>
+          <p className="text-xxs font-semibold uppercase tracking-[0.12em] text-primary">Pipeline velocity digest</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900">VTS Tower HQ · Week of Aug 25, 2026</h3>
           <p className="text-sm text-gray-500">8 active deals · $28.4M ARR in pipeline</p>
         </div>
@@ -245,7 +245,7 @@ export function BrokerActionEmailPage() {
         asset="VTS Tower HQ"
       >
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Broker action digest</p>
+          <p className="text-xxs font-semibold uppercase tracking-[0.12em] text-primary">Broker action digest</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900">3 deals need your attention</h3>
           <p className="text-sm text-gray-500">Friday, August 29, 2026 · VTS Tower HQ portfolio</p>
         </div>
@@ -307,7 +307,7 @@ export function TenantFollowupEmailPage() {
         asset="VTS Tower HQ"
       >
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Deal follow-up</p>
+          <p className="text-xxs font-semibold uppercase tracking-[0.12em] text-primary">Deal follow-up</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900"><DealLink id="d02">Apex Capital</DealLink> · Floor 12</h3>
           <p className="text-sm text-gray-500">VTS Tower HQ · Proposal stage</p>
         </div>
@@ -357,7 +357,7 @@ export function LawyerLeaseEmailPage() {
         asset="VTS Tower HQ"
       >
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Lease update request</p>
+          <p className="text-xxs font-semibold uppercase tracking-[0.12em] text-primary">Lease update request</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900"><DealLink id="d09">Deloitte LLP</DealLink> · Suite 500</h3>
           <p className="text-sm text-gray-500">VTS Tower HQ · Legal stage · Day 5</p>
         </div>
@@ -405,7 +405,7 @@ export function OwnerUpdateEmailPage() {
         asset="VTS Tower HQ"
       >
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Monthly portfolio update</p>
+          <p className="text-xxs font-semibold uppercase tracking-[0.12em] text-primary">Monthly portfolio update</p>
           <h3 className="text-2xl font-semibold tracking-tight text-gray-900">VTS Tower HQ · August 2026</h3>
           <p className="text-sm text-gray-500">8 active deals · 2 executed this month · 312,000 sf in negotiation</p>
         </div>

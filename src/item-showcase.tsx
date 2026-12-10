@@ -29,7 +29,7 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-start gap-3 flex-1">{children}</div>
     </div>
   )
@@ -46,7 +46,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Item</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Flexible list item primitive with media, content, actions, and header/footer slots. Three variants, three sizes.
@@ -61,7 +61,7 @@ function App() {
 
         {/* Variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
           <div className="flex flex-col gap-5">
             <Row label="default">
               <div className="w-72">
@@ -100,7 +100,7 @@ function App() {
 
         {/* Sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
           <div className="flex flex-col gap-5">
             <Row label="default">
               <div className="w-72">
@@ -142,7 +142,7 @@ function App() {
 
         {/* Media variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Media variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Media variants</p>
           <div className="flex flex-col gap-5">
             <Row label="icon">
               <div className="w-80">
@@ -184,7 +184,7 @@ function App() {
 
         {/* With actions */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With actions</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With actions</p>
           <div className="flex flex-col gap-5">
             <Row label="trailing">
               <div className="w-80">
@@ -221,7 +221,7 @@ function App() {
 
         {/* Header and footer */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Header and footer slots</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Header and footer slots</p>
           <div className="flex flex-col gap-5">
             <Row label="with header">
               <div className="w-96">
@@ -260,7 +260,7 @@ function App() {
 
         {/* Group with separator */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Group with separator</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Group with separator</p>
           <Row label="property list">
             <div className="w-80">
               <ItemGroup>

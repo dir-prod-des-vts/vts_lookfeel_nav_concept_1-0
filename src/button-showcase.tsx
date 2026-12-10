@@ -11,7 +11,7 @@ const SIZES = ["xs", "sm", "default", "lg"] as const
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-28 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-28 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </div>
   )
@@ -30,7 +30,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Button</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on Base UI with CVA. Six variants, four sizes, icon support, and loading/disabled states.
@@ -45,7 +45,7 @@ function App() {
 
         {/* Variants */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
           <div className="flex flex-col gap-5">
             {VARIANTS.map(v => (
               <Row key={v} label={v}>
@@ -60,7 +60,7 @@ function App() {
 
         {/* Sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Sizes</p>
           <div className="flex flex-col gap-5">
             {SIZES.map(s => (
               <Row key={s} label={s}>
@@ -76,7 +76,7 @@ function App() {
 
         {/* Icon sizes */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Icon buttons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Icon buttons</p>
           <div className="flex flex-col gap-5">
             {(["icon-xs", "icon-sm", "icon", "icon-lg"] as const).map(s => (
               <Row key={s} label={s}>
@@ -94,7 +94,7 @@ function App() {
 
         {/* With icons */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With icons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With icons</p>
           <div className="flex flex-col gap-5">
             <Row label="leading">
               <Button><Mail data-icon="inline-start" />Send email</Button>
@@ -115,7 +115,7 @@ function App() {
 
         {/* States */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · States</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · States</p>
           <div className="flex flex-col gap-5">
             <Row label="loading">
               <Button disabled><Loader2 className="animate-spin" data-icon="inline-start" />Saving…</Button>
@@ -132,7 +132,7 @@ function App() {
 
         {/* Small size showcase */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Common patterns</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Common patterns</p>
           <div className="flex flex-col gap-5">
             <Row label="toolbar">
               <Button size="sm" variant="outline"><Plus data-icon="inline-start" />Add filter</Button>
@@ -156,7 +156,7 @@ function App() {
 
         {/* Button group */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">07 · Button group</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">07 · Button group</p>
           <div className="flex flex-col gap-5">
             <Row label="default">
               <ButtonGroup>

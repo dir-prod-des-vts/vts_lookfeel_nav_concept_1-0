@@ -451,7 +451,7 @@ function FileRail({ onSelectDoc, onNewFromTemplate, onNewDoc, activeDocId, colla
                 )}>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm truncate">{doc.name}</p>
-                  <p className={cn("text-[11px] mt-0.5", activeDocId === doc.id ? "text-primary/70" : "text-muted-foreground")}>{doc.modified}</p>
+                  <p className={cn("text-xxs mt-0.5", activeDocId === doc.id ? "text-primary/70" : "text-muted-foreground")}>{doc.modified}</p>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -1001,14 +1001,14 @@ export function DocumentAgentPage({ className, isDark = false, onToggleDark }: {
             <span className="text-sm font-medium text-foreground truncate">
               {activeDoc ? activeDoc.title : "No document open"}
             </span>
-            {activeDoc && <Badge variant="secondary" className="text-[10px] h-4 px-1.5 shrink-0">Draft</Badge>}
+            {activeDoc && <Badge variant="secondary" className="text-xxs h-4 px-1.5 shrink-0">Draft</Badge>}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {activeDoc && (<>
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-1.5 h-7" />}>
                   <Download className="h-3.5 w-3.5" />Export
-                  <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                  <ChevronDown />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
                   <DropdownMenuItem className="gap-2 text-sm"><FileText className="h-3.5 w-3.5" />Download as Word</DropdownMenuItem>

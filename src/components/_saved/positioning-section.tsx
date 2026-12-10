@@ -17,15 +17,15 @@ import { cn } from "@/lib/utils"
 function SectionHeader({ kicker, title, description }: { kicker: string; title: string; description?: string }) {
   return (
     <div className="mb-10">
-      <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-3.5">{kicker}</p>
-      <h2 className="text-[28px] font-semibold tracking-[-0.015em] leading-[1.2] text-foreground mb-3">{title}</h2>
-      {description && <p className="text-[16px] text-muted-foreground leading-relaxed max-w-[680px]">{description}</p>}
+      <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-3.5">{kicker}</p>
+      <h2 className="text-3xl font-semibold tracking-[-0.015em] leading-[1.2] text-foreground mb-3">{title}</h2>
+      {description && <p className="text-base text-muted-foreground leading-relaxed max-w-[680px]">{description}</p>}
     </div>
   )
 }
 
 export function PositioningSection({ isDark }: { isDark: boolean }) {
-  const axisLabel = "text-[13px] font-semibold tracking-tight text-primary flex items-center justify-center text-center"
+  const axisLabel = "text-xs font-semibold tracking-tight text-primary flex items-center justify-center text-center"
   const chipSub = isDark ? "rgba(200,200,215,0.9)" : "rgba(220,220,232,0.95)"
   const dots: { left: string; bottom: string; color: string; name: string; sub: string }[] = [
     { left: "13%", bottom: "13%", color: "#3ecf8e", name: "Ramp",   sub: "Corporate cards & spend" },
@@ -66,7 +66,7 @@ export function PositioningSection({ isDark }: { isDark: boolean }) {
             mq.addEventListener("change", (e) => apply(e.matches))
           }}
         >
-          <div style={{ gridColumn: 2, gridRow: 1 }} className={cn(axisLabel, "pb-3 text-[11px] sm:text-[13px] sm:pb-4")}>↑ Competitive Advantage: Harder to Copy</div>
+          <div style={{ gridColumn: 2, gridRow: 1 }} className={cn(axisLabel, "pb-3 text-xxs sm:text-xs sm:pb-4")}>↑ Competitive Advantage: Harder to Copy</div>
           <div style={{ gridColumn: 1, gridRow: 2, writingMode: "vertical-rl", transform: "rotate(180deg)", overflow: "hidden" }} className={cn(axisLabel, "hidden sm:flex")}>Broad, Horizontal Fit</div>
           <div style={{ gridColumn: 2, gridRow: 2 }} className="relative rounded-2xl border border-border bg-card overflow-visible min-h-[280px] sm:min-h-[420px] lg:min-h-[500px]" ref={(el) => {
             if (!el) return
@@ -80,41 +80,41 @@ export function PositioningSection({ isDark }: { isDark: boolean }) {
             <div className="absolute top-1/2 left-0 right-0 border-t border-dashed border-border z-10" />
             <div className="absolute left-1/2 top-0 bottom-0 border-l border-dashed border-border z-10" />
             <div className="absolute top-3 left-3 sm:top-5 sm:left-5 flex flex-col gap-0.5 sm:gap-1 z-10 max-w-[90px] sm:max-w-[160px]">
-              <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-foreground/70">Portable Advantage</span>
-              <span className="hidden sm:block text-[11.5px] italic text-muted-foreground/75">One capability, valuable in every industry</span>
+              <span className="text-xxs sm:text-xxs font-bold uppercase tracking-[0.06em] text-foreground/70">Portable Advantage</span>
+              <span className="hidden sm:block text-xs italic text-muted-foreground/75">One capability, valuable in every industry</span>
             </div>
             <div className="absolute top-3 right-3 sm:top-5 sm:right-5 flex flex-col gap-0.5 sm:gap-1 items-end z-10 max-w-[90px] sm:max-w-[160px]">
-              <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-primary">Defensible Moat</span>
-              <span className="hidden sm:block text-[11.5px] italic text-muted-foreground/75 text-right">Undisputed authority in a single domain</span>
+              <span className="text-xxs sm:text-xxs font-bold uppercase tracking-[0.06em] text-primary">Defensible Moat</span>
+              <span className="hidden sm:block text-xs italic text-muted-foreground/75 text-right">Undisputed authority in a single domain</span>
             </div>
             <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 flex flex-col gap-0.5 sm:gap-1 z-10 max-w-[90px] sm:max-w-[160px]">
-              <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-foreground/70">Commodity Efficiency</span>
-              <span className="hidden sm:block text-[11.5px] italic text-muted-foreground/75">Same job, done cheaper, everywhere</span>
+              <span className="text-xxs sm:text-xxs font-bold uppercase tracking-[0.06em] text-foreground/70">Commodity Efficiency</span>
+              <span className="hidden sm:block text-xs italic text-muted-foreground/75">Same job, done cheaper, everywhere</span>
             </div>
             <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-5 flex flex-col gap-0.5 sm:gap-1 items-end z-10 max-w-[90px] sm:max-w-[160px]">
-              <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-foreground/70">Niche Workhorse</span>
-              <span className="hidden sm:block text-[11.5px] italic text-muted-foreground/75 text-right">Purpose-built efficiency for one workflow</span>
+              <span className="text-xxs sm:text-xxs font-bold uppercase tracking-[0.06em] text-foreground/70">Niche Workhorse</span>
+              <span className="hidden sm:block text-xs italic text-muted-foreground/75 text-right">Purpose-built efficiency for one workflow</span>
             </div>
             {dots.map((d) => (
               <div key={d.name} className="absolute z-20 flex flex-col-reverse items-center gap-1.5 sm:gap-2" style={{ left: d.left, bottom: d.bottom, transform: "translate(-50%, 50%)" }}>
                 <div className="rounded-full shrink-0" style={{ width: 12, height: 12, background: d.color, boxShadow: "0 0 0 2px rgba(0,0,0,0.25), 0 0 0 1px rgba(255,255,255,0.2)" }} />
                 <div className="flex flex-col items-center gap-0.5 px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[rgba(14,14,20,0.75)] backdrop-blur-md whitespace-nowrap shadow-[0_8px_20px_-8px_rgba(0,0,0,0.5)]">
-                  <span className="text-[11px] sm:text-[13px] font-semibold text-[#f0f0f4] leading-none">{d.name}</span>
-                  <span className="hidden sm:block text-[11px] leading-none" style={{ color: chipSub }}>{d.sub}</span>
+                  <span className="text-xxs sm:text-xs font-semibold text-[#f0f0f4] leading-none">{d.name}</span>
+                  <span className="hidden sm:block text-xxs leading-none" style={{ color: chipSub }}>{d.sub}</span>
                 </div>
               </div>
             ))}
             <div className="absolute z-30 flex flex-col-reverse items-center gap-1.5 sm:gap-2" style={{ left: "86%", bottom: "82%", transform: "translate(-50%, 50%)" }}>
               <div className="rounded-full shrink-0" style={{ width: 20, height: 20, background: "#684dff", animation: "vts-beacon 1.8s ease-out infinite", boxShadow: "0 0 0 2px rgba(0,0,0,0.3)" }} />
               <div className={cn("flex flex-col items-center gap-0.5 px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[rgba(14,14,20,0.75)] backdrop-blur-md whitespace-nowrap", "shadow-[0_0_0_1px_rgba(104,77,255,0.6),0_8px_20px_-8px_rgba(0,0,0,0.5)]")}>
-                <div className="sm:hidden text-[11px] font-bold text-primary leading-none">VTS</div>
+                <div className="sm:hidden text-xxs font-bold text-primary leading-none">VTS</div>
                 <div className="hidden sm:block">{vtsSvg}</div>
-                <span className="hidden sm:block text-[11px] leading-none" style={{ color: chipSub }}>CRE AI platform</span>
+                <span className="hidden sm:block text-xxs leading-none" style={{ color: chipSub }}>CRE AI platform</span>
               </div>
             </div>
           </div>
           <div style={{ gridColumn: 3, gridRow: 2, writingMode: "vertical-rl", overflow: "hidden" }} className={cn(axisLabel, "hidden sm:flex")}>Deep, Vertical Fit</div>
-          <div style={{ gridColumn: 2, gridRow: 3 }} className={cn(axisLabel, "pt-3 text-[11px] sm:text-[13px] sm:pt-4")}>Cost & Time Savings: Easy to Copy ↓</div>
+          <div style={{ gridColumn: 2, gridRow: 3 }} className={cn(axisLabel, "pt-3 text-xxs sm:text-xs sm:pt-4")}>Cost & Time Savings: Easy to Copy ↓</div>
         </div>
       </div>
     </section>

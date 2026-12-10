@@ -58,7 +58,7 @@ function AgentCardShell({ agent, lastRun, manageLabel, kpis, className, children
             <AvatarFallback className="bg-primary/15 text-primary"><AgentIcon className="h-4 w-4" /></AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">VTS agents</p>
+            <p className="mb-1 eyebrow text-xs text-muted-foreground">VTS agents</p>
             <h2 className="text-xl font-semibold leading-tight text-foreground">{agent}</h2>
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -76,7 +76,7 @@ function AgentCardShell({ agent, lastRun, manageLabel, kpis, className, children
       <div className="flex flex-wrap divide-x divide-border/60 overflow-hidden rounded-lg border border-border">
         {kpis.map(k => (
           <div key={k.label} className="min-w-36 flex-1 px-5 py-3">
-            <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{k.label}</p>
+            <p className="mb-1 eyebrow text-xs text-muted-foreground">{k.label}</p>
             <p className="text-xl font-medium tabular-nums text-foreground">{k.value}</p>
             {k.sub && <p className="mt-1 truncate text-xs text-muted-foreground">{k.sub}</p>}
           </div>

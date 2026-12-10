@@ -48,7 +48,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
     <>
       {/* Appearance */}
       <div className="px-3 py-2.5 border-b border-border">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-2">Appearance</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Appearance</p>
         <div className="flex gap-2 mb-2">
           <Button variant={isDark ? "ghost" : "default"} size="sm" className="flex-1 gap-1.5"
             onClick={() => { if (isDark) { onToggleDark?.(); onClose?.() } }}>
@@ -68,7 +68,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
       </div>
       {/* Agents */}
       <div className="px-3 py-2.5 border-b border-border">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-2">Agent placements</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Agent placements</p>
         <div className="flex flex-col gap-1">
           {AGENTS_VIEWS.map(({ id, label }) => (
             <div key={id}
@@ -83,7 +83,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
       </div>
       {/* AI chat pattern */}
       <div className="px-3 py-2.5 border-b border-border">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-2">AI chat pattern</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-2">AI chat pattern</p>
         <div className="flex flex-col gap-1">
           {CHAT_PATTERNS.map(({ id, label, active }) => (
             <div key={id}
@@ -97,7 +97,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
               </span>
               {active
                 ? <span className={`h-2 w-2 rounded-full transition-colors ${pattern === id ? "bg-primary" : "bg-muted-foreground/25"}`} />
-                : <Badge variant="secondary" className="text-[10px] h-4 px-1.5">Coming soon</Badge>
+                : <Badge variant="secondary" className="text-xxs h-4 px-1.5">Coming soon</Badge>
               }
             </div>
           ))}
@@ -105,7 +105,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
       </div>
       {/* Agents */}
       <div className="px-3 py-2.5 border-b border-border">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-2">Agents</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Agents</p>
         <div className="flex flex-col gap-0.5">
           {AGENT_LINKS.map(link => (
             <button key={link.hash} onClick={() => navigate(link.hash)}
@@ -118,7 +118,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
       </div>
       {/* Documentation */}
       <div className="px-3 py-2.5">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-2">Documentation</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Documentation</p>
         <div className="flex flex-col gap-0.5">
           {DOC_LINKS.map(link => (
             <button key={link.hash} onClick={() => navigate(link.hash)}

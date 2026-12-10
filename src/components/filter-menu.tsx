@@ -239,7 +239,7 @@ export function FilterMenu({ className }: { className?: string }) {
           >
             {label}
             {selected.length > 1 && (
-              <Badge className="size-4 justify-center rounded-full p-0 text-[10px] leading-none">
+              <Badge className="size-4 justify-center rounded-full p-0 text-xxs leading-none">
                 {selected.length}
               </Badge>
             )}
@@ -492,7 +492,7 @@ export function FilterMenu({ className }: { className?: string }) {
               <ListFilter data-icon="inline-start" className="size-4" />
               Filters
               {activeFieldIds.length > 0 && (
-                <Badge className="size-4 justify-center rounded-full p-0 text-[10px] leading-none">
+                <Badge className="size-4 justify-center rounded-full p-0 text-xxs leading-none">
                   {activeFieldIds.length}
                 </Badge>
               )}
@@ -536,7 +536,7 @@ export function FilterMenu({ className }: { className?: string }) {
               <ListFilter data-icon="inline-start" className="size-4" />
               Filters
               {activeFieldIds.length > 0 && (
-                <Badge className="size-4 justify-center rounded-full p-0 text-[10px] leading-none">
+                <Badge className="size-4 justify-center rounded-full p-0 text-xxs leading-none">
                   {activeFieldIds.length}
                 </Badge>
               )}

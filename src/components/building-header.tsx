@@ -69,7 +69,7 @@ function BuildingHeader({ image, name, pageName, address, city, badges, actions,
             )}
             <div className={cn("flex-1 flex flex-col", (city || address) ? "justify-between" : "justify-center")}>
               {city && (
-                <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                <p className="eyebrow text-xs text-muted-foreground">
                   {city}
                 </p>
               )}

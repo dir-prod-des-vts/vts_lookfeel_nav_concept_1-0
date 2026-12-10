@@ -98,7 +98,7 @@ export function StatusBadge({ status, onChange }: { status: DealStatus; onChange
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button variant="outline" className={cn("gap-1.5", cfg.cls)} />}>
         {cfg.label}
-        <ChevronDown className="h-3 w-3 opacity-60" />
+        <ChevronDown />
       </PopoverTrigger>
       <PopoverContent className="w-40 p-1" align="start">
         {options.map(opt => {
@@ -212,7 +212,7 @@ function FinancialBar({ deal, stageIdx, onShowTasks }: { deal: Deal; stageIdx: n
           <PopoverContent side="bottom" align="start" className="w-96 p-0 overflow-hidden bg-sidebar-accent border-0 shadow-xl">
             <div className="p-5">
               <div className="mb-4">
-                <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/70 mb-1">VTS agents</p>
+                <p className="eyebrow text-xs text-sidebar-foreground/70 mb-1">VTS agents</p>
                 <div className="flex items-baseline gap-3">
                   <p className="text-lg font-semibold text-sidebar-foreground">Deal health</p>
                   <span className={cn("text-lg font-semibold", health.textCls)}>{health.label}</span>
@@ -222,7 +222,7 @@ function FinancialBar({ deal, stageIdx, onShowTasks }: { deal: Deal; stageIdx: n
                 <HeartPulse className="h-4 w-4 shrink-0 text-sidebar-primary mt-0.5" />
                 <p className="text-sm leading-snug text-sidebar-foreground/80">{health.summary}</p>
               </div>
-              <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/50 mb-2">Signals</p>
+              <p className="eyebrow text-xs text-sidebar-foreground/50 mb-2">Signals</p>
               <div className="flex flex-col gap-2.5 mb-4">
                 {health.signals.map((s, i) => (
                   <div key={i} className="flex items-start gap-2 text-sm text-sidebar-foreground/80 leading-snug">
@@ -286,7 +286,7 @@ export function DealHealthPopover({
       <PopoverContent side="bottom" align="start" className="w-96 p-0 overflow-hidden bg-sidebar-accent border-0 shadow-xl">
         <div className="p-5">
           <div className="mb-4">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/70 mb-1">VTS agents</p>
+            <p className="eyebrow text-xs text-sidebar-foreground/70 mb-1">VTS agents</p>
             <div className="flex items-baseline gap-3">
               <p className="text-lg font-semibold text-sidebar-foreground">Deal health</p>
               <span className={cn("text-lg font-semibold", health.textCls)}>{health.label}</span>
@@ -296,7 +296,7 @@ export function DealHealthPopover({
             <HeartPulse className="h-4 w-4 shrink-0 text-sidebar-primary mt-0.5" />
             <p className="text-sm leading-snug text-sidebar-foreground/80">{health.summary}</p>
           </div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/50 mb-2">Signals</p>
+          <p className="eyebrow text-xs text-sidebar-foreground/50 mb-2">Signals</p>
           <div className="flex flex-col gap-2.5 mb-4">
             {health.signals.map((s, i) => (
               <div key={i} className="flex items-start gap-2 text-sm text-sidebar-foreground/80 leading-snug">
@@ -581,7 +581,7 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
             {compare?.onCheck && !compare.isBaseline && (
               <Checkbox checked={Boolean(compare.checked)} onCheckedChange={c => compare.onCheck?.(Boolean(c))} aria-label={`Compare ${round.label}`} className="size-3.5" />
             )}
-            <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide", cfg.pill)}>
+            <span className={cn("text-xxs font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide", cfg.pill)}>
               {cfg.pillText}
             </span>
           </span>
@@ -590,7 +590,7 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
         <p className="text-sm font-semibold text-foreground leading-tight">{round.label}</p>
         <div className="flex items-end justify-between gap-1">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{METRIC_LABELS[metric]}</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">{METRIC_LABELS[metric]}</p>
             <p className="text-2xl font-bold text-foreground tabular-nums">{fmtMetric(value, metric)}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{unitLabel} · {termLabel}</p>
           </div>
@@ -602,7 +602,7 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
           {headVar && (
             <div className="pb-0.5 text-right">
               <VarianceText v={headVar} className="text-sm font-bold" />
-              {compare?.baseLabel && <p className="max-w-24 truncate text-[10px] text-muted-foreground">vs {compare.baseLabel}</p>}
+              {compare?.baseLabel && <p className="max-w-24 truncate text-xxs text-muted-foreground">vs {compare.baseLabel}</p>}
             </div>
           )}
         </div>
@@ -647,7 +647,7 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
                   {line.value}
                 </span>
                 {showVariance && (
-                  <span className="w-12 shrink-0 whitespace-nowrap text-right text-[11px]"><VarianceText v={lineVar} /></span>
+                  <span className="w-12 shrink-0 whitespace-nowrap text-right text-xxs"><VarianceText v={lineVar} /></span>
                 )}
               </div>
               {line.dividerAbove === "single" && i === lines.length - 1 && (
@@ -941,7 +941,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             />} />}>
               <Plus className="h-3.5 w-3.5" />
               {selectedRefs.size > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                <span className="absolute -right-1.5 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-primary text-xxs font-bold text-primary-foreground">
                   {selectedRefs.size}
                 </span>
               )}
@@ -959,7 +959,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             </div>
             {REF_GROUPS.map(group => (
               <div key={group} className="mb-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">{group}</p>
+                <p className="text-xxs font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">{group}</p>
                 {REFERENCE_POOL.filter(r => r.group === group).map(ref => (
                   <label key={ref.id} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted cursor-pointer text-sm">
                     <Checkbox
@@ -974,7 +974,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             ))}
             {pulled.length > 0 && (
               <div className="mb-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">Other deals</p>
+                <p className="text-xxs font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">Other deals</p>
                 {pulled.map(d => (
                   <label key={d.key} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted cursor-pointer text-sm">
                     <Checkbox checked={selectedRefs.has(d.key)} onCheckedChange={() => toggleRef(d.key)} className="size-3.5" />
@@ -993,7 +993,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             <TooltipTrigger render={<PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Choose proposals to show"
               className={cn("relative", ICON_BTN_CLS, picked.size > 0 && "bg-primary/10")} />} />}>
               <Eye className="h-3.5 w-3.5" />
-              <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xxs font-bold text-primary-foreground">
                 {visible.length}
               </span>
             </TooltipTrigger>
@@ -1169,7 +1169,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                       return (
                         <TableHead key={c.key} className="text-right whitespace-nowrap py-4">
                           <div className="font-semibold text-foreground">{r.label}</div>
-                          <div className={cn("text-[10px] font-medium", textCls)}>{c === baselineCard ? "Baseline" : cfg.pillText}</div>
+                          <div className={cn("text-xxs font-medium", textCls)}>{c === baselineCard ? "Baseline" : cfg.pillText}</div>
                           <Button variant="link" size="sm" className="h-auto px-0 pt-1" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
                         </TableHead>
                       )
@@ -1186,7 +1186,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                       return (
                         <TableCell key={c.key} className="text-right tabular-nums whitespace-nowrap font-semibold text-foreground">
                           {fmtMetric(value, metric)}
-                          <div className="text-[11px] font-medium"><VarianceText v={v} /></div>
+                          <div className="text-xxs font-medium"><VarianceText v={v} /></div>
                         </TableCell>
                       )
                     })}
@@ -1211,7 +1211,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                               isNcf && "text-success font-bold"
                             )}>
                               {line?.prefix}{line?.value}
-                              {v && <div className="text-[11px] font-medium"><VarianceText v={v} /></div>}
+                              {v && <div className="text-xxs font-medium"><VarianceText v={v} /></div>}
                             </TableCell>
                           )
                         })}
@@ -1366,7 +1366,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
                 <div className="flex items-center gap-2 px-0.5 pb-1">
                   <span className={cn("text-sm font-semibold", isCurrent ? "text-foreground" : "text-muted-foreground")}>{s}</span>
                   {isCurrent && (
-                    <span className="text-[10px] font-medium bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">Current</span>
+                    <span className="text-xxs font-medium bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">Current</span>
                   )}
                 </div>
                 {filtered.map(task => {
@@ -1534,7 +1534,7 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
                   <p className="text-sm font-medium text-foreground truncate">{doc.name}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{doc.date}</p>
                 </div>
-                <Badge variant="outline" className={cn("text-[10px] shrink-0 border", DOC_TYPE_STYLE[doc.type] ?? "")}>{type}</Badge>
+                <Badge variant="outline" className={cn("text-xxs shrink-0 border", DOC_TYPE_STYLE[doc.type] ?? "")}>{type}</Badge>
                 <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
                   <Download className="h-3.5 w-3.5" />
                 </Button>
@@ -2905,7 +2905,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                     ].map(({ value, label, badge, badgeCls }) => (
                       <TabsTrigger key={value} value={value}>
                         {label}
-                        {badge ? <span className={cn("ml-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-[10px] font-bold", badgeCls ?? "bg-destructive text-primary-foreground")}>{badge}</span> : null}
+                        {badge ? <span className={cn("ml-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-xxs font-bold", badgeCls ?? "bg-destructive text-primary-foreground")}>{badge}</span> : null}
                       </TabsTrigger>
                     ))}
                   </TabsList>

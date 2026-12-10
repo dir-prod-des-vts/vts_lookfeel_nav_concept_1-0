@@ -298,7 +298,7 @@ export const DEFAULT_VIEW_OPTIONS = new Set([
 type ViewType = "Condensed" | "Standard" | "Expanded"
 
 const VIEW_CONFIG: Record<ViewType, { minHeight: number; padding: string; nameCls: string; metaCls: string }> = {
-  Condensed: { minHeight: 48,  padding: "4px 8px",   nameCls: "text-xs",   metaCls: "text-[10px]" },
+  Condensed: { minHeight: 48,  padding: "4px 8px",   nameCls: "text-xs",   metaCls: "text-xxs" },
   Standard:  { minHeight: 84,  padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
   Expanded:  { minHeight: 120, padding: "14px 16px", nameCls: "text-base", metaCls: "text-sm" },
 }
@@ -668,7 +668,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                   }} />
                   <div className="flex flex-col leading-none gap-1 text-left">
                     <span className={cn("text-xs font-medium whitespace-nowrap", isActive ? "text-primary" : "text-foreground")}>{label}</span>
-                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">{pct}% · {sf > 0 ? `${Math.round(sf / 1000)}K sf` : "—"}</span>
+                    <span className="text-xxs text-muted-foreground whitespace-nowrap">{pct}% · {sf > 0 ? `${Math.round(sf / 1000)}K sf` : "—"}</span>
                   </div>
                 </Button>
               )
@@ -698,7 +698,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                 }} />
                 <div className="flex flex-col leading-none gap-1 text-left">
                   <span className={cn("text-xs font-medium whitespace-nowrap", isActive ? "text-primary" : "text-foreground")}>{label}</span>
-                  <span className="text-[10px] text-muted-foreground whitespace-nowrap">{pct}% · {sf > 0 ? `${Math.round(sf / 1000)}K sf` : "—"}</span>
+                  <span className="text-xxs text-muted-foreground whitespace-nowrap">{pct}% · {sf > 0 ? `${Math.round(sf / 1000)}K sf` : "—"}</span>
                 </div>
               </Button>
             )
@@ -785,7 +785,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                                 <div className="flex items-center gap-1 min-w-0">
                                   <p className={cn("font-semibold truncate", cfg.nameCls)}>{space.suite}</p>
                                   {spaceCircles.map((ci, i) => (
-                                    <span key={i} className={cn("size-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 text-primary-foreground", ci.color === "blue" ? "bg-primary" : "bg-chart-1")}>{ci.n}</span>
+                                    <span key={i} className={cn("size-4 rounded-full flex items-center justify-center text-xxs font-bold shrink-0 text-primary-foreground", ci.color === "blue" ? "bg-primary" : "bg-chart-1")}>{ci.n}</span>
                                   ))}
                                   <span className="ml-1.5 mt-1 opacity-0 group-hover/space:opacity-100 transition-opacity duration-150 pointer-events-none group-hover/space:pointer-events-auto shrink-0 flex items-center">
                                     <AgentBtn label={spaceLabel} entity="Space" className="!size-5" />
@@ -804,7 +804,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                                 <div className="flex items-center gap-1 min-w-0">
                                   <p className={cn("font-semibold leading-tight truncate", cfg.nameCls)}>{space.tenant}</p>
                                   {spaceCircles.map((ci, i) => (
-                                    <span key={i} className={cn("size-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 text-primary-foreground", ci.color === "blue" ? "bg-primary" : "bg-chart-1")}>{ci.n}</span>
+                                    <span key={i} className={cn("size-4 rounded-full flex items-center justify-center text-xxs font-bold shrink-0 text-primary-foreground", ci.color === "blue" ? "bg-primary" : "bg-chart-1")}>{ci.n}</span>
                                   ))}
                                   <span className="ml-1.5 mt-1 opacity-0 group-hover/space:opacity-100 transition-opacity duration-150 pointer-events-none group-hover/space:pointer-events-auto shrink-0 flex items-center">
                                     <AgentBtn label={spaceLabel} entity="Space" className="!size-5" />
@@ -893,7 +893,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                               <div className={cn("flex flex-col gap-0.5", cfg.metaCls)}>
                                 {open.map((item, i) => (
                                   <div key={`${item.holder}-${item.optionType}`} className="flex items-center gap-1 text-primary-foreground">
-                                    <span className="size-3.5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 text-primary-foreground bg-primary">{i + 1}</span>
+                                    <span className="size-3.5 rounded-full flex items-center justify-center text-xxs font-bold shrink-0 text-primary-foreground bg-primary">{i + 1}</span>
                                     <span className="truncate">{item.holder}</span>
                                     <span className="text-primary-foreground/60 shrink-0">· {item.optionType}</span>
                                   </div>

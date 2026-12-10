@@ -289,7 +289,7 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
           <FileText className="h-6 w-6 sm:h-7 sm:w-7" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">{deal.tenant}</p>
+          <p className="eyebrow text-xs text-muted-foreground">{deal.tenant}</p>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight">{editing ? `Edit ${round!.label}` : "Add proposal"}</h1>
         </div>
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Close and go back" onClick={onClose}><X /></Button>

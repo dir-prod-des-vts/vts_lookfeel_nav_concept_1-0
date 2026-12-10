@@ -67,7 +67,7 @@ const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
           </div>
           {/* Bar */}
           <Progress value={occupiedPct} className="h-2" />
-          <div className="flex justify-between mt-1.5 text-[10px] text-muted-foreground tabular-nums">
+          <div className="flex justify-between mt-1.5 text-xxs text-muted-foreground tabular-nums">
             <span>{fmt(occupiedSf)} sf occupied</span>
             <span>{fmt(vacantSf)} sf vacant</span>
           </div>
@@ -88,7 +88,7 @@ const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
                   )} />
                   <span className="text-xs font-medium text-foreground truncate">{e.tenant}</span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                <div className="flex items-center gap-2 shrink-0 text-xxs text-muted-foreground tabular-nums">
                   <span>{fmt(e.sf)} sf</span>
                   <span className="text-foreground/60">{e.date}</span>
                   <AgentBtn entity="Tenant" label={`Research ${e.tenant} ${e.type === "move-in" ? "move-in" : "move-out"} and surface next steps`} onClick={e => e.stopPropagation()} />
@@ -107,10 +107,10 @@ const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
             {vacantSpaces.map((v, i) => (
               <div key={i} className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-foreground truncate">{v.space}</span>
-                <div className="flex items-center gap-2 shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                <div className="flex items-center gap-2 shrink-0 text-xxs text-muted-foreground tabular-nums">
                   <span>{fmt(v.sf)} sf</span>
                   <span className={cn(
-                    "text-[10px] font-medium",
+                    "text-xxs font-medium",
                     v.daysVacant > 180 ? "text-destructive" : v.daysVacant > 90 ? "text-warning" : "text-muted-foreground"
                   )}>{v.daysVacant} d</span>
                   <AgentBtn entity="Space" label={`Find prospects and leasing strategy for ${v.space}`} onClick={e => e.stopPropagation()} />
@@ -130,12 +130,12 @@ const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
               <div key={i} className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-xs font-medium text-foreground truncate block">{e.tenant}</span>
-                  <span className="text-[10px] text-muted-foreground">{e.space}</span>
+                  <span className="text-xxs text-muted-foreground">{e.space}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <div className="text-right">
-                    <span className="text-[11px] font-medium text-foreground block">{e.date}</span>
-                    <span className="text-[10px] text-muted-foreground tabular-nums">{fmt(e.sf)} sf</span>
+                    <span className="text-xxs font-medium text-foreground block">{e.date}</span>
+                    <span className="text-xxs text-muted-foreground tabular-nums">{fmt(e.sf)} sf</span>
                   </div>
                   <AgentBtn entity="Lease" label={`Analyze ${e.tenant} expiration and recommend renewal strategy`} onClick={e => e.stopPropagation()} />
                 </div>

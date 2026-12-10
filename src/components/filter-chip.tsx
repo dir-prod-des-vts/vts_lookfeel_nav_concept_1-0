@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { cn, TOGGLE_INACTIVE, TOGGLE_HOVER } from "@/lib/utils"
-import { FilterMenu, type FilterMenuData, type FilterMenuValue } from "@/components/blocks/filter-menu"
+import { FilterMenu, type FilterMenuData, type FilterMenuSavedView, type FilterMenuSort, type FilterMenuValue } from "@/components/blocks/filter-menu"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -52,7 +52,7 @@ export function FilterChip({ filter, selected, onToggle, onClear, onSelectAll, t
       />}>
         {filter.label}
         {isActive && (
-          <Badge className="size-4 rounded-full p-0 flex items-center justify-center text-[10px]">
+          <Badge className="size-4 rounded-full p-0 flex items-center justify-center text-xxs">
             {selected.length}
           </Badge>
         )}
@@ -137,6 +137,16 @@ interface FilterBarProps {
   /** Keyword search shown as the first field. Pass both to turn it on. */
   search?: string
   onSearchChange?: (value: string) => void
+  /** Saved views, with the active one. Pass `onSelectView` to turn the menu on. */
+  views?: FilterMenuSavedView[]
+  activeViewId?: string
+  onSelectView?: (id: string) => void
+  onCreateView?: (name: string) => void
+  onRenameView?: (id: string, name: string) => void
+  onDeleteView?: (id: string) => void
+  onSetDefaultView?: (id: string) => void
+  /** Adds a Sort menu. */
+  sort?: FilterMenuSort
 }
 
 export function FilterBar({
@@ -148,6 +158,14 @@ export function FilterBar({
   className,
   search,
   onSearchChange,
+  views,
+  activeViewId,
+  onSelectView,
+  onCreateView,
+  onRenameView,
+  onDeleteView,
+  onSetDefaultView,
+  sort,
 }: FilterBarProps) {
   const hasSearch = onSearchChange !== undefined
   const data = React.useMemo<FilterMenuData>(
@@ -166,9 +184,9 @@ export function FilterBar({
           ],
         },
       ],
-      savedViews: [],
+      savedViews: views ?? [],
     }),
-    [filters, hasSearch],
+    [filters, hasSearch, views],
   )
   const value = React.useMemo<FilterMenuValue>(
     () => ({
@@ -204,7 +222,19 @@ export function FilterBar({
 
   return (
     <div className={cn("@container min-w-0 flex-1 *:min-w-0 *:flex-1", className)}>
-      <FilterMenu data={data} value={value} onValueChange={handleValueChange} pinnedFields={pinnedFields} />
+      <FilterMenu
+        data={data}
+        value={value}
+        onValueChange={handleValueChange}
+        pinnedFields={pinnedFields}
+        activeViewId={activeViewId}
+        onSelectView={onSelectView}
+        onCreateView={onCreateView ? name => onCreateView(name) : undefined}
+        onRenameView={onRenameView}
+        onDeleteView={onDeleteView}
+        onSetDefaultView={onSetDefaultView}
+        sort={sort}
+      />
     </div>
   )
 }
@@ -231,7 +261,7 @@ export function MobileFilterSheet({
         <SlidersHorizontal className="h-3.5 w-3.5" />
         Filters
         {hasAny && (
-          <Badge className="size-4 rounded-full p-0 flex items-center justify-center text-[10px]">{activeCount}</Badge>
+          <Badge className="size-4 rounded-full p-0 flex items-center justify-center text-xxs">{activeCount}</Badge>
         )}
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[80vh] rounded-t-2xl flex flex-col overflow-hidden">

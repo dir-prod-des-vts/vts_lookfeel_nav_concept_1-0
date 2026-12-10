@@ -7,7 +7,7 @@ import { AspectRatio } from "@/components/ui/aspect-ratio"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex-1">{children}</div>
     </div>
   )
@@ -32,7 +32,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Aspect ratio</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Constrains content to a fixed aspect ratio using a CSS custom property. Accepts any numeric ratio.
@@ -47,7 +47,7 @@ function App() {
 
         {/* 16:9 */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · 16:9 widescreen</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · 16:9 widescreen</p>
           <Row label="ratio 1.778">
             <div className="max-w-2xl overflow-hidden rounded-xl border">
               <AspectRatio ratio={16 / 9}>
@@ -65,7 +65,7 @@ function App() {
 
         {/* 4:3 */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · 4:3 standard</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · 4:3 standard</p>
           <Row label="ratio 1.333">
             <div className="max-w-lg overflow-hidden rounded-xl border">
               <AspectRatio ratio={4 / 3}>
@@ -83,7 +83,7 @@ function App() {
 
         {/* 1:1 */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · 1:1 square</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · 1:1 square</p>
           <Row label="ratio 1">
             <div className="max-w-xs overflow-hidden rounded-xl border">
               <AspectRatio ratio={1}>
@@ -101,7 +101,7 @@ function App() {
 
         {/* 3:2 */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · 3:2 photo</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · 3:2 photo</p>
           <Row label="ratio 1.5">
             <div className="max-w-xl overflow-hidden rounded-xl border">
               <AspectRatio ratio={3 / 2}>
@@ -119,7 +119,7 @@ function App() {
 
         {/* Side-by-side comparison */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · All ratios side by side</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · All ratios side by side</p>
           <Row label="comparison">
             <div className="grid grid-cols-4 gap-4 max-w-3xl">
               {([
@@ -149,7 +149,7 @@ function App() {
 
         {/* With overlay content */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · With overlay content</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · With overlay content</p>
           <Row label="property card">
             <div className="max-w-sm overflow-hidden rounded-xl border bg-card">
               <AspectRatio ratio={16 / 9}>

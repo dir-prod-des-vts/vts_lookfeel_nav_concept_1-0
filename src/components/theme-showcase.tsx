@@ -75,14 +75,14 @@ const COLOR_SECTIONS = [
 ]
 
 const TYPE_SCALE = [
-  { role: "Display",  meta: "60px · 600 · −0.02em",        className: "text-[60px] font-semibold tracking-[-0.02em] leading-[1.08]",                               sample: "Built for how modern teams work" },
-  { role: "H1",       meta: "38px · 600 · −0.018em",       className: "text-[38px] font-semibold tracking-[-0.018em] leading-[1.2]",                               sample: "One workspace, every team" },
-  { role: "H2",       meta: "33px · 600 · −0.015em",       className: "text-[33px] font-semibold tracking-[-0.015em] leading-snug",                                sample: "Automate the busywork" },
+  { role: "Display",  meta: "60px · 600 · −0.02em",        className: "text-6xl font-semibold tracking-[-0.02em] leading-[1.08]",                               sample: "Built for how modern teams work" },
+  { role: "H1",       meta: "38px · 600 · −0.018em",       className: "text-4xl font-semibold tracking-[-0.018em] leading-[1.2]",                               sample: "One workspace, every team" },
+  { role: "H2",       meta: "33px · 600 · −0.015em",       className: "text-3xl font-semibold tracking-[-0.015em] leading-snug",                                sample: "Automate the busywork" },
   { role: "H3",       meta: "20px · 600",                   className: "text-xl font-semibold",                                                                     sample: "Recent agent runs" },
   { role: "Body",     meta: "16px · 400 · 1.6 lh",         className: "text-base text-muted-foreground leading-relaxed max-w-lg",                                  sample: "Standard paragraph and component copy. Geist's open counters and even spacing keep long-form reading comfortable at any surface color, light or dark." },
   { role: "Small",    meta: "14px · 400",                   className: "text-sm text-muted-foreground",                                                             sample: "Helper text, timestamps, and metadata labels." },
-  { role: "Eyebrow",  meta: "10px · 500 · uppercase",       className: "text-[10px] font-medium uppercase tracking-widest text-muted-foreground",                   sample: "VTS Agents · Lease risk · 2 min ago" },
-  { role: "Mono",     meta: "11.5px · 600 · mono",          className: "font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary",            sample: "03 · Typography" },
+  { role: "Eyebrow",  meta: "11px · 500 · 0.1em · .eyebrow text-xs",  className: "eyebrow text-xs text-muted-foreground",                   sample: "VTS Agents · Lease risk · 2 min ago" },
+  { role: "Mono",     meta: "11.5px · 600 · mono",          className: "font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary",            sample: "03 · Typography" },
 ]
 
 // --radius = 0.5rem (8px). Steps are computed multipliers of that base.
@@ -102,8 +102,8 @@ const RADIUS_STEPS = [
 function SectionHeader({ kicker, title, description }: { kicker: string; title: string; description?: string }) {
   return (
     <div className="mb-10">
-      <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-3.5">{kicker}</p>
-      <h2 className="text-[33px] font-semibold tracking-[-0.015em] text-foreground mb-3 leading-snug">{title}</h2>
+      <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-3.5">{kicker}</p>
+      <h2 className="text-3xl font-semibold tracking-[-0.015em] text-foreground mb-3 leading-snug">{title}</h2>
       {description && <p className="text-base text-muted-foreground leading-relaxed max-w-[680px]">{description}</p>}
     </div>
   )
@@ -115,8 +115,8 @@ function Swatch({ name, role, cssVar, description }: { name: string; role: strin
       <div className="h-16 bg-[var(--sw)]" style={{ "--sw": `var(${cssVar})` } as React.CSSProperties} />
       <div className="p-3 space-y-1">
         <p className="text-sm font-semibold text-foreground leading-none">{name}</p>
-        <p className="text-[10px] font-medium uppercase tracking-wide text-primary">{role}</p>
-        <p className="font-mono text-[11px] text-muted-foreground bg-muted rounded px-1.5 py-0.5 inline-block">{cssVar}</p>
+        <p className="text-xxs font-medium uppercase tracking-wide text-primary">{role}</p>
+        <p className="font-mono text-xxs text-muted-foreground bg-muted rounded px-1.5 py-0.5 inline-block">{cssVar}</p>
         <p className="text-xs text-muted-foreground leading-relaxed pt-0.5">{description}</p>
       </div>
     </div>
@@ -135,11 +135,11 @@ function TokenRow({ label, cssVar }: { label: string; cssVar: string }) {
       {isColor ? (
         <div className="size-6 rounded-md shrink-0 border border-border/50" style={{ background: `var(${cssVar})` }} />
       ) : (
-        <div className="size-6 shrink-0 flex items-center justify-center font-mono text-[10px] text-muted-foreground border border-border rounded-md">{value || "—"}</div>
+        <div className="size-6 shrink-0 flex items-center justify-center font-mono text-xxs text-muted-foreground border border-border rounded-md">{value || "—"}</div>
       )}
       <span className="font-mono text-xs text-foreground w-52 shrink-0">{label}</span>
-      <span className="font-mono text-[10px] text-muted-foreground/70 bg-muted rounded px-1.5 py-0.5 shrink-0">{cssVar}</span>
-      {isColor && <span className="font-mono text-[10px] text-muted-foreground ml-auto truncate max-w-56">{value}</span>}
+      <span className="font-mono text-xxs text-muted-foreground/70 bg-muted rounded px-1.5 py-0.5 shrink-0">{cssVar}</span>
+      {isColor && <span className="font-mono text-xxs text-muted-foreground ml-auto truncate max-w-56">{value}</span>}
     </div>
   )
 }
@@ -149,7 +149,7 @@ function MiniPanel({ mode }: { mode: "light" | "dark" }) {
   const dark = mode === "dark"
   return (
     <div className={cn(
-      "rounded-2xl overflow-hidden border border-border text-[11px]",
+      "rounded-2xl overflow-hidden border border-border text-xxs",
       dark ? "dark bg-background text-foreground" : "force-light bg-background text-foreground"
     )}>
       <div className="flex min-h-[260px]">
@@ -160,20 +160,20 @@ function MiniPanel({ mode }: { mode: "light" | "dark" }) {
             <span className="w-4 h-4 rounded bg-sidebar-primary/20 flex items-center justify-center shrink-0">
               <span className="w-2 h-2 rounded-sm bg-sidebar-primary block" />
             </span>
-            <span className="text-[11px] font-bold text-sidebar-foreground">VTS</span>
+            <span className="text-xxs font-bold text-sidebar-foreground">VTS</span>
           </div>
           {/* Building switcher */}
           <div className="px-2 py-2 border-b border-sidebar-foreground/80">
             <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-md bg-sidebar-accent">
               <span className="w-4 h-4 rounded bg-muted-foreground/20 shrink-0" />
-              <span className="text-[9px] font-medium text-sidebar-foreground leading-tight truncate">VTS Tower HQ</span>
+              <span className="text-xxs font-medium text-sidebar-foreground leading-tight truncate">VTS Tower HQ</span>
             </div>
           </div>
           {/* Nav items */}
           <div className="flex flex-col gap-0.5 px-2 py-2 flex-1">
             {[["Overview", true],["Stacking Plan",false],["Leases",false],["Deals",false],["VTS Agents",false]].map(([label, active]) => (
               <div key={String(label)} className={cn(
-                "flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[9px]",
+                "flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xxs",
                 active ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground/60"
               )}>
                 <span className={cn("w-1 h-1 rounded-full shrink-0", active ? "bg-sidebar-primary" : "bg-sidebar-foreground/25")} />
@@ -187,32 +187,32 @@ function MiniPanel({ mode }: { mode: "light" | "dark" }) {
           {/* Building header */}
           <div className="px-4 py-2.5 border-b border-border bg-card/70 backdrop-blur-md flex items-center justify-between">
             <div>
-              <p className="text-[9px] uppercase tracking-widest text-muted-foreground font-medium">Built 2017 · Office</p>
-              <p className="font-bold text-[13px] text-foreground leading-tight">VTS Tower Headquarters</p>
+              <p className="eyebrow text-xs text-muted-foreground">Built 2017 · Office</p>
+              <p className="font-bold text-xs text-foreground leading-tight">VTS Tower Headquarters</p>
             </div>
-            <span className="text-[9px] px-2 py-1 rounded-full font-semibold bg-primary text-primary-foreground">Ask VTS</span>
+            <span className="text-xxs px-2 py-1 rounded-full font-semibold bg-primary text-primary-foreground">Ask VTS</span>
           </div>
           {/* Stats row */}
           <div className="grid grid-cols-3 gap-px border-b border-border bg-border">
             {[["Avg NER","$74/sf","+9.4%","text-primary"],["Revenue at Risk","$234K/mo","−$18K","text-destructive"],["Pipeline","$89K/mo","+$12K","text-primary"]].map(([label,val,delta,color]) => (
               <div key={String(label)} className="px-3 py-2 bg-background">
-                <p className="text-[8px] uppercase text-muted-foreground mb-0.5">{label}</p>
-                <p className="font-bold text-[12px] text-foreground">{val}</p>
-                <p className={cn("text-[9px] font-medium", color)}>{delta}</p>
+                <p className="text-xxs uppercase text-muted-foreground mb-0.5">{label}</p>
+                <p className="font-bold text-xs text-foreground">{val}</p>
+                <p className={cn("text-xxs font-medium", color)}>{delta}</p>
               </div>
             ))}
           </div>
           {/* Content area */}
           <div className="flex-1 p-3">
             <div className="flex items-center justify-between mb-2">
-              <p className="font-semibold text-[11px] text-foreground">Critical Dates</p>
-              <span className="text-[9px] px-2 py-1 rounded border border-border bg-card text-muted-foreground">View all</span>
+              <p className="font-semibold text-xxs text-foreground">Critical Dates</p>
+              <span className="text-xxs px-2 py-1 rounded border border-border bg-card text-muted-foreground">View all</span>
             </div>
-            <table className="w-full text-[9.5px]">
+            <table className="w-full text-xxs">
               <thead>
                 <tr className="border-b border-border">
                   {["Tenant","Type","Date"].map(h => (
-                    <th key={h} className="text-left pb-1 font-semibold uppercase text-[8px] text-muted-foreground">{h}</th>
+                    <th key={h} className="text-left pb-1 font-semibold uppercase text-xxs text-muted-foreground">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -270,10 +270,10 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
           </Popover>
           <div />
         </div>
-        <h1 className="text-[60px] font-semibold tracking-[-0.02em] leading-[1.08] text-foreground mb-5 max-w-[780px]">
+        <h1 className="text-6xl font-semibold tracking-[-0.02em] leading-[1.08] text-foreground mb-5 max-w-[780px]">
           Designed for clarity.<br /><span className="text-primary">Built for speed.</span><br />Powered by agents.
         </h1>
-        <p className="text-[19px] text-muted-foreground leading-relaxed max-w-[640px]">
+        <p className="text-lg text-muted-foreground leading-relaxed max-w-[640px]">
           A foundation for VTS Reimagined, combining a refined indigo palette, Geist throughout, and consistent UI patterns. Built to make information clearer, actions easier to find, and AI and agents feel native to how CRE work gets done.
         </p>
       </div>
@@ -288,7 +288,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
         <div className="space-y-8">
           {COLOR_SECTIONS.map(section => (
             <div key={section.title}>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">{section.title}</p>
+              <p className="eyebrow text-xs text-muted-foreground mb-3">{section.title}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
                 {section.tokens.map(t => (
                   <Swatch key={t.var} name={t.name} role={t.role} cssVar={t.var} description={t.description} />
@@ -314,8 +314,8 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
             <div className="h-28 bg-gradient-body-light" />
             <div className="p-3 space-y-1">
               <p className="text-sm font-semibold text-foreground">Page Background: Light</p>
-              <p className="text-[10px] font-medium uppercase tracking-wide text-primary">Ambient / Body</p>
-              <p className="font-mono text-[10px] text-muted-foreground bg-muted rounded px-1.5 py-0.5 inline-block mb-1">body (light mode)</p>
+              <p className="text-xxs font-medium uppercase tracking-wide text-primary">Ambient / Body</p>
+              <p className="font-mono text-xxs text-muted-foreground bg-muted rounded px-1.5 py-0.5 inline-block mb-1">body (light mode)</p>
               <p className="text-xs text-muted-foreground leading-relaxed">Three layered radial gradients over a warm indigo base. Subtle warmth and a slight purple cast that never competes with content.</p>
             </div>
           </div>
@@ -324,8 +324,8 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
             <div className="h-28 bg-gradient-body-dark" />
             <div className="p-3 space-y-1">
               <p className="text-sm font-semibold text-foreground">Page Background: Dark</p>
-              <p className="text-[10px] font-medium uppercase tracking-wide text-primary">Ambient / Body</p>
-              <p className="font-mono text-[10px] text-muted-foreground bg-muted rounded px-1.5 py-0.5 inline-block mb-1">body (dark mode)</p>
+              <p className="text-xxs font-medium uppercase tracking-wide text-primary">Ambient / Body</p>
+              <p className="font-mono text-xxs text-muted-foreground bg-muted rounded px-1.5 py-0.5 inline-block mb-1">body (dark mode)</p>
               <p className="text-xs text-muted-foreground leading-relaxed">A lavender radial bloom (#CAC7FC at 30% opacity) over near-black. Connects dark surfaces back to the indigo palette without adding noise.</p>
             </div>
           </div>
@@ -346,7 +346,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
             <div key={row.role} className={cn("flex flex-col sm:flex-row sm:items-baseline gap-3 px-6 py-5", i > 0 && "border-t border-border")}>
               <div className="shrink-0 w-44">
                 <p className="text-xs font-semibold text-foreground">{row.role}</p>
-                <p className="text-[10px] font-mono text-muted-foreground mt-0.5">{row.meta}</p>
+                <p className="text-xxs font-mono text-muted-foreground mt-0.5">{row.meta}</p>
               </div>
               <p className={cn("text-foreground", row.className)}>{row.sample}</p>
             </div>
@@ -400,19 +400,19 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
           <div>
             <div className="h-16 rounded-xl mb-4 bg-background border border-border" />
             <p className="text-sm font-semibold text-foreground mb-1">Base</p>
-            <p className="font-mono text-[10px] text-muted-foreground mb-2">bg-background</p>
+            <p className="font-mono text-xxs text-muted-foreground mb-2">bg-background</p>
             <p className="text-xs text-muted-foreground leading-relaxed">The page canvas. Separation from cards comes from a one-step value difference, never a shadow.</p>
           </div>
           <div>
             <div className="h-16 rounded-xl mb-4 bg-card/70 backdrop-blur-md border border-border shadow-sm" />
             <p className="text-sm font-semibold text-foreground mb-1">Raised Glass</p>
-            <p className="font-mono text-[10px] text-muted-foreground mb-2">bg-card/70 backdrop-blur-md</p>
+            <p className="font-mono text-xxs text-muted-foreground mb-2">bg-card/70 backdrop-blur-md</p>
             <p className="text-xs text-muted-foreground leading-relaxed">The actual card pattern used across the app. Frosted glass, not a flat token. Consistent across stat tiles, building headers, and content cards.</p>
           </div>
           <div>
             <div className="h-16 rounded-xl mb-4 bg-popover/80 backdrop-blur-xl border border-border shadow-xl" />
             <p className="text-sm font-semibold text-foreground mb-1">Floating</p>
-            <p className="font-mono text-[10px] text-muted-foreground mb-2">bg-popover/80 backdrop-blur-xl shadow-xl</p>
+            <p className="font-mono text-xxs text-muted-foreground mb-2">bg-popover/80 backdrop-blur-xl shadow-xl</p>
             <p className="text-xs text-muted-foreground leading-relaxed">Dropdowns, modals, and tooltips. Deep blur, a pronounced shadow, and a slightly brighter border.</p>
           </div>
         </div>
@@ -433,8 +433,8 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
               <div className={cn("w-full aspect-square bg-primary/15 border-2 border-primary/30", cls)} />
               <div className="text-center">
                 <p className="font-mono text-xs font-semibold text-foreground">{label}</p>
-                <p className="font-mono text-[10px] text-primary">{px}</p>
-                <p className="text-[10px] text-muted-foreground leading-snug mt-0.5">{desc}</p>
+                <p className="font-mono text-xxs text-primary">{px}</p>
+                <p className="text-xxs text-muted-foreground leading-snug mt-0.5">{desc}</p>
               </div>
             </div>
           ))}
@@ -563,9 +563,9 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
                 { label: "Muted",      cls: "bg-muted border border-border" },
               ].map(s => (
                 <div key={s.label} className={cn("rounded-xl p-3", s.cls)}>
-                  <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1.5">{s.label}</p>
+                  <p className="eyebrow text-xs text-muted-foreground mb-1.5">{s.label}</p>
                   <p className="text-xs text-foreground leading-snug">Text on {s.label.toLowerCase()}.</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Muted copy.</p>
+                  <p className="text-xxs text-muted-foreground mt-0.5">Muted copy.</p>
                 </div>
               ))}
             </div>
@@ -589,7 +589,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div className="rounded-2xl overflow-hidden border border-border max-w-xs">
             <div className="bg-sidebar px-4 py-5 space-y-0.5">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-sidebar-foreground/40 px-3 mb-2">Navigation</p>
+              <p className="eyebrow text-xs text-sidebar-foreground/40 px-3 mb-2">Navigation</p>
               {[
                 { label: "Overview",   icon: LayoutGrid,  active: true,  accent: false },
                 { label: "Leases",     icon: FileText,    active: false, accent: false },
@@ -783,7 +783,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
           },
         ].map(({ group, rows }) => (
           <div key={group} className="mb-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">{group}</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-3">{group}</p>
             <div className="rounded-xl border border-border overflow-hidden divide-y divide-border">
               {rows.map(({ label, var: cssVar }) => (
                 <TokenRow key={cssVar} label={label} cssVar={cssVar} />
@@ -805,12 +805,12 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
 
         {/* Spacing */}
         <div className="mb-10">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Spacing scale</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-3">Spacing scale</p>
           <div className="flex flex-wrap gap-2">
             {[0,0.5,1,1.5,2,2.5,3,3.5,4,5,6,7,8,9,10,11,12,14,16,20,24,28,32,36,40,44,48,52,56,60,64,72,80,96].map(step => (
               <div key={step} className="flex flex-col items-center gap-1.5">
                 <div className="bg-primary/20 rounded" style={{ width: `${Math.max(step * 4, 2)}px`, height: "20px" }} />
-                <span className="font-mono text-[9px] text-muted-foreground">{step}</span>
+                <span className="font-mono text-xxs text-muted-foreground">{step}</span>
               </div>
             ))}
           </div>
@@ -818,7 +818,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
 
         {/* Font sizes */}
         <div className="mb-10">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Font sizes</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-4">Font sizes</p>
           <div className="rounded-xl border border-border overflow-hidden divide-y divide-border">
             {[
               { name: "xs",   cls: "text-xs",   size: "12px / 0.75rem" },
@@ -833,9 +833,9 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
               { name: "6xl",  cls: "text-6xl",  size: "60px / 3.75rem" },
             ].map(({ name, cls, size }) => (
               <div key={name} className="flex items-baseline gap-6 px-4 py-3 bg-card">
-                <span className="font-mono text-[11px] text-muted-foreground w-10 shrink-0">{name}</span>
+                <span className="font-mono text-xxs text-muted-foreground w-10 shrink-0">{name}</span>
                 <span className={cn(cls, "text-foreground leading-none")}>{name}</span>
-                <span className="font-mono text-[11px] text-muted-foreground ml-auto">{size}</span>
+                <span className="font-mono text-xxs text-muted-foreground ml-auto">{size}</span>
               </div>
             ))}
           </div>
@@ -843,7 +843,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
 
         {/* Font weights */}
         <div className="mb-10">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Font weights</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-4">Font weights</p>
           <div className="rounded-xl border border-border overflow-hidden divide-y divide-border">
             {[
               { name: "thin",       cls: "font-thin",       weight: "100" },
@@ -857,9 +857,9 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
               { name: "black",      cls: "font-black",      weight: "900" },
             ].map(({ name, cls, weight }) => (
               <div key={name} className="flex items-center gap-6 px-4 py-2.5 bg-card">
-                <span className="font-mono text-[11px] text-muted-foreground w-24 shrink-0">{name}</span>
+                <span className="font-mono text-xxs text-muted-foreground w-24 shrink-0">{name}</span>
                 <span className={cn("text-base text-foreground", cls)}>The quick brown fox</span>
-                <span className="font-mono text-[11px] text-muted-foreground ml-auto">{weight}</span>
+                <span className="font-mono text-xxs text-muted-foreground ml-auto">{weight}</span>
               </div>
             ))}
           </div>
@@ -867,7 +867,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
 
         {/* Border radius */}
         <div className="mb-10">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Border radius</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-4">Border radius</p>
           <div className="flex flex-wrap gap-4">
             {[
               { name: "none",  cls: "rounded-none",  px: "0px" },
@@ -881,7 +881,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
             ].map(({ name, cls, px }) => (
               <div key={name} className="flex flex-col items-center gap-2">
                 <div className={cn("size-12 border-2 border-primary/40 bg-primary/10", cls)} />
-                <span className="font-mono text-[10px] text-muted-foreground text-center">{name}<br />{px}</span>
+                <span className="font-mono text-xxs text-muted-foreground text-center">{name}<br />{px}</span>
               </div>
             ))}
           </div>
@@ -889,7 +889,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
 
         {/* Line heights */}
         <div className="mb-10">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Line heights</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-4">Line heights</p>
           <div className="rounded-xl border border-border overflow-hidden divide-y divide-border">
             {[
               { name: "none",    cls: "leading-none",    value: "1" },
@@ -900,9 +900,9 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
               { name: "loose",   cls: "leading-loose",   value: "2" },
             ].map(({ name, cls, value }) => (
               <div key={name} className="flex items-start gap-6 px-4 py-3 bg-card">
-                <span className="font-mono text-[11px] text-muted-foreground w-20 shrink-0 pt-0.5">{name}</span>
+                <span className="font-mono text-xxs text-muted-foreground w-20 shrink-0 pt-0.5">{name}</span>
                 <p className={cn("text-sm text-foreground max-w-xs", cls)}>The quick brown fox jumps over the lazy dog. A second sentence for context.</p>
-                <span className="font-mono text-[11px] text-muted-foreground ml-auto shrink-0 pt-0.5">{value}</span>
+                <span className="font-mono text-xxs text-muted-foreground ml-auto shrink-0 pt-0.5">{value}</span>
               </div>
             ))}
           </div>

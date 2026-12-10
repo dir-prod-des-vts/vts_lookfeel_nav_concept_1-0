@@ -68,7 +68,7 @@ const LeasingActivity = React.forwardRef<HTMLDivElement, LeasingActivityProps>(
       <div ref={ref} className={cn(cardBase, className)}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-6">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Need attention</p>
+            <p className="eyebrow text-xs text-muted-foreground mb-1">Need attention</p>
             <h2 className="text-xl font-semibold text-foreground">{priority.length} deals</h2>
           </div>
           <Button variant="outline" size="sm" className="shrink-0" onClick={onViewAll}>
@@ -139,7 +139,7 @@ const LeasingActivity = React.forwardRef<HTMLDivElement, LeasingActivityProps>(
                       <div className="flex flex-col gap-0.5 max-w-[164px]">
                         <div className="flex items-baseline justify-between gap-1">
                           <span className="text-xs font-semibold text-foreground truncate">{update.name}</span>
-                          <span className="text-[10px] text-muted-foreground shrink-0">{update.timestamp}</span>
+                          <span className="text-xxs text-muted-foreground shrink-0">{update.timestamp}</span>
                         </div>
                         <span className="text-xs text-muted-foreground line-clamp-2 leading-snug whitespace-normal">{update.message}</span>
                       </div>
@@ -153,7 +153,7 @@ const LeasingActivity = React.forwardRef<HTMLDivElement, LeasingActivityProps>(
                     {d.ner > 0 ? (
                       <div className="text-right tabular-nums">
                         <div className="text-sm font-medium text-foreground">${d.ner.toFixed(2)}</div>
-                        <div className={cn("text-[10px] font-medium", nerDiff >= 0 ? "text-success" : "text-destructive")}>
+                        <div className={cn("text-xxs font-medium", nerDiff >= 0 ? "text-success" : "text-destructive")}>
                           {nerDiff >= 0 ? "+" : ""}{nerPct}% vs ${d.budgetNer.toFixed(2)}
                         </div>
                       </div>

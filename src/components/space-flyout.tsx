@@ -85,7 +85,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
     <Sheet open={space !== null} onOpenChange={open => { if (!open) onClose() }}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="gap-1 border-b border-border/60 p-5 pr-12">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Floor {shown.floor}</p>
+          <p className="eyebrow text-xs text-muted-foreground">Floor {shown.floor}</p>
           <SheetTitle className="text-xl font-semibold">Suite {s.suite}</SheetTitle>
           <SheetDescription className="sr-only">Space details for suite {s.suite} on floor {shown.floor}</SheetDescription>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -100,7 +100,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
           <div className="grid shrink-0 grid-cols-2 divide-x divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card [&>*:nth-child(-n+2)]:border-t-0">
             {kpis.map(k => (
               <div key={k.label} className="px-4 py-3">
-                <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{k.label}</p>
+                <p className="mb-1 eyebrow text-xs text-muted-foreground">{k.label}</p>
                 <p className="text-xl font-medium tabular-nums text-foreground">{k.value}</p>
                 {k.sub && <p className="mt-1 text-xs text-muted-foreground">{k.sub}</p>}
               </div>

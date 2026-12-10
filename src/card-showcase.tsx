@@ -17,7 +17,7 @@ import { Building2, TrendingUp, Users, FileText, MoreHorizontal, ArrowUpRight, C
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap gap-4 items-start">{children}</div>
     </div>
   )
@@ -45,7 +45,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Card</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Container component with header, content, footer, and action slots. Two sizes: default and sm.
@@ -60,7 +60,7 @@ function App() {
 
         {/* Anatomy */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Anatomy</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Anatomy</p>
           <Row label="all parts">
             <Card className="w-72">
               <CardHeader>
@@ -85,7 +85,7 @@ function App() {
 
         {/* Property card */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Property card</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Property card</p>
           <Row label="building">
             <Card className="w-72">
               <img
@@ -143,7 +143,7 @@ function App() {
 
         {/* Deal card */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal card</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal card</p>
           <Row label="deal">
             <Card className="w-80">
               <CardHeader>
@@ -203,7 +203,7 @@ function App() {
 
         {/* Simple card */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Simple card (content only)</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Simple card (content only)</p>
           <Row label="content only">
             <Card className="w-64">
               <CardContent>
@@ -230,7 +230,7 @@ function App() {
 
         {/* Size sm */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Size: sm</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Size: sm</p>
           <Row label="sm">
             <Card size="sm" className="w-64">
               <CardHeader>
@@ -274,7 +274,7 @@ function App() {
 
         {/* Interactive card */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Interactive card with actions</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Interactive card with actions</p>
           <Row label="actions">
             <Card className="w-80">
               <CardHeader>

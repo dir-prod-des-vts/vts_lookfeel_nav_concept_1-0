@@ -102,7 +102,7 @@ function DocViewer({ doc, onClose }: { doc: VaultDoc | null; onClose: () => void
     <Sheet open={doc !== null} onOpenChange={open => { if (!open) onClose() }}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="gap-1 border-b border-border/60 p-5 pr-12">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{shown.scope === "tenant" ? "Tenant document" : "Building document"}</p>
+          <p className="eyebrow text-xs text-muted-foreground">{shown.scope === "tenant" ? "Tenant document" : "Building document"}</p>
           <SheetTitle className="break-words text-xl font-semibold">{shown.filename}</SheetTitle>
           <SheetDescription className="sr-only">Details for {shown.filename}</SheetDescription>
           {shown.status && <div className="mt-2"><StatusBadge status={shown.status} /></div>}

@@ -49,7 +49,7 @@ export function SortableHead<K extends string>({
     <TableHead
       onClick={col ? () => onSort(col) : undefined}
       className={cn(
-        "pb-2 pt-0 text-[10px] font-medium uppercase tracking-widest select-none whitespace-nowrap transition-colors",
+        "pb-2 pt-0 eyebrow text-xs select-none whitespace-nowrap transition-colors",
         col ? "cursor-pointer hover:text-foreground/80" : "",
         active ? "text-foreground/80" : "text-foreground/50",
         right ? "text-right" : "text-left",

@@ -1387,7 +1387,7 @@ function AgentListItem({
         <p className="text-sm font-semibold truncate">
           {agent.name}
         </p>
-        <p className="text-[11px] text-muted-foreground leading-snug">{agent.tagline}</p>
+        <p className="text-xxs text-muted-foreground leading-snug">{agent.tagline}</p>
       </div>
       <div className="shrink-0 flex items-center gap-1">
         {agent.active && (
@@ -1525,7 +1525,7 @@ function AboutTab({ agent, onCopy, copied }: { agent: AgentDef; onCopy?: () => v
         {agent.capabilities.map((cap, i) => (
           <div key={i} className="flex items-start gap-3 rounded-xl border border-border/60 px-4 py-3 bg-muted/20">
             <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-              <span className="text-[10px] font-semibold text-primary">{i + 1}</span>
+              <span className="text-xxs font-semibold text-primary">{i + 1}</span>
             </div>
             <p className="text-sm text-foreground leading-snug">{cap}</p>
           </div>
@@ -1539,7 +1539,7 @@ function AboutTab({ agent, onCopy, copied }: { agent: AgentDef; onCopy?: () => v
           {steps.map((step, i) => (
             <div key={i} className="flex items-start gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3">
               <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                <span className="text-[10px] font-semibold text-primary">{i + 1}</span>
+                <span className="text-xxs font-semibold text-primary">{i + 1}</span>
               </div>
               <p className="text-sm text-foreground leading-snug">{step}</p>
             </div>
@@ -1563,7 +1563,7 @@ function RunRow({ run, defaultOpen = false }: { run: AgentRun; defaultOpen?: boo
         <StatusIcon className={cn("h-4 w-4 mt-0.5 shrink-0", cfg.color, run.status === "running" && "animate-spin")} />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium text-foreground leading-snug">{run.title}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xxs text-muted-foreground mt-0.5">
             {run.dealId ? (
               <Button variant="link" size="sm" className="h-auto p-0" onClick={e => { e.stopPropagation(); window.location.hash = `#/deals?deal=${run.dealId}` }}>{run.asset}</Button>
             ) : run.asset}
@@ -1675,7 +1675,7 @@ export function AgentDetailPanel({ agent }: { agent: AgentDef }) {
         <div className="grid grid-cols-3 gap-2 mb-5">
           {stats.map(s => (
             <div key={s.label} className="rounded-xl bg-muted/40 border border-border/60 px-3 py-3 text-center">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">{s.label}</p>
+              <p className="eyebrow text-xs text-muted-foreground mb-1">{s.label}</p>
               <p className="text-2xl font-medium text-foreground">{s.value}</p>
             </div>
           ))}
@@ -1745,7 +1745,7 @@ function FullActivityTab() {
     <div className="rounded-2xl bg-card/70 backdrop-blur-md border border-border/70 p-5">
       {/* Header */}
       <div className="mb-5">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">Activity</p>
+        <p className="eyebrow text-xs text-muted-foreground mb-1">Activity</p>
         <h2 className="text-xl font-semibold text-foreground">Recent agent runs</h2>
       </div>
 

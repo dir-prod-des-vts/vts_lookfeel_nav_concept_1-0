@@ -8,7 +8,7 @@ import type { DateRange } from "react-day-picker"
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap gap-6 items-start">{children}</div>
     </div>
   )
@@ -45,7 +45,7 @@ function App() {
       {/* Header */}
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Calendar</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Built on react-day-picker. Single date, date range, multi-select, disabled dates, and min/max constraints.
@@ -60,7 +60,7 @@ function App() {
 
         {/* Single date */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Single date selection</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Single date selection</p>
           <Row label="interactive">
             <div className="border rounded-xl overflow-hidden">
               <Calendar
@@ -99,7 +99,7 @@ function App() {
 
         {/* Date range */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Date range</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Date range</p>
           <Row label="range">
             <div className="border rounded-xl overflow-hidden">
               <Calendar
@@ -126,7 +126,7 @@ function App() {
 
         {/* Disabled past dates */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled past dates</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Disabled past dates</p>
           <Row label="from today">
             <div className="border rounded-xl overflow-hidden">
               <Calendar
@@ -147,7 +147,7 @@ function App() {
 
         {/* Disabled weekends */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Disabled specific dates</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Disabled specific dates</p>
           <Row label="no weekends">
             <div className="border rounded-xl overflow-hidden">
               <Calendar
@@ -168,7 +168,7 @@ function App() {
 
         {/* Multiple selected */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Multiple dates selected</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · Multiple dates selected</p>
           <Row label="multi-select">
             <div className="border rounded-xl overflow-hidden">
               <Calendar
@@ -193,7 +193,7 @@ function App() {
 
         {/* With dropdown navigation */}
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Dropdown navigation</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Dropdown navigation</p>
           <Row label="dropdown">
             <div className="border rounded-xl overflow-hidden">
               <Calendar

@@ -23,7 +23,7 @@ import { User, Settings, Bell, LogOut, Building2, FileText, Download, Archive, T
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-8">
-      <span className="w-32 shrink-0 pt-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="w-32 shrink-0 pt-2 eyebrow text-xs text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </div>
   )
@@ -44,7 +44,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Dropdown menu</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Dropdown menus with icons, checkboxes, radio groups, and submenus. Built on Base UI Menu.
@@ -58,7 +58,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Account menu</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Account menu</p>
           <Row label="profile">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline"><User className="size-4" data-icon="inline-start" />Enrique Sacasa<ChevronDown className="size-3.5 ml-1 text-muted-foreground" /></Button>} />
@@ -83,7 +83,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
           <Row label="property actions">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="icon"><MoreHorizontal className="size-4" /></Button>} />
@@ -102,7 +102,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With checkboxes</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · With checkboxes</p>
           <Row label="view options">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline"><Eye className="size-4" data-icon="inline-start" />View options</Button>} />
@@ -121,7 +121,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With radio group</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · With radio group</p>
           <Row label="sort order">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline"><SortAsc className="size-4" data-icon="inline-start" />Sort</Button>} />
@@ -145,7 +145,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · With submenu</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · With submenu</p>
           <Row label="export">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline"><Download className="size-4" data-icon="inline-start" />Export</Button>} />
@@ -170,7 +170,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Disabled items</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">06 · Disabled items</p>
           <Row label="mixed states">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline">Actions</Button>} />

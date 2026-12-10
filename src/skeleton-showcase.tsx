@@ -15,7 +15,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground px-10 py-12 font-sans">
       <div className="flex items-start justify-between mb-12">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground mb-1">VTS design system</p>
+          <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Skeleton</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
             Animated placeholder for loading states. Compose Skeleton elements to match the layout of your content.
@@ -29,7 +29,7 @@ function App() {
       <div className="flex flex-col gap-10">
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Text skeletons</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Text skeletons</p>
           <div className="flex flex-col gap-6 max-w-md">
             <div className="flex flex-col gap-2">
               <Skeleton className="h-7 w-48" />
@@ -48,7 +48,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Card skeleton</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · Card skeleton</p>
           <div className="flex gap-4">
             {[1, 2, 3].map(i => (
               <div key={i} className="w-56 rounded-lg border border-border p-4 flex flex-col gap-3">
@@ -67,7 +67,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Table skeleton</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Table skeleton</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <div className="flex gap-0 border-b border-border bg-muted/30 px-3 py-2.5">
               {[120, 160, 100, 80, 80, 80].map((w, i) => (
@@ -90,7 +90,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Avatar and text skeleton</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">04 · Avatar and text skeleton</p>
           <div className="flex flex-col gap-3 max-w-xs">
             {[1, 2, 3].map(i => (
               <div key={i} className="flex items-center gap-3">
@@ -107,7 +107,7 @@ function App() {
         <div className="border-t border-border" />
 
         <section>
-          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · KPI card skeleton</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">05 · KPI card skeleton</p>
           <div className="grid grid-cols-4 gap-4">
             {[1, 2, 3, 4].map(i => (
               <div key={i} className="rounded-lg border border-border p-4 flex flex-col gap-2">

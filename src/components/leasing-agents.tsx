@@ -21,7 +21,7 @@ const LeasingAgents = React.forwardRef<HTMLDivElement, LeasingAgentsProps>(
         {/* Header */}
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-widest mb-1 text-sidebar-foreground/70">Pipeline</p>
+            <p className="eyebrow text-xs mb-1 text-sidebar-foreground/70">Pipeline</p>
             <h2 className="text-xl font-semibold text-sidebar-foreground">Deal actions</h2>
           </div>
         </div>
@@ -36,7 +36,7 @@ const LeasingAgents = React.forwardRef<HTMLDivElement, LeasingAgentsProps>(
 
         {/* Stalled & At Risk */}
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-widest mb-2 text-sidebar-foreground/50">Stalled &amp; At Risk</p>
+          <p className="eyebrow text-xs mb-2 text-sidebar-foreground/50">Stalled &amp; At Risk</p>
           {atRisk.length === 0 ? (
             <p className="text-sm text-sidebar-foreground/40">No deals at risk</p>
           ) : (
