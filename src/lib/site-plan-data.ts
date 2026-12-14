@@ -267,9 +267,200 @@ const HARBOR_SQUARE: SitePlanData = {
   ],
 }
 
+
+type Draft = Omit<SiteSpace, "x" | "y" | "w" | "h">
+type Rect = { x: number; y: number; w: number; h: number }
+
+/** Lays spaces out inside a building in proportion to their area. */
+function split(r: Rect, horizontal: boolean, items: Draft[]): SiteSpace[] {
+  const total = items.reduce((a, i) => a + i.sf, 0)
+  let at = 0
+  return items.map((it, idx) => {
+    const last = idx === items.length - 1
+    const len = horizontal ? r.w : r.h
+    const size = last ? len - at : Math.round((it.sf / total) * len)
+    const cell = horizontal ? { x: r.x + at, y: r.y, w: size, h: r.h } : { x: r.x, y: r.y + at, w: r.w, h: size }
+    at += size
+    return { ...it, ...cell }
+  })
+}
+
+const bucketOf = (lxd: string): Space["expBucket"] => {
+  const y = 2000 + Number(lxd.slice(-2))
+  return y <= 2026 ? "2026" : y >= 2030 ? "2030" : (String(y) as Space["expBucket"])
+}
+
+const lease = (tenant: string, suite: string, sf: number, industry: string, base: number, lcd: string, lxd: string, extra: Partial<Draft> = {}): Draft => ({
+  suite, sf, tenant, standardizedTenant: tenant, industry,
+  baseRent: base, grossRent: +(base + 3).toFixed(2), inPlaceRent: base, lcd, lxd, expBucket: bucketOf(lxd),
+  leaseOptions: ["Renewal Option"], ...extra,
+})
+
+const open = (suite: string, sf: number, days: number, extra: Partial<Draft> = {}): Draft => ({
+  suite, sf, expBucket: "available", listed: true, daysListed: days, daysVacant: days, ...extra,
+})
+
+const dock = (x: number, y: number, count: number, gap: number): SiteFeature[] =>
+  Array.from({ length: count }, (_, i): SiteFeature => ({ kind: "dock", x: x + i * gap, y, w: 22, h: 8 }))
+
+const MEADOWLANDS: SitePlanData = {
+  assetId: "meadowlands",
+  width: 920,
+  height: 620,
+  acres: 31.4,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 880, h: 530, label: "Meadowlands Logistics Center, 31.4 acres" },
+    { kind: "road", x: 0, y: 566, w: 920, h: 44, label: "Murray Hill Pkwy" },
+    { kind: "asphalt", x: 120, y: 60, w: 560, h: 100, label: "Trailer parking, 96 stalls" },
+    { kind: "asphalt", x: 120, y: 400, w: 560, h: 76, label: "Truck court" },
+    { kind: "parking", x: 120, y: 486, w: 360, h: 60, label: "Employee parking, 260 spaces" },
+    { kind: "lawn", x: 520, y: 486, w: 160, h: 60 },
+    ...dock(132, 395, 13, 42),
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building 1", tag: "Bulk distribution", kind: "building", x: 120, y: 170, w: 560, h: 230,
+      spaces: split({ x: 120, y: 170, w: 560, h: 230 }, true, [
+        lease("Wayfair", "100", 210000, "E-commerce", 15.75, "06/01/21", "05/31/29", { deals: 1, dealNote: "Wayfair | Expansion inquiry", leaseOptions: ["Renewal Option", "ROFO"] }),
+        lease("DHL Supply Chain", "200", 180000, "Logistics", 15.25, "09/01/20", "08/31/27", { deals: 1, dealNote: "DHL Supply Chain | Renewal proposal", leaseOptions: ["Renewal Option", "Expansion Option"] }),
+        open("300", 150000, 96, {
+          deals: 2, dealNote: "Chewy | Touring", internalNote: "Divisible to 75,000 sf",
+          encumbrances: [enc("Wayfair", "100", "ROFO", 1, "Landlord offers the space to market", "30 days written notice"), enc("DHL Supply Chain", "200", "Expansion Option", 2, "Space becomes available", "30 days written notice")],
+        }),
+      ]),
+    },
+    {
+      number: 2, name: "Yard A", tag: "Outdoor storage", kind: "yard", x: 710, y: 170, w: 110, h: 230,
+      spaces: split({ x: 710, y: 170, w: 110, h: 230 }, true, [lease("Ryder System", "Yard A", 130680, "Logistics", 2.1, "01/01/22", "12/31/28")]),
+    },
+  ],
+}
+
+const LEHIGH: SitePlanData = {
+  assetId: "lehigh-commerce",
+  width: 1000,
+  height: 680,
+  acres: 42.8,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Lehigh Commerce Park, 42.8 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Commerce Way" },
+    { kind: "asphalt", x: 60, y: 300, w: 560, h: 90, label: "Truck court" },
+    { kind: "asphalt", x: 700, y: 60, w: 230, h: 30, label: "Trailer parking" },
+    { kind: "asphalt", x: 700, y: 300, w: 230, h: 90, label: "Truck court" },
+    { kind: "parking", x: 60, y: 420, w: 400, h: 90, label: "Employee parking, 310 spaces" },
+    { kind: "parking", x: 520, y: 420, w: 410, h: 90, label: "Employee parking, 180 spaces" },
+    { kind: "lawn", x: 60, y: 530, w: 870, h: 70 },
+    ...dock(72, 290, 13, 42),
+    ...dock(712, 290, 5, 44),
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building A", tag: "Bulk distribution", kind: "building", x: 60, y: 100, w: 560, h: 190,
+      spaces: split({ x: 60, y: 100, w: 560, h: 190 }, true, [
+        lease("Chewy", "A1", 160000, "E-commerce", 8.6, "04/01/19", "03/31/28", { deals: 1, dealNote: "Chewy | Renewal inquiry", leaseOptions: ["Renewal Option", "ROFO"] }),
+        lease("Lowe's Companies", "A2", 100000, "Retail", 8.4, "11/01/21", "10/31/30", { leaseOptions: ["Renewal Option", "Expansion Option"] }),
+        open("A3", 60000, 210, {
+          deals: 1, dealNote: "Home Depot | Proposal", internalNote: "Cross-dock capable",
+          encumbrances: [enc("Chewy", "A1", "ROFO", 1, "Landlord offers the space to market", "30 days written notice"), enc("Lowe's Companies", "A2", "Expansion Option", 2, "Space becomes available", "30 days written notice")],
+        }),
+      ]),
+    },
+    {
+      number: 2, name: "Building B", tag: "Cross-dock", kind: "building", x: 700, y: 100, w: 230, h: 190,
+      spaces: split({ x: 700, y: 100, w: 230, h: 190 }, false, [
+        lease("Amazon", "B1", 75000, "E-commerce", 9.1, "03/01/22", "02/28/32"),
+        lease("Sysco", "B2", 75000, "Food & Beverage", 8.95, "07/01/20", "06/30/27", { deals: 1, dealNote: "Sysco | Renewal LOI" }),
+      ]),
+    },
+  ],
+}
+
+const ONTARIO: SitePlanData = {
+  assetId: "ontario-terminal",
+  width: 920,
+  height: 620,
+  acres: 22.6,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 880, h: 530, label: "Ontario Cross-Dock Terminal, 22.6 acres" },
+    { kind: "road", x: 0, y: 566, w: 920, h: 44, label: "E Jurupa St" },
+    { kind: "asphalt", x: 120, y: 50, w: 540, h: 90, label: "Trailer staging" },
+    { kind: "asphalt", x: 120, y: 410, w: 540, h: 66, label: "Truck court" },
+    { kind: "parking", x: 120, y: 486, w: 340, h: 60, label: "Employee parking, 190 spaces" },
+    { kind: "lawn", x: 500, y: 486, w: 160, h: 60 },
+    ...dock(132, 145, 12, 44),
+    ...dock(132, 397, 12, 44),
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building 1", tag: "Cross-dock terminal", kind: "building", x: 120, y: 150, w: 540, h: 250,
+      spaces: split({ x: 120, y: 150, w: 540, h: 250 }, true, [
+        lease("XPO Logistics", "Bldg 1", 285000, "Logistics", 14.4, "02/01/20", "01/31/27", { deals: 1, dealNote: "XPO Logistics | Renewal proposal", leaseOptions: ["Renewal Option", "ROFO"] }),
+      ]),
+    },
+    {
+      number: 2, name: "Trailer lot", tag: "Lot 1", kind: "yard", x: 690, y: 150, w: 170, h: 250,
+      spaces: split({ x: 690, y: 150, w: 170, h: 250 }, true, [
+        lease("Penske Truck Leasing", "Lot 1", 120000, "Logistics", 3.6, "06/01/23", "05/31/28", {
+          deals: 1, dealNote: "Penske Truck Leasing | Expansion inquiry",
+          encumbrances: [enc("XPO Logistics", "Bldg 1", "ROFO", 1, "Landlord offers the lot to market", "30 days written notice")],
+        }),
+      ]),
+    },
+  ],
+}
+
+const ALLIANCE: SitePlanData = {
+  assetId: "alliance-flex",
+  width: 1000,
+  height: 680,
+  acres: 12.9,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Alliance Flex Park, 12.9 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Alliance Gateway" },
+    { kind: "parking", x: 80, y: 210, w: 400, h: 70, label: "Parking, 120 spaces" },
+    { kind: "asphalt", x: 80, y: 60, w: 400, h: 20 },
+    { kind: "parking", x: 80, y: 420, w: 400, h: 70, label: "Parking, 110 spaces" },
+    { kind: "asphalt", x: 560, y: 60, w: 30, h: 360 },
+    { kind: "parking", x: 760, y: 90, w: 180, h: 320, label: "Parking, 140 spaces" },
+    { kind: "lawn", x: 80, y: 520, w: 860, h: 80 },
+    ...dock(92, 200, 8, 46),
+    ...dock(92, 410, 7, 46),
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building 1", tag: "Flex", kind: "building", x: 80, y: 90, w: 400, h: 110,
+      spaces: split({ x: 80, y: 90, w: 400, h: 110 }, true, [
+        lease("Sherwin-Williams", "101", 12000, "Retail", 11.5, "03/01/21", "02/28/28"),
+        lease("Ferguson", "102", 8000, "Distribution", 11.75, "07/01/22", "06/30/27", { deals: 1, dealNote: "Ferguson | Renewal LOI", leaseOptions: ["Renewal Option", "ROFO"] }),
+        open("103", 8000, 75, { encumbrances: [enc("Ferguson", "102", "ROFO", 1, "Adjacent space becomes available", "20 days written notice")], deals: 1, dealNote: "Uline | Proposal" }),
+        lease("Grainger", "104", 10000, "Distribution", 12, "05/01/21", "04/30/29", { deals: 1, dealNote: "Grainger | Expansion inquiry" }),
+      ]),
+    },
+    {
+      number: 2, name: "Building 2", tag: "Flex", kind: "building", x: 80, y: 300, w: 400, h: 110,
+      spaces: split({ x: 80, y: 300, w: 400, h: 110 }, true, [
+        lease("FedEx Ground", "201", 15000, "Logistics", 12.25, "10/01/19", "09/30/28"),
+        lease("Tesla", "202", 9000, "Automotive", 13, "02/01/23", "01/31/33", { leaseOptions: ["Renewal Option", "ROFR"] }),
+        open("203", 9000, 40, { encumbrances: [enc("Tesla", "202", "ROFR", 1, "Third party offer received", "10 business days")], deals: 1, dealNote: "Tractor Supply | Inquiry" }),
+      ]),
+    },
+    {
+      number: 3, name: "Building 3", tag: "Flex", kind: "building", x: 610, y: 90, w: 120, h: 320,
+      spaces: split({ x: 610, y: 90, w: 120, h: 320 }, false, [
+        lease("Carrier Enterprise", "301", 20000, "Distribution", 11.25, "08/01/20", "07/31/27", { deals: 1, dealNote: "Carrier Enterprise | Renewal touring" }),
+        lease("Lennox International", "302", 10000, "Manufacturing", 11.4, "04/01/22", "03/31/30"),
+      ]),
+    },
+  ],
+}
+
 export const SITE_PLANS: Record<string, SitePlanData> = {
   "port-newark": PORT_NEWARK,
   "harbor-square": HARBOR_SQUARE,
+  "meadowlands": MEADOWLANDS,
+  "lehigh-commerce": LEHIGH,
+  "ontario-terminal": ONTARIO,
+  "alliance-flex": ALLIANCE,
 }
 
 export const SITE_PLAN_ASSET_IDS = Object.keys(SITE_PLANS)

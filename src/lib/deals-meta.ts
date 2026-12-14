@@ -18,7 +18,10 @@ const GEO: Record<string, { market: string; submarket: string; city: string; own
   "One World Trade Center": { market: "New York", submarket: "Downtown", city: "New York", owner: "Empire Holdings", assetType: "Office", manager: "Jordan Lee" },
   "Port Newark Distribution Center": { market: "Northern New Jersey", submarket: "Port Newark", city: "Newark", owner: "Garden State Industrial Partners", assetType: "Industrial", manager: "Jordan Ellis" },
   "Harbor Square Mall": { market: "Fairfield County", submarket: "Fairfield", city: "Fairfield", owner: "Sound Shore Retail Trust", assetType: "Retail", manager: "Priya Nair" },
-}
+  "Meadowlands Logistics Center": { market: "Northern New Jersey", submarket: "Meadowlands", city: "East Rutherford", owner: "Garden State Industrial Partners", assetType: "Industrial", manager: "Jordan Ellis" },
+  "Lehigh Commerce Park": { market: "Lehigh Valley", submarket: "Allentown", city: "Allentown", owner: "Keystone Industrial Trust", assetType: "Industrial", manager: "Marcus Webb" },
+  "Ontario Cross-Dock Terminal": { market: "Inland Empire", submarket: "Ontario", city: "Ontario", owner: "Pacific Gateway Industrial", assetType: "Industrial", manager: "Alicia Ramos" },
+  "Alliance Flex Park": { market: "Dallas-Fort Worth", submarket: "Alliance", city: "Fort Worth", owner: "Lone Star Flex Fund", assetType: "Industrial", manager: "Tom Reilly" },}
 
 const LEADS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Foster"]
 const INQUIRY = ["Broker", "Direct", "Referral", "Marketing", "Existing tenant"]
@@ -118,7 +121,7 @@ const ASSET_IDS: Record<string, string> = {
   "Salesforce Tower": "salesforce", "Willis Tower": "willis", "30 Hudson Yards": "hudson-yards", "One World Trade Center": "one-wtc",
   "Transamerica Pyramid": "transamerica", "One Peachtree Center": "peachtree", "Two Union Square": "union-square", "200 Berkeley Street": "200-berkeley",
   "Port Newark Distribution Center": "port-newark", "Harbor Square Mall": "harbor-square",
-}
+  "Meadowlands Logistics Center": "meadowlands", "Lehigh Commerce Park": "lehigh-commerce", "Ontario Cross-Dock Terminal": "ontario-terminal", "Alliance Flex Park": "alliance-flex",}
 
 function parseRsf(v: string) {
   const n = parseFloat(v)

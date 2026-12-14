@@ -291,4 +291,17 @@ export const TENANT_DOMAIN: Record<string, string> = {
   "Dunkin'":                  "dunkindonuts.com",
   "Chase Bank":               "chase.com",
   "Sweetgreen":               "sweetgreen.com",
-}
+  // Meadowlands, Lehigh, Ontario and Alliance
+  "DHL Supply Chain": "dhl.com",
+  "Chewy": "chewy.com",
+  "Lowe's Companies": "lowes.com",
+  "Sysco": "sysco.com",
+  "XPO Logistics": "xpo.com",
+  "Penske Truck Leasing": "penske.com",
+  "Sherwin-Williams": "sherwin-williams.com",
+  "Ferguson": "ferguson.com",
+  "FedEx Ground": "fedex.com",
+  "Carrier Enterprise": "carrier.com",
+  "Lennox International": "lennox.com",
+  "Uline": "uline.com",
+  "Tractor Supply": "tractorsupply.com",}

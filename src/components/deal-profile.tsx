@@ -1516,6 +1516,62 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
 
 
 const DEAL_FEEDS: Record<string, FeedEntry[]> = {
+  "d216": [
+    { initials: "RC", name: "Reggie Cole", timestamp: "Today · 10:20 AM", message: "DHL asked for a 3 year term and a rate under $15 per sf. They are also touring two buildings in Kearny.", kind: "comment" },
+    { initials: "JE", name: "Jordan Ellis", timestamp: "Dec 2 · 2:10 PM", message: "Renewal proposal sent at $15.50 per sf with 3% bumps for 7 years.", kind: "comment" },
+  ],
+  "d217": [
+    { initials: "AR", name: "Anita Rao", timestamp: "Today · 9:40 AM", message: "Chewy toured Suite 300 and liked the 36 foot clear height. They want to see the trailer parking layout.", kind: "comment" },
+    { initials: "JE", name: "Jordan Ellis", timestamp: "Dec 9 · 11:00 AM", message: "Sent the lease plan and availability summary to Chewy.", kind: "comment" },
+  ],
+  "d218": [
+    { initials: "CH", name: "Cole Hart", timestamp: "Dec 11 · 1:15 PM", message: "Wayfair asked about taking half of Suite 300, about 75,000 sf, to add a returns operation.", kind: "comment" },
+    { initials: "JE", name: "Jordan Ellis", timestamp: "Dec 11 · 9:00 AM", message: "Checking whether Suite 300 can be demised without losing dock access.", kind: "comment" },
+  ],
+  "d219": [
+    { initials: "GF", name: "Gina Frost", timestamp: "Today · 8:55 AM", message: "Sysco returned comments on the LOI. They want a 5 year term at $9.10 and a roof repair commitment.", kind: "comment" },
+    { initials: "MW", name: "Marcus Webb", timestamp: "Dec 8 · 3:30 PM", message: "Renewal LOI sent to Sysco.", kind: "comment" },
+  ],
+  "d220": [
+    { initials: "NP", name: "Neil Prasad", timestamp: "Dec 5 · 10:45 AM", message: "Home Depot wants 60,000 sf in A3 for regional supply. They asked for 12 months of free rent on an 84 month term.", kind: "comment" },
+    { initials: "MW", name: "Marcus Webb", timestamp: "Dec 4 · 4:00 PM", message: "Proposal sent at $9.25 per sf.", kind: "comment" },
+  ],
+  "d221": [
+    { initials: "AR", name: "Anita Rao", timestamp: "Dec 1 · 9:20 AM", message: "Chewy opened early renewal talks for A1 and wants to extend to 2033.", kind: "comment" },
+    { initials: "MW", name: "Marcus Webb", timestamp: "Nov 30 · 1:00 PM", message: "Starting the renewal analysis. Lease runs through March 2028.", kind: "comment" },
+  ],
+  "d222": [
+    { initials: "HD", name: "Hector Diaz", timestamp: "Today · 11:05 AM", message: "XPO has not signed the renewal proposal. Their lease expires Jan 31, 2027 and they are reviewing sites in Fontana.", kind: "comment" },
+    { initials: "AR", name: "Alicia Ramos", timestamp: "Dec 10 · 9:30 AM", message: "Ryder System toured the building as a backfill option.", kind: "comment" },
+  ],
+  "d223": [
+    { initials: "MQ", name: "Marla Quinn", timestamp: "Nov 30 · 10:10 AM", message: "Penske asked for 50,000 sf of added trailer lot next to Lot 1 on a 5 year term.", kind: "comment" },
+    { initials: "AR", name: "Alicia Ramos", timestamp: "Nov 28 · 2:20 PM", message: "Checking whether the east parcel can be striped for trailer drop.", kind: "comment" },
+  ],
+  "d224": [
+    { initials: "IB", name: "Ian Brooks", timestamp: "Dec 4 · 8:40 AM", message: "Ryder wants all 285,000 sf of Bldg 1 if XPO leaves. They need possession by Q2 2027.", kind: "comment" },
+    { initials: "AR", name: "Alicia Ramos", timestamp: "Dec 3 · 3:15 PM", message: "Sent the building spec and rail access details to Ryder.", kind: "comment" },
+  ],
+  "d225": [
+    { initials: "BL", name: "Beth Lowry", timestamp: "Today · 9:00 AM", message: "Ferguson returned comments on the LOI. They want a 5 year term and a small TI refresh.", kind: "comment" },
+    { initials: "TR", name: "Tom Reilly", timestamp: "Dec 6 · 11:30 AM", message: "Renewal LOI sent at $11.90 per sf.", kind: "comment" },
+  ],
+  "d226": [
+    { initials: "DK", name: "Dale Kim", timestamp: "Dec 9 · 2:45 PM", message: "Carrier toured a larger building in Haslet. They may leave Suite 301 at expiration.", kind: "comment" },
+    { initials: "TR", name: "Tom Reilly", timestamp: "Dec 5 · 10:00 AM", message: "Flagged at risk. Offering a TI package to keep the tenant.", kind: "comment" },
+  ],
+  "d227": [
+    { initials: "JF", name: "Jo Ferrell", timestamp: "Dec 7 · 1:00 PM", message: "Uline wants Suite 103 for a showroom and light storage. Reviewing the proposal.", kind: "comment" },
+    { initials: "TR", name: "Tom Reilly", timestamp: "Dec 6 · 9:30 AM", message: "Proposal sent at $12.25 per sf for 5 years with $6 per sf TI.", kind: "comment" },
+  ],
+  "d228": [
+    { initials: "SW", name: "Sam Whitt", timestamp: "Dec 11 · 10:00 AM", message: "Tractor Supply sent an inquiry for Suite 203. They need a dock door and 9,000 sf.", kind: "comment" },
+    { initials: "TR", name: "Tom Reilly", timestamp: "Dec 11 · 8:45 AM", message: "Suite 203 has been on market for 40 days. Sending the lease plan.", kind: "comment" },
+  ],
+  "d229": [
+    { initials: "EC", name: "Evan Cho", timestamp: "Dec 3 · 3:00 PM", message: "Grainger wants 5,000 sf more next to Suite 104 and is open to a lease extension in return.", kind: "comment" },
+    { initials: "TR", name: "Tom Reilly", timestamp: "Dec 3 · 10:30 AM", message: "Checking whether the adjacent space can be combined with Suite 104.", kind: "comment" },
+  ],
   "d208": [
     { initials: "CM", name: "Carla Mendez", timestamp: "Today · 10:05 AM", message: "Medline reviewed the proposal for the 96,000 sf expansion pad. They asked for a 12 month delivery commitment and a fixed escalation schedule.", kind: "comment" },
     { initials: "JE", name: "Jordan Ellis", timestamp: "Yesterday · 3:20 PM", message: "Pad A utilities are stubbed and the site is ready. Sending the build-to-suit term sheet to Medline.", kind: "comment" },
@@ -1736,7 +1792,48 @@ const HEALTH_BY_STAGE: Record<StageValue, Record<HealthScore, HealthEntry>> = {
 
 const HEALTH_OVERRIDES: Record<string, HealthEntry> = {
   // --- Port Newark and Harbor Square ---
-  "d213": {
+  "d216": {
+    score: "at-risk",
+    context: "DHL is testing the market with a Kearny option",
+    summary: "DHL asked for a lower rate and is touring other buildings. Suite 200 is 33% of the building and expires Aug 2027.",
+    signals: [
+      "Tenant touring two Kearny buildings",
+      "Rate ask is below the current $15.25 per sf",
+      "Notice window passed with no exercise",
+    ],
+    recs: [
+      { action: "Offer a 3 year renewal with a rate reduction in year 3", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Prepare a backfill plan for 180,000 sf", urgency: "This month", agentId: "deal-momentum" },
+    ],
+  },
+  "d222": {
+    score: "at-risk",
+    context: "Single tenant lease expires Jan 31, 2027",
+    summary: "XPO has not signed the renewal and is reviewing a Fontana site. The whole 285,000 sf building would go vacant.",
+    signals: [
+      "Lease expires in 2 months with no signed renewal",
+      "Tenant reviewing a Fontana site",
+      "Backfill prospect Ryder System already touring",
+    ],
+    recs: [
+      { action: "Escalate to the XPO real estate lead and set a decision date", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Open parallel talks with Ryder System", urgency: "This week", agentId: "deal-momentum" },
+    ],
+  },
+  "d226": {
+    score: "at-risk",
+    context: "Carrier may leave for a larger building",
+    summary: "Carrier toured a larger Haslet building and may not renew Suite 301 in July 2027.",
+    signals: [
+      "Tenant touring a larger building",
+      "No counter after the second tour",
+      "Lease expires in 7 months",
+    ],
+    recs: [
+      { action: "Offer a TI package and a combined 301 and 302 option", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Start marketing Suite 301 as a backfill", urgency: "This month", agentId: "deal-momentum" },
+    ],
+  },  "d213": {
     score: "at-risk",
     context: "Lease expires Jun 30, 2027 with no decision",
     summary: "Verizon is deciding whether to keep the C1 store. Corporate has closed two nearby locations this year.",
