@@ -123,6 +123,9 @@ export const TENANT_LOGO: Record<string, string> = {
 export const TENANT_DOMAIN: Record<string, string> = {
   // Requirements page tenants
   "Amazon.com LLC":                "amazon.com",
+  "Amazon":                        "amazon.com",
+  "Tesla":                         "tesla.com",
+  "Wayfair":                       "wayfair.com",
   "Columbia University":           "columbia.edu",
   "Condé Nast":                    "condenast.com",
   "Datadog":                       "datadoghq.com",
