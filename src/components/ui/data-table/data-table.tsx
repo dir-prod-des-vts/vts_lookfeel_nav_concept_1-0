@@ -654,6 +654,10 @@ export function DataTable<TData>({
                     ],
                     columnClasses(table, cell.column, enableColumnResizing, { width: !colSpan }),
                     pinned && "sticky z-10 bg-card",
+                    // The pinned cell is opaque, so the row's hover tint is painted over it instead.
+                    pinned &&
+                      clickable &&
+                      "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-muted/40 before:opacity-0 in-[tr:hover]:before:opacity-100 in-[tr:focus-visible]:before:opacity-100",
                     // A spanning cell is checked against every column it covers.
                     pinnedEdge(
                       visibleCells.slice(cIdx, cIdx + (colSpan ?? 1)).map((c) => c.column),
