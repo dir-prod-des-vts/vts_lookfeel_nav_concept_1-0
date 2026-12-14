@@ -23,7 +23,6 @@ type ViewBox = { x: number; y: number; w: number; h: number }
 
 const VIEW_OPTION_DEFAULTS = new Set(["Tenant Name", "Space", "Total Size", "LCD", "LXD", "Base rent ($/sf/yr)", "Deals", "Total Encumbrances"])
 
-const INDUSTRIES = ["Logistics", "Retail", "Food & Beverage", "Fitness", "Services", "Financial Services"]
 
 const fmtSf = (n: number) => `${n.toLocaleString()} sf`
 const fmtShort = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M sf` : `${Math.round(n / 1000)}K sf`)
@@ -113,7 +112,7 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
     { key: "space", label: "Space", options: allRaw.map(s => ({ label: `${s.suite}, ${(s.sf / 1000).toFixed(s.sf < 10000 ? 1 : 0)}K sf`, value: s.suite })) },
     { key: "size", label: "Size", options: [{ label: "Under 5,000 sf", value: "xs" }, { label: "5,000 to 10,000 sf", value: "sm" }, { label: "10,000 to 20,000 sf", value: "md" }, { label: "Over 20,000 sf", value: "lg" }] },
     { key: "expBucket", label: "LXD", options: LEGEND_KEYS.map(({ label, key }) => ({ label, value: key })) },
-    { key: "industry", label: "Industry", options: INDUSTRIES.filter(i => allRaw.some(s => s.industry === i)).map(i => ({ label: i, value: i })) },
+    { key: "industry", label: "Industry", options: [...new Set(allRaw.map(s => s.industry).filter(Boolean) as string[])].sort().map(i => ({ label: i, value: i })) },
     { key: "encumbrances", label: "Encumbrances", options: ["Renewal Option", "Expansion Option", "Termination Option", "ROFO", "ROFR"].map(o => ({ label: o, value: o })) },
     { key: "availability", label: "Availability", options: [{ label: "Available", value: "available" }, { label: "Not available", value: "not-available" }] },
     { key: "occupancy", label: "Occupancy", options: [{ label: "Occupied", value: "occupied" }, { label: "Vacant", value: "vacant" }] },

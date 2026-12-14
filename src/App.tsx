@@ -363,6 +363,10 @@ const ASSET_MARKET: Record<string, string> = {
   "200-berkeley":  "Boston",
   "port-newark":   "Northern New Jersey",
   "harbor-square": "Fairfield County",
+  "meadowlands":   "Northern New Jersey",
+  "lehigh-commerce": "Lehigh Valley",
+  "ontario-terminal": "Inland Empire",
+  "alliance-flex": "Dallas-Fort Worth",
 }
 
 const PILL_BASE = "inline-flex items-center rounded-full bg-primary/10 text-primary px-2.5 py-1 text-sm font-medium tabular-nums transition-colors cursor-pointer select-none hover:bg-primary/20"
@@ -432,11 +436,16 @@ export const ASSETS = [
   { id: "union-square",  name: "Two Union Square",         address: "601 Union St, Seattle, WA 98101",           lat: 47.6062,  lng: -122.3321, market: "Seattle" },
   { id: "200-berkeley",  name: "200 Berkeley Street",      address: "200 Berkeley St, Boston, MA 02116",         lat: 42.3488,  lng: -71.0756,  market: "Boston" },
   { id: "port-newark",   name: "Port Newark Distribution Center", address: "88 Doremus Ave, Newark, NJ 07105",   lat: 40.7100,  lng: -74.1350,  market: "Northern New Jersey" },
+  { id: "meadowlands",   name: "Meadowlands Logistics Center", address: "255 Murray Hill Pkwy, East Rutherford, NJ 07073", lat: 40.8135, lng: -74.0745, market: "Northern New Jersey" },
+  { id: "lehigh-commerce", name: "Lehigh Commerce Park",   address: "1800 Commerce Way, Allentown, PA 18106",     lat: 40.6084,  lng: -75.4902,  market: "Lehigh Valley" },
+  { id: "ontario-terminal", name: "Ontario Cross-Dock Terminal", address: "4500 E Jurupa St, Ontario, CA 91761", lat: 34.0450, lng: -117.5900, market: "Inland Empire" },
+  { id: "alliance-flex", name: "Alliance Flex Park",       address: "9100 Alliance Gateway, Fort Worth, TX 76177", lat: 32.9900, lng: -97.3200, market: "Dallas-Fort Worth" },
   { id: "harbor-square", name: "Harbor Square Mall",       address: "1250 Post Rd, Fairfield, CT 06824",         lat: 41.1430,  lng: -73.2630,  market: "Fairfield County" },
 ]
 
 export const PORTFOLIOS = [
-  { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley", "port-newark", "harbor-square"] },
+  { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley", "harbor-square"] },
+  { id: "industrial",   name: "Industrial Portfolio", assetIds: ["port-newark", "meadowlands", "lehigh-commerce", "ontario-terminal", "alliance-flex"] },
   { id: "west-coast",  name: "West Coast Portfolio", assetIds: ["salesforce", "transamerica", "union-square"] },
   { id: "midwest",     name: "Midwest Holdings",     assetIds: ["willis", "hudson-yards", "peachtree"] },
 ]
@@ -453,6 +462,10 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "peachtree":     { city: "Built 1992 · 60 floors · Office",   image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&h=500&fit=crop&auto=format" },
   "union-square":  { city: "Built 1989 · 56 floors · Office",   image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&h=500&fit=crop&auto=format" },
   "port-newark":   { city: "Built 2008 · 1 building · Industrial",   image: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&h=500&fit=crop&auto=format" },
+  "meadowlands":   { city: "Built 2012 · 1 building · Industrial",   image: "https://images.unsplash.com/photo-1553413077-190dd305871c?w=800&h=500&fit=crop&auto=format" },
+  "lehigh-commerce": { city: "Built 2016 · 2 buildings · Industrial", image: "https://images.unsplash.com/photo-1565891741441-64926e441838?w=800&h=500&fit=crop&auto=format" },
+  "ontario-terminal": { city: "Built 2019 · 1 building · Industrial", image: "https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=800&h=500&fit=crop&auto=format" },
+  "alliance-flex": { city: "Built 2007 · 3 buildings · Flex",        image: "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?w=800&h=500&fit=crop&auto=format" },
   "harbor-square": { city: "Built 1989 · 4 buildings · Retail",     image: "https://images.unsplash.com/photo-1519567241046-7f570eee3ce6?w=800&h=500&fit=crop&auto=format" },
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
@@ -715,6 +728,10 @@ export default function App() {
     "200-berkeley":  "200 Berkeley St",
     "port-newark":   "Port Newark DC",
     "harbor-square": "Harbor Square",
+    "meadowlands":   "Meadowlands LC",
+    "lehigh-commerce": "Lehigh Commerce",
+    "ontario-terminal": "Ontario Terminal",
+    "alliance-flex": "Alliance Flex",
     "peachtree":     "One Peachtree Ctr",
     "union-square":  "Two Union Square",
   }
@@ -729,6 +746,10 @@ export default function App() {
     "200-berkeley":  ["Boston"],
     "port-newark":   ["Northern New Jersey"],
     "harbor-square": ["Fairfield County"],
+    "meadowlands":   ["Northern New Jersey"],
+    "lehigh-commerce": ["Lehigh Valley"],
+    "ontario-terminal": ["Inland Empire"],
+    "alliance-flex": ["Dallas-Fort Worth"],
     "hudson-yards":  ["New York"],
     "transamerica":  ["San Francisco"],
     "union-square":  ["Seattle"],

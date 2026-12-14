@@ -232,7 +232,21 @@ export const DEALS: Deal[] = [
   { id:"d213",tenant:"Verizon",              dealType:"Renewal",   asset:"Harbor Square Mall",    floor:"",           space:"Suite C1",   sf:3100,   stage:"Touring",   status:"at-risk",  ner:0,     budgetNer:46.00,  lastUpdated:"2026-08-12", contact:"Lena Park", note:"Lease expires Jun 30, 2027" },
   { id:"d214",tenant:"Sweetgreen",           dealType:"New Deal",  asset:"Harbor Square Mall",    floor:"",           space:"Suite C5",   sf:2400,   stage:"Inquiry",   status:"active",   ner:0,     budgetNer:40.00,  lastUpdated:"2026-08-25", contact:"Joe Barrett" },
   { id:"d215",tenant:"Burlington Stores",    dealType:"Renewal",   asset:"Harbor Square Mall",    floor:"",           space:"Suite A1",   sf:38000,  stage:"Inquiry",   status:"active",   ner:0,     budgetNer:14.50,  lastUpdated:"2026-08-18", contact:"Tara Webb" },
-]
+  // Meadowlands, Lehigh, Ontario and Alliance
+  { id:"d216",tenant:"DHL Supply Chain", dealType:"Renewal", asset:"Meadowlands Logistics Center", floor:"", space:"Suite 200", sf:180000, stage:"Proposal", status:"at-risk", ner:15.50, budgetNer:15.75, lastUpdated:"2026-12-02", term:84, contact:"Reggie Cole", note:"Tenant testing the market" },
+  { id:"d217",tenant:"Chewy", dealType:"New Deal", asset:"Meadowlands Logistics Center", floor:"", space:"Suite 300", sf:150000, stage:"Touring", status:"active", ner:0.00, budgetNer:16.00, lastUpdated:"2026-12-09", contact:"Anita Rao" },
+  { id:"d218",tenant:"Wayfair Inc.", dealType:"Expansion", asset:"Meadowlands Logistics Center", floor:"", space:"Suite 300", sf:75000, stage:"Inquiry", status:"active", ner:0.00, budgetNer:16.00, lastUpdated:"2026-12-11", contact:"Cole Hart" },
+  { id:"d219",tenant:"Sysco", dealType:"Renewal", asset:"Lehigh Commerce Park", floor:"", space:"Suite B2", sf:75000, stage:"LOI", status:"active", ner:9.10, budgetNer:8.95, lastUpdated:"2026-12-08", term:60, contact:"Gina Frost" },
+  { id:"d220",tenant:"Home Depot", dealType:"New Deal", asset:"Lehigh Commerce Park", floor:"", space:"Suite A3", sf:60000, stage:"Proposal", status:"active", ner:9.25, budgetNer:9.50, lastUpdated:"2026-12-05", term:84, contact:"Neil Prasad" },
+  { id:"d221",tenant:"Chewy", dealType:"Renewal", asset:"Lehigh Commerce Park", floor:"", space:"Suite A1", sf:160000, stage:"Inquiry", status:"active", ner:0.00, budgetNer:8.60, lastUpdated:"2026-12-01", contact:"Anita Rao" },
+  { id:"d222",tenant:"XPO Logistics", dealType:"Renewal", asset:"Ontario Cross-Dock Terminal", floor:"", space:"Bldg 1", sf:285000, stage:"Proposal", status:"at-risk", ner:14.60, budgetNer:14.40, lastUpdated:"2026-12-10", term:84, contact:"Hector Diaz", note:"Lease expires Jan 31, 2027" },
+  { id:"d223",tenant:"Penske Truck Leasing", dealType:"Expansion", asset:"Ontario Cross-Dock Terminal", floor:"", space:"Lot 1", sf:50000, stage:"Inquiry", status:"active", ner:0.00, budgetNer:3.75, lastUpdated:"2026-11-30", contact:"Marla Quinn" },
+  { id:"d224",tenant:"Ryder System", dealType:"New Deal", asset:"Ontario Cross-Dock Terminal", floor:"", space:"Bldg 1", sf:285000, stage:"Inquiry", status:"active", ner:0.00, budgetNer:14.90, lastUpdated:"2026-12-04", contact:"Ian Brooks" },
+  { id:"d225",tenant:"Ferguson", dealType:"Renewal", asset:"Alliance Flex Park", floor:"", space:"Suite 102", sf:8000, stage:"LOI", status:"active", ner:11.90, budgetNer:11.75, lastUpdated:"2026-12-06", term:60, contact:"Beth Lowry" },
+  { id:"d226",tenant:"Carrier Enterprise", dealType:"Renewal", asset:"Alliance Flex Park", floor:"", space:"Suite 301", sf:20000, stage:"Touring", status:"at-risk", ner:0.00, budgetNer:11.25, lastUpdated:"2026-12-09", contact:"Dale Kim", note:"Weighing a larger footprint elsewhere" },
+  { id:"d227",tenant:"Uline", dealType:"New Deal", asset:"Alliance Flex Park", floor:"", space:"Suite 103", sf:8000, stage:"Proposal", status:"active", ner:12.25, budgetNer:12.25, lastUpdated:"2026-12-07", term:60, contact:"Jo Ferrell" },
+  { id:"d228",tenant:"Tractor Supply", dealType:"New Deal", asset:"Alliance Flex Park", floor:"", space:"Suite 203", sf:9000, stage:"Inquiry", status:"active", ner:0.00, budgetNer:12.50, lastUpdated:"2026-12-11", contact:"Sam Whitt" },
+  { id:"d229",tenant:"Grainger", dealType:"Expansion", asset:"Alliance Flex Park", floor:"", space:"Suite 104", sf:5000, stage:"Inquiry", status:"active", ner:0.00, budgetNer:12.00, lastUpdated:"2026-12-03", contact:"Evan Cho" },]
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

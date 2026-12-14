@@ -269,14 +269,14 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLe
   }, [assetContext, allowedAssets])
 
   const filtered = React.useMemo(() => {
-    let r = assetContext ? LEASES.filter(l => l.asset === assetContext) : [...LEASES]
+    let r = assetContext ? LEASES.filter(l => l.asset === assetContext) : allowedAssets ? LEASES.filter(l => allowedAssets.includes(l.asset)) : [...LEASES]
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
       r = r.filter(l => values.includes(String(l[key as keyof Lease])))
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [assetContext, activeFilters, search])
+  }, [assetContext, allowedAssets, activeFilters, search])
 
   return (
     <div className="space-y-4">
