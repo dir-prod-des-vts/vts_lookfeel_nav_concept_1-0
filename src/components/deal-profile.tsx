@@ -1,4 +1,5 @@
 import * as React from "react"
+import { AiActionButton } from "@/components/ai-action-button"
 import { Spinner } from "@/components/ui/spinner"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { toast } from "sonner"
@@ -28,7 +29,7 @@ import {
   Briefcase, Globe, Mail, DollarSign, Layers, Target,
   Star, Home, SquareStack, Scale, Trophy, Plus,
   ChevronRight,
-  Pencil, Sparkle, Pin, Lock, LockOpen, Settings,
+  Pencil, Pin, Lock, LockOpen, Settings,
 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -714,42 +715,6 @@ const REFERENCE_POOL: ReferenceCardDef[] = [
 ]
 
 const REF_GROUPS = Array.from(new Set(REFERENCE_POOL.map(r => r.group)))
-
-/** Proposal AI, styled like the Ask VTS button, with the same glow and tooltip on hover as the agent buttons. Disabled with a reason while the deal is locked by an approval. */
-function ProposalAiButton({ onClick, lockReason }: { onClick: () => void; lockReason?: string | null }) {
-  const [hovered, setHovered] = React.useState(false)
-  const active = hovered && !lockReason
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<span className="inline-flex" tabIndex={lockReason ? 0 : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} />}
-      >
-        <Button
-          className={cn("relative gap-1.5 overflow-visible transition-all duration-300 active:scale-95", active && "scale-105")}
-          disabled={Boolean(lockReason)}
-          onClick={onClick}
-        >
-          {/* Soft outer glow that blooms behind the button on hover */}
-          <span className={cn(
-            "pointer-events-none absolute inset-[-5px] rounded-full bg-gradient-to-br from-primary/80 via-primary to-primary/70 opacity-0 blur-[8px] transition-opacity duration-400",
-            active && "opacity-40",
-          )} />
-          {active && <span className="pointer-events-none absolute inset-0 rounded-[inherit] bg-primary/40 animate-sparkle-ping" />}
-          <Sparkle className={cn("relative z-10 h-3.5 w-3.5 transition-transform duration-300", active && "scale-105")} />
-          <span className="relative z-10">Proposal AI</span>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" className={lockReason ? "max-w-64" : undefined}>
-        {lockReason ?? (
-          <div className="flex items-center gap-1.5">
-            <Sparkle className="h-3 w-3" />
-            Add a proposal with VTS AI
-          </div>
-        )}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 type CompareCard = { key: string; kind: "budget" | "reference" | "deal" | "proposal"; round: ProposalRound }
 
@@ -1551,6 +1516,38 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
 
 
 const DEAL_FEEDS: Record<string, FeedEntry[]> = {
+  "d208": [
+    { initials: "CM", name: "Carla Mendez", timestamp: "Today · 10:05 AM", message: "Medline reviewed the proposal for the 96,000 sf expansion pad. They asked for a 12 month delivery commitment and a fixed escalation schedule.", kind: "comment" },
+    { initials: "JE", name: "Jordan Ellis", timestamp: "Yesterday · 3:20 PM", message: "Pad A utilities are stubbed and the site is ready. Sending the build-to-suit term sheet to Medline.", kind: "comment" },
+  ],
+  "d209": [
+    { initials: "CM", name: "Carla Mendez", timestamp: "Today · 1:40 PM", message: "Early renewal call with Medline. They want to discuss extending past 2032 once the expansion decision is made.", kind: "comment" },
+    { initials: "JE", name: "Jordan Ellis", timestamp: "Aug 20 · 11:15 AM", message: "Tour of the building with Medline operations to review dock and racking needs.", kind: "comment" },
+  ],
+  "d210": [
+    { initials: "IB", name: "Ian Brooks", timestamp: "Today · 8:47 AM", message: "Ryder asked about 40,000 sf of overflow trailer parking in the east yard on a 5 year term.", kind: "comment" },
+    { initials: "JE", name: "Jordan Ellis", timestamp: "Aug 24 · 2:05 PM", message: "Yard 1 is leased to Medline. Checking whether a second yard parcel can be carved out.", kind: "comment" },
+  ],
+  "d211": [
+    { initials: "DC", name: "Dina Cole", timestamp: "Today · 9:30 AM", message: "Marshalls returned comments on the LOI. They want two 5 year renewal options and a TI allowance of $8/sf.", kind: "comment" },
+    { initials: "PN", name: "Priya Nair", timestamp: "Aug 26 · 4:10 PM", message: "Renewal LOI sent to Marshalls at $15.50/sf base with 3% bumps.", kind: "comment" },
+  ],
+  "d212": [
+    { initials: "OR", name: "Omar Reyes", timestamp: "Today · 11:12 AM", message: "Planet Fitness wants to expand into B5 to add a studio and turf area. Waiting on their construction estimate.", kind: "comment" },
+    { initials: "PN", name: "Priya Nair", timestamp: "Aug 22 · 1:45 PM", message: "Planet Fitness holds a ROFO on B5. Proposal sent at $15.00/sf for 7 years.", kind: "comment" },
+  ],
+  "d213": [
+    { initials: "LP", name: "Lena Park", timestamp: "Aug 12 · 10:00 AM", message: "Verizon toured the space again. Corporate is reviewing whether to keep the C1 store before the June 2027 expiration.", kind: "comment" },
+    { initials: "PN", name: "Priya Nair", timestamp: "Aug 5 · 2:30 PM", message: "Flagged as at risk. Verizon has closed two nearby stores this year.", kind: "comment" },
+  ],
+  "d214": [
+    { initials: "JB", name: "Joe Barrett", timestamp: "Today · 9:05 AM", message: "Sweetgreen sent an inquiry for C5. They need a patio and a hood for a 2,400 sf shop.", kind: "comment" },
+    { initials: "PN", name: "Priya Nair", timestamp: "Aug 25 · 3:15 PM", message: "C5 has been available for 62 days. Sending the lease plan to Sweetgreen.", kind: "comment" },
+  ],
+  "d215": [
+    { initials: "TW", name: "Tara Webb", timestamp: "Aug 18 · 10:40 AM", message: "Burlington opened early renewal talks for A1. They want to keep the co-tenancy clause.", kind: "comment" },
+    { initials: "PN", name: "Priya Nair", timestamp: "Aug 12 · 9:20 AM", message: "Anchor lease runs through July 2029. Starting the renewal analysis.", kind: "comment" },
+  ],
   "d00": [
     { initials: "SO",  name: "Sarah Okonkwo",  timestamp: "Today · 9:14 AM", message: "Confirmed with the Amazon team — they want to move forward. Initial tour request submitted for Sep 3.", kind: "comment" },
     { initials: "AI",  name: "Deal Capture",   timestamp: "Today · 9:02 AM", message: "Deal created from inbound email. Stage set to Inquiry. Budget NER set to $98.00 based on current market rate.", kind: "agent"  },
@@ -1738,6 +1735,21 @@ const HEALTH_BY_STAGE: Record<StageValue, Record<HealthScore, HealthEntry>> = {
 }
 
 const HEALTH_OVERRIDES: Record<string, HealthEntry> = {
+  // --- Port Newark and Harbor Square ---
+  "d213": {
+    score: "at-risk",
+    context: "Lease expires Jun 30, 2027 with no decision",
+    summary: "Verizon is deciding whether to keep the C1 store. Corporate has closed two nearby locations this year.",
+    signals: [
+      "Two nearby Verizon stores closed in the last 12 months",
+      "No renewal term sheet requested after the second tour",
+      "Lease expires in 6 months",
+    ],
+    recs: [
+      { action: "Offer a short term renewal with a termination right to keep the tenant", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Start marketing C1 to backfill candidates", urgency: "This month", agentId: "deal-momentum" },
+    ],
+  },
   // d00 — Amazon.com · Inquiry · 2 encumbrances on Space 0800
   "d00": {
     score: "at-risk",
@@ -2851,7 +2863,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                   <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
                 ))}
               </TabsList>
-              <ProposalAiButton onClick={() => openForm("proposal-ai")} lockReason={proposalLock} />
+              <AiActionButton label="Proposal AI" tooltip="Add a proposal with VTS AI" onClick={() => openForm("proposal-ai")} lockReason={proposalLock} />
               </div>
               <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} /></TabsContent>
               <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} /></TabsContent>

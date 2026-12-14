@@ -39,12 +39,12 @@ const TENANT_PALETTE: { bg: string; text: string }[] = [
   { bg: "oklch(0.55 0.10 340)",  text: "#fff" }, // pink
 ]
 
-function getTenantColor(tenant: string, allTenants: string[]): { bg: string; text: string } {
+export function getTenantColor(tenant: string, allTenants: string[]): { bg: string; text: string } {
   const idx = allTenants.indexOf(tenant)
   return TENANT_PALETTE[idx % TENANT_PALETTE.length]
 }
 
-type ExpBucket = keyof typeof COLORS
+export type ExpBucket = keyof typeof COLORS
 
 type OptionDetail = {
   description: string
@@ -257,7 +257,7 @@ export const floors: Floor[] = [
   },
 ]
 
-const LEGEND_KEYS: { label: string; key: ExpBucket }[] = [
+export const LEGEND_KEYS: { label: string; key: ExpBucket }[] = [
   { label: "Vacant",    key: "vacant" },
   { label: "M2M",       key: "m2m" },
   { label: "2026",      key: "2026" },
@@ -295,9 +295,9 @@ export const DEFAULT_VIEW_OPTIONS = new Set([
   "Tenant Name", "Space", "Total Size", "LCD", "LXD", "Base rent ($/sf/yr)", "Deals", "Total Encumbrances",
 ])
 
-type ViewType = "Condensed" | "Standard" | "Expanded"
+export type ViewType = "Condensed" | "Standard" | "Expanded"
 
-const VIEW_CONFIG: Record<ViewType, { minHeight: number; padding: string; nameCls: string; metaCls: string }> = {
+export const VIEW_CONFIG: Record<ViewType, { minHeight: number; padding: string; nameCls: string; metaCls: string }> = {
   Condensed: { minHeight: 48,  padding: "4px 8px",   nameCls: "text-xs",   metaCls: "text-xxs" },
   Standard:  { minHeight: 84,  padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
   Expanded:  { minHeight: 120, padding: "14px 16px", nameCls: "text-base", metaCls: "text-sm" },
@@ -336,16 +336,16 @@ export function matchesFilters(space: Space, active: Record<string, string[]>): 
   return true
 }
 
-type ExpirationMode = "lease-abstract-in-place" | "lease-abstract-committed" | "in-place" | "in-place-committed"
+export type ExpirationMode = "lease-abstract-in-place" | "lease-abstract-committed" | "in-place" | "in-place-committed"
 
-const EXPIRATION_MODE_LABELS: Record<ExpirationMode, string> = {
+export const EXPIRATION_MODE_LABELS: Record<ExpirationMode, string> = {
   "lease-abstract-in-place":  "Lease Abstract Data (In-Place)",
   "lease-abstract-committed": "Lease Abstract Data (In-Place + Committed)",
   "in-place":                 "ERP Lease Data (In-Place)",
   "in-place-committed":       "ERP Lease Data (In-Place + Committed)",
 }
 
-function parseMDY(s: string): Date {
+export function parseMDY(s: string): Date {
   const [m, d, y] = s.split("/").map(Number)
   return new Date(y < 100 ? 2000 + y : y, m - 1, d)
 }
@@ -359,13 +359,13 @@ function getExpBucketForYear(y: number): ExpBucket {
 }
 
 type Encumbrance = NonNullable<Space["encumbrances"]>[0]
-function isEncumbranceActiveAtDate(enc: Encumbrance, date: Date): boolean {
-  const sourceSpace = floors.flatMap((f) => f.spaces).find((s) => s.suite === enc.suite)
+function isEncumbranceActiveAtDate(enc: Encumbrance, date: Date, pool: Space[]): boolean {
+  const sourceSpace = pool.find((s) => s.suite === enc.suite)
   if (!sourceSpace?.lxd) return false
   return date <= parseMDY(sourceSpace.lxd)
 }
 
-function getSpaceAtDate(space: Space, date: Date): Space {
+export function getSpaceAtDate(space: Space, date: Date, pool: Space[] = floors.flatMap((f) => f.spaces)): Space {
   if (space.lxd && space.lcd) {
     const lcd = parseMDY(space.lcd)
     const lxd = parseMDY(space.lxd)
@@ -377,7 +377,7 @@ function getSpaceAtDate(space: Space, date: Date): Space {
     const lcd = parseMDY(space.committedLcd)
     const lxd = parseMDY(space.committedLxd)
     if (date >= lcd && date <= lxd) {
-      const activeEncumbrances = space.encumbrances?.filter((e) => isEncumbranceActiveAtDate(e, date))
+      const activeEncumbrances = space.encumbrances?.filter((e) => isEncumbranceActiveAtDate(e, date, pool))
       return {
         ...space,
         tenant: space.committedTenant,
@@ -390,7 +390,7 @@ function getSpaceAtDate(space: Space, date: Date): Space {
       }
     }
   }
-  const activeEncumbrances = space.encumbrances?.filter((e) => isEncumbranceActiveAtDate(e, date))
+  const activeEncumbrances = space.encumbrances?.filter((e) => isEncumbranceActiveAtDate(e, date, pool))
   return {
     ...space,
     expBucket: "vacant",
@@ -402,10 +402,10 @@ function getSpaceAtDate(space: Space, date: Date): Space {
 
 // Slider date constants are now computed per-asset inside the StackingPlan component
 
-function addMonths(base: Date, months: number): Date {
+export function addMonths(base: Date, months: number): Date {
   const d = new Date(base); d.setMonth(d.getMonth() + months); return d
 }
-function formatSliderDate(d: Date): string {
+export function formatSliderDate(d: Date): string {
   return d.toLocaleDateString("en-US", { month: "short", year: "numeric" })
 }
 
@@ -430,7 +430,7 @@ function buildSpaceLabel(space: Space, floorNumber: number): string {
 }
 
 // --- Expiration Mode Popover ---
-function ExpirationModePopover({ mode, onSelect }: { mode: ExpirationMode; onSelect: (m: ExpirationMode) => void }) {
+export function ExpirationModePopover({ mode, onSelect }: { mode: ExpirationMode; onSelect: (m: ExpirationMode) => void }) {
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="outline" size="sm" className="mr-2 shrink-0 gap-1 whitespace-nowrap" />}>
@@ -453,11 +453,12 @@ function ExpirationModePopover({ mode, onSelect }: { mode: ExpirationMode; onSel
 }
 
 // --- View Settings Popover ---
-function ViewSettingsPopover({ viewType, onViewTypeChange, enabledOptions, onToggleOption, showSlider, onToggleSlider, colorMode, onColorModeChange }: {
+export function ViewSettingsPopover({ viewType, onViewTypeChange, enabledOptions, onToggleOption, showSlider, onToggleSlider, colorMode, onColorModeChange, options = VIEW_OPTIONS }: {
   viewType: ViewType; onViewTypeChange: (v: ViewType) => void
   enabledOptions: Set<string>; onToggleOption: (opt: string) => void
   showSlider: boolean; onToggleSlider: () => void
   colorMode: "expiration" | "tenant"; onColorModeChange: (m: "expiration" | "tenant") => void
+  options?: string[]
 }) {
   return (
     <Popover>
@@ -498,7 +499,7 @@ function ViewSettingsPopover({ viewType, onViewTypeChange, enabledOptions, onTog
             <Checkbox checked={showSlider} onCheckedChange={onToggleSlider} className="size-3.5" />
             <span className="text-sm">Time slider</span>
           </label>
-          {VIEW_OPTIONS.map((opt) => (
+          {options.map((opt) => (
             <label key={opt} className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-muted cursor-pointer">
               <Checkbox checked={enabledOptions.has(opt)} onCheckedChange={() => onToggleOption(opt)} className="size-3.5" />
               <span className="text-sm">{opt}</span>

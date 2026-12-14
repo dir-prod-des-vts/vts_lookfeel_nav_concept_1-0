@@ -1,0 +1,291 @@
+import type { Space } from "@/components/stacking-plan"
+
+// Site plan data for assets that are not stacked buildings: a single-tenant industrial campus and a small mall.
+// Geometry is in SVG user units. Spaces carry the same lease fields the stacking plan uses, so the same
+// filters, colors, timeline and flyout work on both plans.
+
+export type SiteSpace = Space & { x: number; y: number; w: number; h: number }
+
+export type SiteBuilding = {
+  /** Number passed to the shared flyout and clearing scope. */
+  number: number
+  name: string
+  /** Short label shown on the map above the building. */
+  tag: string
+  kind: "building" | "pad" | "yard"
+  x: number
+  y: number
+  w: number
+  h: number
+  spaces: SiteSpace[]
+}
+
+export type SiteFeature = {
+  kind: "road" | "asphalt" | "parking" | "lawn" | "dock" | "parcel"
+  x: number
+  y: number
+  w: number
+  h: number
+  label?: string
+}
+
+export type SitePlanData = {
+  assetId: string
+  width: number
+  height: number
+  acres: number
+  features: SiteFeature[]
+  buildings: SiteBuilding[]
+}
+
+const IND = "Logistics"
+
+const ROFO_PAD = {
+  tenant: "Medline Industries",
+  suite: "Bldg 1",
+  optionType: "ROFO",
+  priority: 1,
+  details: [
+    { label: "Trigger", value: "Landlord offers the expansion pad to market" },
+    { label: "Response Period", value: "30 days written notice" },
+    { label: "Priority", value: "1st right" },
+    { label: "Rent Basis", value: "Prevailing market rent" },
+  ],
+}
+
+const ROFO_B5 = {
+  tenant: "Planet Fitness",
+  suite: "B2",
+  optionType: "ROFO",
+  priority: 1,
+  details: [
+    { label: "Trigger", value: "Adjacent space becomes available" },
+    { label: "Response Period", value: "20 days written notice" },
+    { label: "Priority", value: "1st right" },
+    { label: "Rent Basis", value: "Prevailing market rent" },
+  ],
+}
+
+const enc = (tenant: string, suite: string, optionType: string, priority: number, trigger: string, response: string) => ({
+  tenant, suite, optionType, priority,
+  details: [
+    { label: "Trigger", value: trigger },
+    { label: "Response Period", value: response },
+    { label: "Priority", value: priority === 1 ? "1st right" : `${priority}nd right` },
+    { label: "Rent Basis", value: "Prevailing market rent" },
+  ],
+})
+
+const NNN = 9.5
+const retail = (base: number) => ({ baseRent: base, grossRent: +(base + NNN).toFixed(2), inPlaceRent: base })
+
+const PORT_NEWARK: SitePlanData = {
+  assetId: "port-newark",
+  width: 920,
+  height: 620,
+  acres: 38.5,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 880, h: 530, label: "Port Newark Distribution Center, 38.5 acres" },
+    { kind: "road", x: 0, y: 566, w: 920, h: 44, label: "Doremus Ave" },
+    { kind: "asphalt", x: 195, y: 60, w: 520, h: 100, label: "Trailer parking, 84 stalls" },
+    { kind: "asphalt", x: 195, y: 400, w: 520, h: 76, label: "Truck court" },
+    { kind: "parking", x: 195, y: 486, w: 330, h: 60, label: "Employee parking, 220 spaces" },
+    { kind: "lawn", x: 560, y: 486, w: 155, h: 60 },
+    { kind: "asphalt", x: 745, y: 400, w: 110, h: 76 },
+    ...Array.from({ length: 12 }, (_, i): SiteFeature => ({ kind: "dock", x: 207 + i * 42, y: 395, w: 22, h: 8 })),
+  ],
+  buildings: [
+    {
+      number: 1,
+      name: "Building 1",
+      tag: "Distribution center",
+      kind: "building",
+      x: 195, y: 170, w: 520, h: 230,
+      spaces: [
+        {
+          suite: "Bldg 1", sf: 412000, tenant: "Medline Industries", standardizedTenant: "Medline Industries", industry: IND,
+          baseRent: 16.75, grossRent: 19.4, inPlaceRent: 16.75, lcd: "03/01/21", lxd: "02/28/32", expBucket: "2030",
+          leaseOptions: ["Renewal Option", "ROFO"], deals: 1, dealNote: "Medline Industries | Renewal talks",
+          x: 195, y: 170, w: 520, h: 230,
+        },
+      ],
+    },
+    {
+      number: 2,
+      name: "Expansion pad",
+      tag: "Pad A",
+      kind: "pad",
+      x: 50, y: 170, w: 120, h: 230,
+      spaces: [
+        {
+          suite: "Pad A", sf: 96000, expBucket: "available", listed: true, daysListed: 118, daysVacant: 118, deals: 1,
+          dealNote: "Medline Industries | Expansion proposal", internalNote: "Build-to-suit, pad ready, utilities stubbed",
+          encumbrances: [ROFO_PAD],
+          x: 50, y: 170, w: 120, h: 230,
+        },
+      ],
+    },
+    {
+      number: 3,
+      name: "Trailer yard",
+      tag: "Yard 1",
+      kind: "yard",
+      x: 745, y: 170, w: 110, h: 230,
+      spaces: [
+        {
+          suite: "Yard 1", sf: 87120, tenant: "Medline Industries", standardizedTenant: "Medline Industries", industry: IND,
+          baseRent: 2.4, grossRent: 2.9, inPlaceRent: 2.4, lcd: "03/01/21", lxd: "02/28/32", expBucket: "2030",
+          leaseOptions: ["Renewal Option"],
+          x: 745, y: 170, w: 110, h: 230,
+        },
+      ],
+    },
+  ],
+}
+
+const HARBOR_SQUARE: SitePlanData = {
+  assetId: "harbor-square",
+  width: 1000,
+  height: 680,
+  acres: 14.2,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Harbor Square Mall, 14.2 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Post Rd" },
+    { kind: "parking", x: 60, y: 200, w: 760, h: 290, label: "Parking, 640 spaces" },
+    { kind: "lawn", x: 690, y: 510, w: 280, h: 90, label: "Pylon sign" },
+    { kind: "asphalt", x: 60, y: 490, w: 600, h: 10 },
+  ],
+  buildings: [
+    {
+      number: 1,
+      name: "Building A",
+      tag: "Anchors",
+      kind: "building",
+      x: 60, y: 70, w: 560, h: 110,
+      spaces: [
+        {
+          suite: "A1", sf: 38000, tenant: "Burlington Stores", standardizedTenant: "Burlington Stores", industry: "Retail",
+          ...retail(14.5), lcd: "08/01/19", lxd: "07/31/29", expBucket: "2029", leaseOptions: ["Renewal Option", "Termination Option"],
+          dba: "Burlington Coat Factory", internalNote: "Co-tenancy clause tied to Marshalls occupancy", deals: 1, dealNote: "Burlington Stores | Renewal inquiry", x: 60, y: 70, w: 330, h: 110,
+        },
+        {
+          suite: "A2", sf: 26500, tenant: "Marshalls", standardizedTenant: "Marshalls", industry: "Retail",
+          ...retail(16), lcd: "03/01/18", lxd: "02/28/27", expBucket: "2027", leaseOptions: ["Renewal Option"],
+          encumbrances: [enc("Burlington Stores", "A1", "Termination Option", 1, "Marshalls goes dark or vacates", "90 days written notice")],
+          deals: 1, dealNote: "Marshalls | Renewal LOI", x: 390, y: 70, w: 230, h: 110,
+        },
+      ],
+    },
+    {
+      number: 2,
+      name: "Building B",
+      tag: "Junior anchors and restaurants",
+      kind: "building",
+      x: 60, y: 500, w: 600, h: 90,
+      spaces: [
+        {
+          suite: "B1", sf: 12000, tenant: "Petco", standardizedTenant: "Petco", industry: "Retail",
+          ...retail(24), dba: "Petco Animal Supplies", lcd: "06/01/20", lxd: "05/31/30", expBucket: "2030", leaseOptions: ["Renewal Option"],
+          encumbrances: [enc("Planet Fitness", "B2", "ROFO", 1, "Landlord offers the space to market", "20 days written notice")],
+          x: 60, y: 500, w: 162, h: 90,
+        },
+        {
+          suite: "B2", sf: 18500, tenant: "Planet Fitness", standardizedTenant: "Planet Fitness", industry: "Fitness",
+          ...retail(15.5), lcd: "01/01/21", lxd: "12/31/30", expBucket: "2030", leaseOptions: ["Renewal Option", "ROFO"],
+          deals: 1, dealNote: "Planet Fitness | Expansion proposal", x: 222, y: 500, w: 251, h: 90,
+        },
+        {
+          suite: "B3", sf: 4200, tenant: "Panera Bread", standardizedTenant: "Panera Bread", industry: "Food & Beverage",
+          ...retail(38), lcd: "05/01/17", lxd: "04/30/27", expBucket: "2027", leaseOptions: ["Renewal Option"],
+          encumbrances: [enc("Chipotle", "B4", "Expansion Option", 1, "Space becomes available", "30 days written notice")],
+          x: 473, y: 500, w: 57, h: 90,
+        },
+        {
+          suite: "B4", sf: 2800, tenant: "Chipotle", standardizedTenant: "Chipotle Mexican Grill", industry: "Food & Beverage",
+          ...retail(42), lcd: "02/01/22", lxd: "01/31/32", expBucket: "2030", leaseOptions: ["Renewal Option", "Expansion Option"],
+          x: 530, y: 500, w: 38, h: 90,
+        },
+        {
+          suite: "B5", sf: 6800, expBucket: "vacant", listed: true, daysListed: 140, daysVacant: 140, deals: 1,
+          dealNote: "Planet Fitness | Expansion proposal", internalNote: "Planet Fitness expansion under review", encumbrances: [ROFO_B5, enc("Chipotle", "B4", "Expansion Option", 2, "Adjacent space becomes available", "30 days written notice")], x: 568, y: 500, w: 92, h: 90,
+        },
+      ],
+    },
+    {
+      number: 3,
+      name: "Building C",
+      tag: "In-line shops",
+      kind: "building",
+      x: 850, y: 200, w: 90, h: 280,
+      spaces: [
+        {
+          suite: "C1", sf: 3100, tenant: "Verizon", standardizedTenant: "Verizon Wireless", industry: "Services",
+          ...retail(46), dba: "Verizon Wireless Store", lcd: "10/01/19", lxd: "06/30/27", expBucket: "2027", leaseOptions: ["Renewal Option", "ROFR"],
+          deals: 1, dealNote: "Verizon | Renewal touring", x: 850, y: 200, w: 90, h: 82,
+        },
+        {
+          suite: "C2", sf: 1900, tenant: "Sally Beauty", standardizedTenant: "Sally Beauty", industry: "Retail",
+          ...retail(34), lcd: "04/01/21", lxd: "03/31/28", expBucket: "2028", leaseOptions: ["Renewal Option"],
+          encumbrances: [enc("Verizon", "C1", "ROFR", 1, "Third party offer received", "10 business days")],
+          x: 850, y: 282, w: 90, h: 50,
+        },
+        {
+          suite: "C3", sf: 1400, tenant: "Great Clips", standardizedTenant: "Great Clips", industry: "Services",
+          ...retail(36), lcd: "09/01/20", lxd: "08/31/27", expBucket: "2027", leaseOptions: ["Renewal Option", "Expansion Option"],
+          x: 850, y: 332, w: 90, h: 37,
+        },
+        {
+          suite: "C4", sf: 1800, tenant: "GameStop", standardizedTenant: "GameStop", industry: "Retail",
+          ...retail(32), lcd: "11/01/22", lxd: "10/31/27", expBucket: "2027", leaseOptions: ["Renewal Option", "ROFR"],
+          x: 850, y: 369, w: 90, h: 48,
+        },
+        {
+          suite: "C5", sf: 2400, expBucket: "available", listed: true, daysListed: 62, daysVacant: 62, deals: 1,
+          dealNote: "Sweetgreen | Inquiry", encumbrances: [enc("Great Clips", "C3", "Expansion Option", 1, "Space becomes available", "30 days written notice"), enc("GameStop", "C4", "ROFR", 2, "Third party offer received", "10 business days")], x: 850, y: 417, w: 90, h: 63,
+        },
+      ],
+    },
+    {
+      number: 4,
+      name: "Outparcels",
+      tag: "Pads",
+      kind: "building",
+      x: 700, y: 70, w: 240, h: 80,
+      spaces: [
+        {
+          suite: "D1", sf: 2200, tenant: "Dunkin'", standardizedTenant: "Dunkin' Brands", industry: "Food & Beverage",
+          ...retail(62), dba: "Dunkin' Donuts", internalNote: "Drive-thru pad, exclusive on coffee", lcd: "04/01/20", lxd: "03/31/30", expBucket: "2030", leaseOptions: ["Renewal Option"],
+          x: 700, y: 70, w: 90, h: 70,
+        },
+        {
+          suite: "D2", sf: 3800, tenant: "Chase Bank", standardizedTenant: "JPMorgan Chase", industry: "Financial Services",
+          ...retail(58), lcd: "07/01/16", lxd: "06/30/31", expBucket: "2030", leaseOptions: ["Renewal Option"],
+          x: 820, y: 70, w: 120, h: 80,
+        },
+      ],
+    },
+  ],
+}
+
+export const SITE_PLANS: Record<string, SitePlanData> = {
+  "port-newark": PORT_NEWARK,
+  "harbor-square": HARBOR_SQUARE,
+}
+
+export const SITE_PLAN_ASSET_IDS = Object.keys(SITE_PLANS)
+
+export function hasSitePlan(assetId?: string | null): boolean {
+  return !!assetId && assetId in SITE_PLANS
+}
+
+/** Occupied and vacant area plus the vacant space list for the overview availability card. */
+export function sitePlanAvailability(assetId: string) {
+  const plan = SITE_PLANS[assetId]
+  const all = plan.buildings.flatMap(b => b.spaces)
+  const counted = plan.buildings.filter(b => b.kind === "building").flatMap(b => b.spaces)
+  return {
+    occupiedSf: counted.filter(s => s.tenant).reduce((a, s) => a + s.sf, 0),
+    vacantSf: counted.filter(s => !s.tenant).reduce((a, s) => a + s.sf, 0),
+    vacantSpaces: all.filter(s => !s.tenant).map(s => ({ space: s.suite, sf: s.sf, daysVacant: s.daysVacant ?? 0 })),
+  }
+}

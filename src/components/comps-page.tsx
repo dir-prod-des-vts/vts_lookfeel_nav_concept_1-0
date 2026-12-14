@@ -137,6 +137,11 @@ const COMP_META: Record<string, CompMeta> = {
   c64: { sector: "Office", leaseType: "Modified gross",     recoveries: 17,   tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 8.0 },
   c68: { sector: "Office", leaseType: "Triple net",         recoveries: 20,   tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 7.5 },
   c70: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
+  cn01: { sector: "Industrial", leaseType: "Triple net", recoveries: 3.1, tenantRep: "CBRE", leasingBroker: "JLL", discountRate: 7.0 },
+  cn02: { sector: "Industrial", leaseType: "Triple net", recoveries: 2.9, tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark", discountRate: 7.0 },
+  cn03: { sector: "Industrial", leaseType: "Triple net", recoveries: 3.0, tenantRep: "JLL", leasingBroker: "CBRE", discountRate: 7.5 },
+  cn04: { sector: "Retail", leaseType: "Triple net", recoveries: 8.4, tenantRep: "Newmark", leasingBroker: "CBRE", discountRate: 7.5 },
+  cn05: { sector: "Retail", leaseType: "Triple net", recoveries: 12.2, tenantRep: "JLL", leasingBroker: "Cushman & Wakefield", discountRate: 7.0 },
 }
 
 function calcNer(c: Comp): number {
@@ -274,6 +279,11 @@ export const COMPS: Comp[] = [
   { id: "cx12", label: "Google Denver office",        tenant: "Google LLC",              currentAddress: "1600 Glenarm Pl",            citySubmarket: "Denver / CBD",                   sf: 32000, term: 84,  rent: 42.00, esca: "3% fixed",    ti: 58.00,  freeRent:  6, lcd: "04/01/22", executedDate: "10/01/21", createdDate: "12/15/21", note: null,                   industry: "Technology",          dealType: "New deal",   archived: false },
   { id: "cx13", label: "Charles Schwab Denver HQ",    tenant: "Charles Schwab",          currentAddress: "215 Fremont St",             citySubmarket: "Denver / CBD",                   sf: 55000, term: 120, rent: 44.00, esca: "3% fixed",    ti: 62.00,  freeRent:  7, lcd: "06/01/23", executedDate: "12/01/22", createdDate: "02/10/23", note: "Verified with broker", industry: "Financial services",  dealType: "Renewal",    archived: false },
   { id: "cx14", label: "Palantir Denver office",      tenant: "Palantir Technologies",   currentAddress: "1555 Blake St",              citySubmarket: "Denver / CBD",                   sf: 25000, term: 84,  rent: 40.00, esca: "3% fixed",    ti: 52.00,  freeRent:  5, lcd: "10/01/25", executedDate: "04/01/25", createdDate: "06/18/25", note: null,                   industry: "Technology",          dealType: "New deal",   archived: false },
+  { id: "cn01", label: "Wayfair Newark DC", tenant: "Wayfair", currentAddress: "120 Doremus Ave", citySubmarket: "Northern New Jersey / Port Newark", sf: 380000, term: 120, rent: 17.00, esca: "3% fixed", ti: 3.00, freeRent: 0, lcd: "04/01/24", executedDate: "10/01/23", createdDate: "12/10/23", note: null, industry: "Retail and e-commerce", dealType: "New deal", archived: false },
+  { id: "cn02", label: "Ryder Elizabeth yard", tenant: "Ryder System", currentAddress: "1 Port Terminal Blvd", citySubmarket: "Northern New Jersey / Port Newark", sf: 95000, term: 84, rent: 18.25, esca: "3% fixed", ti: 2.50, freeRent: 0, lcd: "09/01/24", executedDate: "03/01/24", createdDate: "05/12/24", note: null, industry: "Transportation", dealType: "Renewal", archived: false },
+  { id: "cn03", label: "DHL Kearny cross-dock", tenant: "DHL Supply Chain", currentAddress: "400 Central Ave", citySubmarket: "Northern New Jersey / Kearny", sf: 210000, term: 96, rent: 16.50, esca: "2.5% fixed", ti: 2.00, freeRent: 0, lcd: "06/01/25", executedDate: "12/01/24", createdDate: "02/20/25", note: null, industry: "Logistics", dealType: "Expansion", archived: false },
+  { id: "cn04", label: "TJ Maxx Fairfield", tenant: "TJ Maxx", currentAddress: "1500 Post Rd", citySubmarket: "Fairfield County / Fairfield", sf: 28000, term: 120, rent: 22.00, esca: "Fixed bumps", ti: 9.00, freeRent: 2, lcd: "08/01/24", executedDate: "02/01/24", createdDate: "04/05/24", note: null, industry: "Retail", dealType: "Renewal", archived: false },
+  { id: "cn05", label: "Starbucks Black Rock", tenant: "Starbucks", currentAddress: "1700 Fairfield Ave", citySubmarket: "Fairfield County / Bridgeport", sf: 2400, term: 120, rent: 64.00, esca: "10% every 5 yr", ti: 25.00, freeRent: 3, lcd: "11/01/25", executedDate: "05/01/25", createdDate: "07/12/25", note: null, industry: "Food and beverage", dealType: "New deal", archived: false },
 ]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

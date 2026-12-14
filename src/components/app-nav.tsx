@@ -29,6 +29,7 @@ import {
 } from "@/components/blocks/inventory/asset-selector"
 import { VtsProvider, type VtsLinkProps } from "@/components/foundations/vts-provider"
 import { AppShell as DsAppShell } from "@/components/layouts/app-shell"
+import { hasSitePlan } from "@/lib/site-plan-data"
 import { LogoMenuContent } from "@/components/logo-menu-content"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -248,7 +249,7 @@ export function AppFrame({
 
   const isPortfolioOrAll = selectedAssetId === "all" || portfolios.some((p) => p.id === selectedAssetId)
   const data = React.useMemo<AppNavData>(() => {
-    const base = NAV.filter((item) => !isPortfolioOrAll || item.id !== "stacking")
+    const base = NAV.filter((item) => !isPortfolioOrAll || item.id !== "stacking").map((item) => (item.id === "stacking" && hasSitePlan(selectedAssetId) ? { ...item, label: "Site plan" } : item))
     const items = isPortfolioOrAll
       ? [
           ...base.slice(0, 1),
@@ -260,7 +261,7 @@ export function AppFrame({
       items: [...items, ASK_VTS, ...(hideAgentsPage ? [] : [VTS_AGENTS])],
       footer: FOOTER,
     }
-  }, [isPortfolioOrAll, hideAgentsPage])
+  }, [isPortfolioOrAll, hideAgentsPage, selectedAssetId])
 
   const selectorData = React.useMemo<AssetSelectorData>(
     () => ({

@@ -93,8 +93,9 @@ export function clearablesFor(
   space: { suite: string; sf: number; tenant?: string; leaseOptions?: string[]; encumbrances?: { tenant: string; optionType: string; details: { label: string; value: string }[] }[] },
   floor: number,
   optionDetails: Record<string, OptionInfo>,
+  locationLabel?: string,
 ): ClearableEncumbrance[] {
-  const base = { suite: `Suite ${space.suite}`, floor: `Floor ${floor}`, sf: space.sf }
+  const base = { suite: `Suite ${space.suite}`, floor: locationLabel ?? `Floor ${floor}`, sf: space.sf }
   const items: ClearableEncumbrance[] = []
   if (space.tenant && space.leaseOptions?.includes("Renewal Option")) {
     const d = optionDetails["Renewal Option"]

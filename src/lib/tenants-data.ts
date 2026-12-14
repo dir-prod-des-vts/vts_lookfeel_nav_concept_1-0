@@ -95,6 +95,8 @@ export const ASSET_MANAGER: Record<string, string> = {
   "200 Berkeley Street": "Marcus Reid",
   "One Peachtree Center": "James Wu",
   "Two Union Square": "Tom Reyes",
+  "Port Newark Distribution Center": "Jordan Ellis",
+  "Harbor Square Mall": "Priya Nair",
 }
 
 function stripLocation(name: string) {

@@ -87,6 +87,12 @@ export const APPRAISALS: Appraisal[] = [
   { id: "a32", label: "Lender scenario",        asset: "Two Union Square",    appraisalYear: 2026, floor: "Floor 36", space: "3600", size: 14500, startDate: "05/01/26", term: 84,  baseRent: 60.00, baseRentStep: { month: 37, rent: 69.00 }, esca: "3% fixed",    ti: 56.00, freeRent: 5,  nerSizeYr: 57.00, dateEntered: "01/20/26", archived: false },
   { id: "a33", label: "Stressed scenario",      asset: "Two Union Square",    appraisalYear: 2026, floor: "Floor 32", space: "3200", size: 14500, startDate: "08/01/26", term: 60,  baseRent: 55.00, esca: "3% fixed",     ti: 48.00, freeRent: 4,  nerSizeYr: 52.50, dateEntered: "02/10/26", archived: false },
 
+  // Port Newark DC (Northern New Jersey) and Harbor Square (Fairfield County)
+  { id: "a34", label: "Base case", asset: "Port Newark DC", appraisalYear: 2026, floor: "Ground", space: "Bldg 1", size: 412000, startDate: "03/01/27", term: 132, baseRent: 16.75, esca: "3% fixed", ti: 3.50, freeRent: 0, nerSizeYr: 16.20, dateEntered: "02/12/26", archived: false },
+  { id: "a35", label: "Lender scenario", asset: "Port Newark DC", appraisalYear: 2026, floor: "Ground", space: "Bldg 1", size: 412000, startDate: "03/01/27", term: 132, baseRent: 16.25, esca: "3% fixed", ti: 3.50, freeRent: 0, nerSizeYr: 15.75, dateEntered: "03/04/26", archived: false },
+  { id: "a36", label: "Base case", asset: "Harbor Square", appraisalYear: 2026, floor: "Ground", space: "A2", size: 26500, startDate: "03/01/27", term: 60, baseRent: 16.00, baseRentStep: { month: 37, rent: 17.00 }, esca: "2% fixed", ti: 8.00, freeRent: 2, nerSizeYr: 14.60, dateEntered: "01/22/26", archived: false },
+  { id: "a37", label: "Lender scenario", asset: "Harbor Square", appraisalYear: 2026, floor: "Ground", space: "A2", size: 26500, startDate: "03/01/27", term: 60, baseRent: 15.00, esca: "3% fixed", ti: 6.00, freeRent: 1, nerSizeYr: 13.80, dateEntered: "02/20/26", archived: false },
+
   // Archived
   { id: "a11", label: "2024 initial draft",    asset: "VTS Tower HQ",        appraisalYear: 2024, floor: "Floor 14", space: "1400", size: 12500, startDate: "01/01/24", term: 84,  baseRent: 82.00, esca: "3% fixed",    ti: 75.00, freeRent: 6,  nerSizeYr: 79.10, dateEntered: "08/10/23", archived: true  },
   { id: "a12", label: "2023 base case",        asset: "One Financial Plaza", appraisalYear: 2023, floor: "Floor 8",  space: "800",  size: 7400,  startDate: "01/01/23", term: 60,  baseRent: 70.00, esca: "3% fixed",    ti: 65.00, freeRent: 4,  nerSizeYr: 67.30, dateEntered: "06/05/22", archived: true  },
