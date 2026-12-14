@@ -15,6 +15,8 @@ export const ASSET_KPIS: Record<string, {
   "peachtree":     { rsf: "1.09M sf", occupancy: 85, avgNer: "$33/sf", nerBudgetDelta: "+1.9%", nerBudgetUp: true,  walt: "4.7 yrs", expiring12mo: 1, activeDeals: 0, inPlaceRent: 31, uwDelta: 0.4, rolloverSf: 29000 },
   "union-square":  { rsf: "940K sf",  occupancy: 93, avgNer: "$56/sf", nerBudgetDelta: "+4.4%", nerBudgetUp: true,  walt: "5.9 yrs", expiring12mo: 3, activeDeals: 4, inPlaceRent: 52, uwDelta: 2.8, rolloverSf: 105000 },
   "200-berkeley":  { rsf: "678K sf",  occupancy: 79, avgNer: "$71/sf", nerBudgetDelta: "-0.8%", nerBudgetUp: false, walt: "3.3 yrs", expiring12mo: 2, activeDeals: 1, inPlaceRent: 67, uwDelta: -1.5, rolloverSf: 54000 },
+  "port-newark":   { rsf: "412K sf",  occupancy: 100, avgNer: "$16/sf", nerBudgetDelta: "+2.6%", nerBudgetUp: true,  walt: "5.2 yrs", expiring12mo: 0, activeDeals: 3, alert: "Expansion pad available", inPlaceRent: 17, uwDelta: 2.6, rolloverSf: 0 },
+  "harbor-square": { rsf: "125K sf",  occupancy: 93, avgNer: "$26/sf", nerBudgetDelta: "-1.1%", nerBudgetUp: false, walt: "2.4 yrs", expiring12mo: 5, activeDeals: 5, alert: "5 leases expiring", inPlaceRent: 28, uwDelta: -1.1, rolloverSf: 37000 },
 }
 
 /** "1.37M sf" or "823K sf" as a number of square feet. */

@@ -571,7 +571,7 @@ function AgentSettingsPanel({
           </ToggleGroup>
           {scope === "Properties" && (
             <div className="flex flex-col gap-2">
-              {["VTS Tower HQ", "Empire State Bldg", "One Financial Plaza", "Willis Tower", "30 Hudson Yards", "Salesforce Tower", "200 Berkeley Street", "One World Trade Ctr", "Two Union Square"].map(opt => (
+              {["VTS Tower HQ", "Empire State Bldg", "One Financial Plaza", "Willis Tower", "30 Hudson Yards", "Salesforce Tower", "200 Berkeley Street", "One World Trade Ctr", "Two Union Square", "Port Newark DC", "Harbor Square Mall"].map(opt => (
                 <label key={opt} className="flex items-center gap-2 cursor-pointer">
                   <Checkbox
                     checked={scopeValues.includes(opt)}

@@ -22,6 +22,8 @@ import { DealProfile, TenantLogoImage, type DealStatus } from "@/components/deal
 import { ThemeShowcase } from "@/components/theme-showcase"
 import { FilterMenu } from "@/components/filter-menu"
 import { AgentPrinciples } from "@/components/agent-principles"
+import { SitePlan } from "@/components/site-plan"
+import { hasSitePlan, sitePlanAvailability } from "@/lib/site-plan-data"
 import { StackingPlan, type StackingPlanSpaceRef, type StackingPlanHandle, type StackingPlanCommand } from "@/components/stacking-plan"
 import { SpacesPage, type Space as SpacesPageSpace } from "@/components/spaces-page"
 import { SpaceDetailPage, type SpaceRef, type SpaceStatus } from "@/components/space-detail-page"
@@ -73,6 +75,13 @@ const STACKING_COMMANDS: ChatCommand[] = [
   { label: "Show 2028 expirations", reply: "Filtered to spaces expiring in 2028. Three tenants are in their renewal windows.", cmd: { type: "replaceFilters", filters: { expBucket: ["2028"] } } },
   { label: "Show vacant spaces", reply: "Filtered to all currently vacant spaces across the building.", cmd: { type: "replaceFilters", filters: { occupancy: ["vacant"] } } },
   { label: "Show near-term renewal risks", reply: "Filtered to leases expiring in 2027 and 2028. Five tenants are within their renewal windows — I'd recommend initiating outreach for Pacific Wealth, Meridian Health, and Carlyle first given their encumbrance positions.", cmd: { type: "replaceFilters", filters: { expBucket: ["2027", "2028"] } } },
+]
+
+const SITE_PLAN_COMMANDS: ChatCommand[] = [
+  { label: "Fast-forward 18 months", reply: "Showing the site plan 18 months from now. Several leases expire in this window.", cmd: { type: "setSliderMonths", months: 18 } },
+  { label: "Show 2027 expirations", reply: "Filtered to spaces expiring in 2027.", cmd: { type: "replaceFilters", filters: { expBucket: ["2027"] } } },
+  { label: "Show vacant spaces", reply: "Filtered to the vacant and available spaces on the site.", cmd: { type: "replaceFilters", filters: { occupancy: ["vacant"] } } },
+  { label: "Clear filters", reply: "Cleared all filters.", cmd: { type: "clearFilters" } },
 ]
 
 // Maps stacking-plan display names → standardized LEASES tenant names
@@ -352,6 +361,8 @@ const ASSET_MARKET: Record<string, string> = {
   "peachtree":     "Atlanta",
   "union-square":  "Seattle",
   "200-berkeley":  "Boston",
+  "port-newark":   "Northern New Jersey",
+  "harbor-square": "Fairfield County",
 }
 
 const PILL_BASE = "inline-flex items-center rounded-full bg-primary/10 text-primary px-2.5 py-1 text-sm font-medium tabular-nums transition-colors cursor-pointer select-none hover:bg-primary/20"
@@ -420,10 +431,12 @@ export const ASSETS = [
   { id: "peachtree",     name: "One Peachtree Center",     address: "303 Peachtree St NE, Atlanta, GA 30308",    lat: 33.7579,  lng: -84.3878,  market: "Atlanta" },
   { id: "union-square",  name: "Two Union Square",         address: "601 Union St, Seattle, WA 98101",           lat: 47.6062,  lng: -122.3321, market: "Seattle" },
   { id: "200-berkeley",  name: "200 Berkeley Street",      address: "200 Berkeley St, Boston, MA 02116",         lat: 42.3488,  lng: -71.0756,  market: "Boston" },
+  { id: "port-newark",   name: "Port Newark Distribution Center", address: "88 Doremus Ave, Newark, NJ 07105",   lat: 40.7100,  lng: -74.1350,  market: "Northern New Jersey" },
+  { id: "harbor-square", name: "Harbor Square Mall",       address: "1250 Post Rd, Fairfield, CT 06824",         lat: 41.1430,  lng: -73.2630,  market: "Fairfield County" },
 ]
 
 export const PORTFOLIOS = [
-  { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley"] },
+  { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley", "port-newark", "harbor-square"] },
   { id: "west-coast",  name: "West Coast Portfolio", assetIds: ["salesforce", "transamerica", "union-square"] },
   { id: "midwest",     name: "Midwest Holdings",     assetIds: ["willis", "hudson-yards", "peachtree"] },
 ]
@@ -439,6 +452,8 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "transamerica":  { city: "Built 1972 · 48 floors · Office",   image: "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=800&h=500&fit=crop&auto=format" },
   "peachtree":     { city: "Built 1992 · 60 floors · Office",   image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&h=500&fit=crop&auto=format" },
   "union-square":  { city: "Built 1989 · 56 floors · Office",   image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&h=500&fit=crop&auto=format" },
+  "port-newark":   { city: "Built 2008 · 1 building · Industrial",   image: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&h=500&fit=crop&auto=format" },
+  "harbor-square": { city: "Built 1989 · 4 buildings · Retail",     image: "https://images.unsplash.com/photo-1519567241046-7f570eee3ce6?w=800&h=500&fit=crop&auto=format" },
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
 
@@ -545,7 +560,8 @@ export default function App() {
   const [selectedLease, setSelectedLease] = React.useState<Lease | null>(null)
   const [selectedTenant, setSelectedTenant] = React.useState<string | null>(() => parseHash().tenant)
   const [selectedBudget, setSelectedBudget] = React.useState<Budget | null>(() => BUDGETS.find(b => b.id === parseHash().budget) ?? null)
-  const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new")
+  const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new" || parseHash().budget === "new-ai")
+  const [budgetAi, setBudgetAi] = React.useState(() => parseHash().budget === "new-ai")
   const [editingBudget, setEditingBudget] = React.useState(() => Boolean(parseHash().budget) && parseHash().edit === "1")
   const [addingRequirement, setAddingRequirement] = React.useState(false)
   const [editingRequirement, setEditingRequirement] = React.useState<Requirement | null>(null)
@@ -576,7 +592,7 @@ export default function App() {
     if (selectedDeal && dealPane && dealPane !== "updates") params.push(`pane=${dealPane}`)
     if (selectedDeal && dealForm) params.push(`form=${encodeURIComponent(dealForm)}`)
     if (currentPage === "tenants" && selectedTenant) params.push(`tenant=${encodeURIComponent(selectedTenant)}`)
-    if (currentPage === "budgets" && addingBudget) params.push("budget=new")
+    if (currentPage === "budgets" && addingBudget) params.push(budgetAi ? "budget=new-ai" : "budget=new")
     else if (currentPage === "budgets" && selectedBudget) params.push(`budget=${selectedBudget.id}`, ...(editingBudget ? ["edit=1"] : []))
     if (currentPage === "ai" && agentView === "grid") params.push("view=grid")
     params.push(navCollapsed ? "nav=collapsed" : "nav=expanded")
@@ -596,7 +612,7 @@ export default function App() {
         scrollMainTo(0)
       }
     }
-  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
+  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
 
   React.useEffect(() => {
     const onScroll = (e: Event) => {
@@ -620,7 +636,8 @@ export default function App() {
       if (page === "leases") setSelectedLease(null)
       setSelectedTenant(page === "tenants" ? tenant : null)
       setSelectedBudget(page === "budgets" ? findBudgetRef.current(budget) : null)
-      setAddingBudget(page === "budgets" && budget === "new")
+      setAddingBudget(page === "budgets" && (budget === "new" || budget === "new-ai"))
+      setBudgetAi(page === "budgets" && budget === "new-ai")
       setEditingBudget(page === "budgets" && Boolean(budget) && budget !== "new" && edit === "1")
       setSelectedAssetId(asset)
       setDefaultAgentId(agentId ?? undefined)
@@ -659,7 +676,7 @@ export default function App() {
 
   const PAGE_LABELS: Record<string, string> = {
     "dashboard": "Overview",
-    "stacking": "Stacking plan", "spaces": "Spaces",
+    "stacking": hasSitePlan(selectedAssetId) ? "Site plan" : "Stacking plan", "spaces": "Spaces",
     "leases": "Leases", "critical-dates": "Critical dates", "options-rights": "Options & rights", "tenants": "Tenants",
     "deals": "Deals", "deal-tasks": "Deal tasks", "tenant-coord": "Tenant coordination", "requirements": "Requirements",
     "planning": "Planning", "budgets": "Budgets", "appraisals": "Appraisals", "comps": "Comps", "doc-vault": "Doc vault",
@@ -674,6 +691,7 @@ export default function App() {
 
   const selectedPortfolio = PORTFOLIOS.find(p => p.id === selectedAssetId)
   const selectedAsset = ASSETS.find(a => a.id === selectedAssetId)
+  const sitePlanAvail = selectedAsset && hasSitePlan(selectedAsset.id) ? sitePlanAvailability(selectedAsset.id) : undefined
   const isMultiAsset = selectedAssetId === "all" || !!selectedPortfolio
 
   // Asset names currently in scope — used to scope asset filter options on list pages
@@ -695,6 +713,8 @@ export default function App() {
     "one-wtc":       "One World Trade Ctr",
     "transamerica":  "Transamerica Pyramid",
     "200-berkeley":  "200 Berkeley St",
+    "port-newark":   "Port Newark DC",
+    "harbor-square": "Harbor Square",
     "peachtree":     "One Peachtree Ctr",
     "union-square":  "Two Union Square",
   }
@@ -707,6 +727,8 @@ export default function App() {
     "willis":        ["Chicago"],
     "one-wtc":       ["New York"],
     "200-berkeley":  ["Boston"],
+    "port-newark":   ["Northern New Jersey"],
+    "harbor-square": ["Fairfield County"],
     "hudson-yards":  ["New York"],
     "transamerica":  ["San Francisco"],
     "union-square":  ["Seattle"],
@@ -1149,13 +1171,35 @@ export default function App() {
     }
     if (page === "stacking") {
       const handleStackingSpaceClick = (s: StackingPlanSpaceRef) => {
-        setSelectedSpace({ suite: s.suite, floor: `Floor ${s.floor}`, sf: s.sf, status: s.status, tenant: s.tenant, rent: s.rent, expiry: s.expiry, assetName: selectedAsset?.name })
+        setSelectedSpace({ suite: s.suite, floor: /^\d+$/.test(s.floor) ? `Floor ${s.floor}` : s.floor, sf: s.sf, status: s.status, tenant: s.tenant, rent: s.rent, expiry: s.expiry, assetName: selectedAsset?.name })
         setSelectedSpaceStatus((s.status as SpaceStatus) ?? "Available")
         setCurrentPage("spaces")
       }
+      const siteAsset = hasSitePlan(selectedAssetId) ? selectedAsset : undefined
       return (
         <div className="flex flex-col flex-1 min-h-0">
-          <BuildingHeader {...pagedHeaderProps} onCommand={(cmd) => stackingPlanRef.current?.applyCommand(cmd as StackingPlanCommand)} commandSuggestions={STACKING_COMMANDS} />
+          <BuildingHeader {...pagedHeaderProps} onCommand={(cmd) => stackingPlanRef.current?.applyCommand(cmd as StackingPlanCommand)} commandSuggestions={siteAsset ? SITE_PLAN_COMMANDS : STACKING_COMMANDS} />
+          {siteAsset ? (
+          <SitePlan
+            key={siteAsset.id}
+            ref={stackingPlanRef}
+            assetId={siteAsset.id}
+            assetName={siteAsset.name}
+            onSpaceClick={handleStackingSpaceClick}
+            onLeaseClick={tenant => {
+              const l = findLease(tenant, selectedAsset?.name)
+              if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus) }
+              setCurrentPage("leases")
+            }}
+            onDealsClick={tenant => {
+              const word = tenant?.split(/[\s,.]/)[0]?.toLowerCase()
+              const deal = word ? DEALS.find(d => d.tenant.toLowerCase().startsWith(word) && (!selectedAsset || d.asset === selectedAsset.name)) ?? DEALS.find(d => d.tenant.toLowerCase().startsWith(word)) : undefined
+              setSelectedDeal(deal ?? null)
+              setSelectedDealInitialTab(undefined)
+              setCurrentPage("deals")
+            }}
+          />
+          ) : (
           <StackingPlan
             ref={stackingPlanRef}
             onSpaceClick={handleStackingSpaceClick}
@@ -1172,6 +1216,7 @@ export default function App() {
               setCurrentPage("deals")
             }}
           />
+          )}
         </div>
       )
     }
@@ -1235,10 +1280,12 @@ export default function App() {
           assets={ASSETS.map(a => a.name)}
           spacesByAsset={BUDGET_SPACES}
           defaultAsset={selectedAsset?.name}
-          onClose={() => setAddingBudget(false)}
+          startWithAi={budgetAi}
+          onClose={() => { setAddingBudget(false); setBudgetAi(false) }}
           onSave={b => {
             setSessionBudgets(prev => [b, ...prev])
             setAddingBudget(false)
+            setBudgetAi(false)
             setSelectedBudget(b)
             toast.success("Budget added", { description: `${b.label} at ${assetFullName(b.asset)}.` })
           }}
@@ -1294,7 +1341,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <BudgetsPage assetFilter={assetFilter} onBudgetClick={b => { setSelectedBudget(b); setEditingBudget(true) }} onAddBudget={() => setAddingBudget(true)} extraBudgets={sessionBudgets} overrides={budgetOverrides} />
+          <BudgetsPage assetFilter={assetFilter} onBudgetClick={b => { setSelectedBudget(b); setEditingBudget(true) }} onBudgetsAi={() => { setBudgetAi(true); setAddingBudget(true) }} extraBudgets={sessionBudgets} overrides={budgetOverrides} />
         </div>
       )
     }
@@ -1447,7 +1494,7 @@ export default function App() {
             const cls = stretched === 3 ? "md:col-span-3" : stretched === 2 ? "md:col-span-2" : ""
             switch (id) {
               case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean))} className={cls} />
-              case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={957638} vacantSf={410416} vacantSpaces={VACANT_SPACES} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
+              case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={sitePlanAvail ? sitePlanAvail.occupiedSf : 957638} vacantSf={sitePlanAvail ? sitePlanAvail.vacantSf : 410416} vacantSpaces={sitePlanAvail ? sitePlanAvail.vacantSpaces : VACANT_SPACES} planLabel={sitePlanAvail ? "View site plan" : undefined} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
               case "financial":       return <FinancialPerformance key={id} className={cls} criticalDates={overviewDates} deals={overviewDeals} onViewReport={() => setCurrentPage("leases")} onNavigate={setCurrentPage} />
               case "leasing":         return <LeasingActivity key={id} className={cls} deals={overviewDeals} onViewAll={() => setCurrentPage("deals")} onDealClick={(d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") }} />
               case "deal-actions":    return <DealActions key={id} deals={overviewDeals} className={cls} />

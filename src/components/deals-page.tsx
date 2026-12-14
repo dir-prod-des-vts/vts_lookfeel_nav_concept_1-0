@@ -223,6 +223,15 @@ export const DEALS: Deal[] = [
   { id:"d205",tenant:"Twitch Interactive",   dealType:"New Deal",  asset:"Two Union Square",       floor:"Fl. 20",     space:"Suite 2000", sf:18000,  stage:"Legal",     status:"active",   ner:58.00, budgetNer:57.00,  lastUpdated:"2026-08-15", term:84,  contact:"Rae Kim" },
   { id:"d206",tenant:"Audible, Inc.",        dealType:"Renewal",   asset:"Empire State Building",  floor:"Fl. 44",     space:"Suite 4401", sf:26000,  stage:"Lease Out", status:"stalled",  ner:86.00, budgetNer:90.00,  lastUpdated:"2026-07-28", term:60,  contact:"Mark Torres", stalledDays:21 },
   { id:"d207",tenant:"Zappos.com LLC",       dealType:"Expansion", asset:"Transamerica Pyramid",   floor:"Fl. 19",     space:"Suite 1900", sf:8000,   stage:"Proposal",  status:"active",   ner:63.00, budgetNer:64.00,  lastUpdated:"2026-08-03", term:60,  contact:"Tess Nguyen" },
+  // Port Newark Distribution Center and Harbor Square Mall
+  { id:"d208",tenant:"Medline Industries",   dealType:"Expansion", asset:"Port Newark Distribution Center", floor:"",  space:"Expansion pad", sf:96000, stage:"Proposal",  status:"active",   ner:17.25, budgetNer:17.50,  lastUpdated:"2026-08-28", term:120, contact:"Carla Mendez" },
+  { id:"d209",tenant:"Medline Industries",   dealType:"Renewal",   asset:"Port Newark Distribution Center", floor:"",  space:"Bldg 1",        sf:412000,stage:"Touring",   status:"active",   ner:0,     budgetNer:17.80,  lastUpdated:"2026-08-20", contact:"Carla Mendez" },
+  { id:"d210",tenant:"Ryder System",         dealType:"New Deal",  asset:"Port Newark Distribution Center", floor:"",  space:"Trailer yard",  sf:40000,  stage:"Inquiry",   status:"active",   ner:0,     budgetNer:2.60,   lastUpdated:"2026-08-24", contact:"Ian Brooks" },
+  { id:"d211",tenant:"Marshalls",            dealType:"Renewal",   asset:"Harbor Square Mall",    floor:"",           space:"Suite A2",   sf:26500,  stage:"LOI",       status:"active",   ner:15.50, budgetNer:16.00,  lastUpdated:"2026-08-26", term:60,  contact:"Dina Cole" },
+  { id:"d212",tenant:"Planet Fitness",       dealType:"Expansion", asset:"Harbor Square Mall",    floor:"",           space:"Suite B5",   sf:6800,   stage:"Proposal",  status:"active",   ner:15.00, budgetNer:15.50,  lastUpdated:"2026-08-22", term:84,  contact:"Omar Reyes" },
+  { id:"d213",tenant:"Verizon",              dealType:"Renewal",   asset:"Harbor Square Mall",    floor:"",           space:"Suite C1",   sf:3100,   stage:"Touring",   status:"at-risk",  ner:0,     budgetNer:46.00,  lastUpdated:"2026-08-12", contact:"Lena Park", note:"Lease expires Jun 30, 2027" },
+  { id:"d214",tenant:"Sweetgreen",           dealType:"New Deal",  asset:"Harbor Square Mall",    floor:"",           space:"Suite C5",   sf:2400,   stage:"Inquiry",   status:"active",   ner:0,     budgetNer:40.00,  lastUpdated:"2026-08-25", contact:"Joe Barrett" },
+  { id:"d215",tenant:"Burlington Stores",    dealType:"Renewal",   asset:"Harbor Square Mall",    floor:"",           space:"Suite A1",   sf:38000,  stage:"Inquiry",   status:"active",   ner:0,     budgetNer:14.50,  lastUpdated:"2026-08-18", contact:"Tara Webb" },
 ]
 
 

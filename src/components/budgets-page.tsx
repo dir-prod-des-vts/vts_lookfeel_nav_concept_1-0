@@ -3,13 +3,14 @@ import { type BudgetInputs } from "@/lib/budget-profile-data"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { Button } from "@/components/ui/button"
+import { AiActionButton } from "@/components/ai-action-button"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  ExternalLink, MoreHorizontal, Plus, X,
+  ExternalLink, MoreHorizontal, X,
 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
@@ -96,6 +97,12 @@ export const BUDGETS: Budget[] = [
   { id: "b33", label: "Base case",          asset: "Two Union Square",     budgetYear: 2026, floor: "Floor 36", space: "3600", size: 14500, startDate: "05/01/26", term: 84,  baseRent: 62.00, baseRentStep: { month: 37, rent: 71.00 }, esca: "3% fixed",    ti: 58.00, freeRent: 6,  nerSizeYr: 58.80, dateEntered: "01/05/26", archived: false },
   { id: "b34", label: "High-rent scenario", asset: "Two Union Square",     budgetYear: 2026, floor: "Floor 38", space: "3800", size: 14500, startDate: "05/01/26", term: 96,  baseRent: 70.00, baseRentStep: { month: 49, rent: 80.00 }, esca: "3.5% fixed", ti: 65.00, freeRent: 7,  nerSizeYr: 66.80, dateEntered: "01/22/26", archived: false },
   { id: "b35", label: "Partial floor",      asset: "Two Union Square",     budgetYear: 2026, floor: "Floor 34", space: "3400", size: 7250,  startDate: "08/01/26", term: 60,  baseRent: 55.00, esca: "CPI capped 3%", ti: 48.00, freeRent: 4,  nerSizeYr: 52.50, dateEntered: "02/10/26", archived: false },
+
+  // Port Newark DC (Northern New Jersey) and Harbor Square (Fairfield County)
+  { id: "b37", label: "Base case", asset: "Port Newark DC", budgetYear: 2026, floor: "Ground", space: "Bldg 1", size: 412000, startDate: "03/01/27", term: 132, baseRent: 16.75, esca: "3% fixed", ti: 3.50, freeRent: 0, nerSizeYr: 16.20, dateEntered: "02/12/26", archived: false },
+  { id: "b38", label: "Expansion pad", asset: "Port Newark DC", budgetYear: 2026, floor: "Ground", space: "Expansion pad", size: 96000, startDate: "01/01/27", term: 120, baseRent: 17.25, esca: "3% fixed", ti: 12.00, freeRent: 3, nerSizeYr: 16.70, dateEntered: "03/04/26", archived: false },
+  { id: "b39", label: "Base case", asset: "Harbor Square", budgetYear: 2026, floor: "Ground", space: "A2", size: 26500, startDate: "03/01/27", term: 60, baseRent: 16.00, baseRentStep: { month: 37, rent: 17.00 }, esca: "2% fixed", ti: 8.00, freeRent: 2, nerSizeYr: 14.60, dateEntered: "01/22/26", archived: false },
+  { id: "b40", label: "In-line shop", asset: "Harbor Square", budgetYear: 2026, floor: "Ground", space: "C5", size: 2400, startDate: "01/01/27", term: 84, baseRent: 40.00, esca: "3% fixed", ti: 35.00, freeRent: 3, nerSizeYr: 35.80, dateEntered: "02/20/26", archived: false },
 
   // Archived
   { id: "b14", label: "2024 initial draft", asset: "VTS Tower HQ",         budgetYear: 2024, floor: "Floor 14", space: "1400", size: 12500, startDate: "01/01/24", term: 84,  baseRent: 82.00, esca: "3% fixed", ti: 75.00, freeRent: 6,  nerSizeYr: 79.10, dateEntered: "08/10/23", archived: true  },
@@ -229,10 +236,11 @@ const FILTER_DEFS = [
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudgets = [], overrides }: {
+export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudgets = [], overrides }: {
   assetFilter?: string[]
   onBudgetClick?: (b: Budget) => void
-  onAddBudget?: () => void
+  /** Opens the add budget form with the Budgets AI welcome step on top. */
+  onBudgetsAi?: () => void
   /** Budgets added this session, shown first. */
   extraBudgets?: Budget[]
   /** Edited versions of list budgets, by id. */
@@ -274,9 +282,7 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onAddBudget, extraBudg
             Market rents
             <ExternalLink className="h-3.5 w-3.5" />
           </Button>
-          <Button onClick={onAddBudget}>
-            <Plus className="h-3.5 w-3.5" />Add budget
-          </Button>
+          <AiActionButton label="Budgets AI" tooltip="Add a budget with VTS AI" onClick={() => onBudgetsAi?.()} />
         </div>
       </div>
 

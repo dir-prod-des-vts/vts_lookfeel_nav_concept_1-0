@@ -42,9 +42,11 @@ function Rows({ rows }: { rows: { label: string; value?: React.ReactNode }[] }) 
 
 type OptionInfo = { description: string; fields: { label: string; value: string }[]; legalSnippet: string }
 
-export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, onOpenProfile, onOpenLease, onOpenDeals }: {
+export function SpaceFlyout({ space, floor, locationLabel, optionDetails, clearing, onClose, onOpenProfile, onOpenLease, onOpenDeals }: {
   space: Space | null
   floor: number | null
+  /** Replaces "Floor N" for plans that are not stacked, such as a site plan. */
+  locationLabel?: string
   optionDetails: Record<string, OptionInfo>
   clearing: Clearing
   onClose: () => void
@@ -62,7 +64,7 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
 
   const occupied = Boolean(s.tenant)
   // Rights that need clearing are the same list the stacking plan popover shows. The renewal moves there from the options list.
-  const clearables = clearablesFor(s, shown.floor, optionDetails)
+  const clearables = clearablesFor(s, shown.floor, optionDetails, locationLabel)
   const scope = spaceScope(shown.floor, s.suite)
   const otherOptions = (s.leaseOptions ?? []).filter(o => o !== "Renewal Option" || !s.tenant)
   const tenantLabel = s.dba && s.dba !== s.tenant ? `${s.tenant}, ${s.dba}` : s.tenant
@@ -85,9 +87,9 @@ export function SpaceFlyout({ space, floor, optionDetails, clearing, onClose, on
     <Sheet open={space !== null} onOpenChange={open => { if (!open) onClose() }}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="gap-1 border-b border-border/60 p-5 pr-12">
-          <p className="eyebrow text-xs text-muted-foreground">Floor {shown.floor}</p>
+          <p className="eyebrow text-xs text-muted-foreground">{locationLabel ?? `Floor ${shown.floor}`}</p>
           <SheetTitle className="text-xl font-semibold">Suite {s.suite}</SheetTitle>
-          <SheetDescription className="sr-only">Space details for suite {s.suite} on floor {shown.floor}</SheetDescription>
+          <SheetDescription className="sr-only">Space details for suite {s.suite} at {locationLabel ?? `floor ${shown.floor}`}</SheetDescription>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Badge variant={occupied ? "secondary" : "outline"}>{occupied ? "Occupied" : "Vacant"}</Badge>
             {s.listed && <Badge variant="outline">Listed</Badge>}

@@ -17,6 +17,8 @@ interface AvailabilityOverviewProps {
   vacantSpaces?: VacantSpace[]
   deals?: Deal[]
   onViewStackingPlan?: () => void
+  /** Replaces the stacking plan button label, for assets that have a site plan. */
+  planLabel?: string
   onSpaceClick?: (space: VacantSpace) => void
   className?: string
 }
@@ -27,7 +29,7 @@ function fmtM(n: number) { return (n / 1_000_000).toFixed(1) + "M" }
 function fmtK(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(0)}K` : n.toLocaleString() }
 
 const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOverviewProps>(
-  ({ occupiedSf, vacantSf, vacantSpaces, deals, onViewStackingPlan, onSpaceClick, className }, ref) => {
+  ({ occupiedSf, vacantSf, vacantSpaces, deals, onViewStackingPlan, planLabel, onSpaceClick, className }, ref) => {
     const totalSf = occupiedSf + vacantSf
     const occupiedPct = Math.round((occupiedSf / totalSf) * 100)
     const vacantPct = 100 - occupiedPct
@@ -47,7 +49,7 @@ const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOvervi
             <h2 className="text-xl font-semibold text-foreground">Occupancy</h2>
           </div>
           <Button variant="outline" size="sm" className="shrink-0" onClick={onViewStackingPlan}>
-            View stacking plan
+            {planLabel ?? "View stacking plan"}
           </Button>
         </div>
 

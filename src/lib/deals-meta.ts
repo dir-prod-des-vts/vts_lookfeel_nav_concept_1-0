@@ -16,6 +16,8 @@ const GEO: Record<string, { market: string; submarket: string; city: string; own
   "One Peachtree Center": { market: "Atlanta", submarket: "Downtown", city: "Atlanta", owner: "Peachtree Equity", assetType: "Mixed use", manager: "Morgan Hale" },
   "Two Union Square": { market: "Seattle", submarket: "Central business district", city: "Seattle", owner: "Cascade Investors", assetType: "Office", manager: "Morgan Hale" },
   "One World Trade Center": { market: "New York", submarket: "Downtown", city: "New York", owner: "Empire Holdings", assetType: "Office", manager: "Jordan Lee" },
+  "Port Newark Distribution Center": { market: "Northern New Jersey", submarket: "Port Newark", city: "Newark", owner: "Garden State Industrial Partners", assetType: "Industrial", manager: "Jordan Ellis" },
+  "Harbor Square Mall": { market: "Fairfield County", submarket: "Fairfield", city: "Fairfield", owner: "Sound Shore Retail Trust", assetType: "Retail", manager: "Priya Nair" },
 }
 
 const LEADS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Foster"]
@@ -115,6 +117,7 @@ const ASSET_IDS: Record<string, string> = {
   "VTS Tower Headquarters": "vts-tower", "One Financial Plaza": "one-financial", "Empire State Building": "empire-state",
   "Salesforce Tower": "salesforce", "Willis Tower": "willis", "30 Hudson Yards": "hudson-yards", "One World Trade Center": "one-wtc",
   "Transamerica Pyramid": "transamerica", "One Peachtree Center": "peachtree", "Two Union Square": "union-square", "200 Berkeley Street": "200-berkeley",
+  "Port Newark Distribution Center": "port-newark", "Harbor Square Mall": "harbor-square",
 }
 
 function parseRsf(v: string) {

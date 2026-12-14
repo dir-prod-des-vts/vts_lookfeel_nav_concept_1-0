@@ -23,6 +23,8 @@ export const BUDGET_ASSET_NAME: Record<string, string> = {
   "One World Trade Ctr": "One World Trade Center",
   "One Peachtree Ctr": "One Peachtree Center",
   "200 Berkeley St": "200 Berkeley Street",
+  "Port Newark DC": "Port Newark Distribution Center",
+  "Harbor Square": "Harbor Square Mall",
 }
 
 export const assetFullName = (asset: string) => BUDGET_ASSET_NAME[asset] ?? asset
