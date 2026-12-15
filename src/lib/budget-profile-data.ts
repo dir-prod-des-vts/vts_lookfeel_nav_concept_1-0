@@ -28,7 +28,12 @@ export const BUDGET_ASSET_NAME: Record<string, string> = {
   "Meadowlands LC": "Meadowlands Logistics Center",
   "Lehigh Commerce": "Lehigh Commerce Park",
   "Ontario Terminal": "Ontario Cross-Dock Terminal",
-  "Alliance Flex": "Alliance Flex Park",}
+  "Alliance Flex": "Alliance Flex Park",
+  "Cedar Grove PC": "Cedar Grove Power Center",
+  "Lakeshore Village": "Lakeshore Village",
+  "Sunset Plaza": "Sunset Plaza",
+  "Bayfront Mkt": "Bayfront Marketplace",
+}
 
 export const assetFullName = (asset: string) => BUDGET_ASSET_NAME[asset] ?? asset
 

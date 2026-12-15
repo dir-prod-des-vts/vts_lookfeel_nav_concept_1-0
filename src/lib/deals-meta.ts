@@ -21,7 +21,12 @@ const GEO: Record<string, { market: string; submarket: string; city: string; own
   "Meadowlands Logistics Center": { market: "Northern New Jersey", submarket: "Meadowlands", city: "East Rutherford", owner: "Garden State Industrial Partners", assetType: "Industrial", manager: "Jordan Ellis" },
   "Lehigh Commerce Park": { market: "Lehigh Valley", submarket: "Allentown", city: "Allentown", owner: "Keystone Industrial Trust", assetType: "Industrial", manager: "Marcus Webb" },
   "Ontario Cross-Dock Terminal": { market: "Inland Empire", submarket: "Ontario", city: "Ontario", owner: "Pacific Gateway Industrial", assetType: "Industrial", manager: "Alicia Ramos" },
-  "Alliance Flex Park": { market: "Dallas-Fort Worth", submarket: "Alliance", city: "Fort Worth", owner: "Lone Star Flex Fund", assetType: "Industrial", manager: "Tom Reilly" },}
+  "Alliance Flex Park": { market: "Dallas-Fort Worth", submarket: "Alliance", city: "Fort Worth", owner: "Lone Star Flex Fund", assetType: "Industrial", manager: "Tom Reilly" },
+  "Cedar Grove Power Center": { market: "Austin", submarket: "Northwest Austin", city: "Austin", owner: "Hill Country Retail Partners", assetType: "Retail", manager: "Ricardo Salas" },
+  "Lakeshore Village": { market: "Chicago", submarket: "Naperville", city: "Naperville", owner: "DuPage Retail Trust", assetType: "Retail", manager: "Hannah Voss" },
+  "Sunset Plaza": { market: "Phoenix", submarket: "Scottsdale", city: "Scottsdale", owner: "Camelback Lifestyle Fund", assetType: "Retail", manager: "Camille Ortiz" },
+  "Bayfront Marketplace": { market: "Tampa", submarket: "Westshore", city: "Tampa", owner: "Gulf Coast Retail Holdings", assetType: "Retail", manager: "Derek Pruitt" },
+}
 
 const LEADS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Foster"]
 const INQUIRY = ["Broker", "Direct", "Referral", "Marketing", "Existing tenant"]
@@ -121,7 +126,9 @@ const ASSET_IDS: Record<string, string> = {
   "Salesforce Tower": "salesforce", "Willis Tower": "willis", "30 Hudson Yards": "hudson-yards", "One World Trade Center": "one-wtc",
   "Transamerica Pyramid": "transamerica", "One Peachtree Center": "peachtree", "Two Union Square": "union-square", "200 Berkeley Street": "200-berkeley",
   "Port Newark Distribution Center": "port-newark", "Harbor Square Mall": "harbor-square",
-  "Meadowlands Logistics Center": "meadowlands", "Lehigh Commerce Park": "lehigh-commerce", "Ontario Cross-Dock Terminal": "ontario-terminal", "Alliance Flex Park": "alliance-flex",}
+  "Meadowlands Logistics Center": "meadowlands", "Lehigh Commerce Park": "lehigh-commerce", "Ontario Cross-Dock Terminal": "ontario-terminal", "Alliance Flex Park": "alliance-flex",
+  "Cedar Grove Power Center": "cedar-grove", "Lakeshore Village": "lakeshore-village", "Sunset Plaza": "sunset-plaza", "Bayfront Marketplace": "bayfront-marketplace",
+}
 
 function parseRsf(v: string) {
   const n = parseFloat(v)

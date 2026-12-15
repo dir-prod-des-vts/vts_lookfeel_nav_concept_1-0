@@ -77,6 +77,10 @@ const FACETS: Record<string, Facet> = {
   "meadowlands":      { type: "Industrial", region: "Northeast", market: "Northern New Jersey", submarket: "Meadowlands",      city: "Secaucus" },
   "lehigh-commerce":  { type: "Industrial", region: "Northeast", market: "Lehigh Valley",       submarket: "I-78 Corridor",    city: "Allentown" },
   "ontario-terminal": { type: "Industrial", region: "West",      market: "Inland Empire",       submarket: "Ontario",          city: "Ontario" },
+  "cedar-grove":      { type: "Retail",     region: "South",     market: "Austin",              submarket: "Northwest Austin", city: "Austin" },
+  "lakeshore-village": { type: "Retail",    region: "Midwest",   market: "Chicago",             submarket: "Naperville",       city: "Naperville" },
+  "sunset-plaza":     { type: "Retail",     region: "West",      market: "Phoenix",             submarket: "Scottsdale",       city: "Scottsdale" },
+  "bayfront-marketplace": { type: "Retail", region: "Southeast", market: "Tampa",               submarket: "Westshore",        city: "Tampa" },
   "alliance-flex":    { type: "Industrial", region: "South",     market: "Dallas-Fort Worth",   submarket: "Alliance",         city: "Fort Worth" },
 }
 const MANAGERS = ["Avery Chen", "Marcus Hill", "Priya Natarajan"]

@@ -1604,6 +1604,98 @@ const DEAL_FEEDS: Record<string, FeedEntry[]> = {
     { initials: "TW", name: "Tara Webb", timestamp: "Aug 18 · 10:40 AM", message: "Burlington opened early renewal talks for A1. They want to keep the co-tenancy clause.", kind: "comment" },
     { initials: "PN", name: "Priya Nair", timestamp: "Aug 12 · 9:20 AM", message: "Anchor lease runs through July 2029. Starting the renewal analysis.", kind: "comment" },
   ],
+  "d230": [
+    { initials: "MR", name: "Mateo Rivas", timestamp: "Today · 10:15 AM", message: "Best Buy sent LOI comments for Suite A2. Open items are renewal options and the TI allowance.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "LOI for Suite A2 is out for review. Targeting lease out next month.", kind: "comment" },
+  ],
+  "d231": [
+    { initials: "JP", name: "Jenna Pike", timestamp: "Today · 10:15 AM", message: "PetSmart sent an inquiry for Suite A4 (20,000 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "Suite A4 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d232": [
+    { initials: "OT", name: "Owen Tran", timestamp: "Today · 10:15 AM", message: "Dick's Sporting Goods toured Suite A5 with their broker. They liked the frontage and parking ratio.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "Scheduling a second walk with Dick's Sporting Goods operations to review signage and build-out.", kind: "comment" },
+  ],
+  "d233": [
+    { initials: "AC", name: "Alma Cruz", timestamp: "Today · 10:15 AM", message: "Michaels returned comments on the proposal for Suite B3. They asked about TI and escalation structure.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "Proposal for Suite B3 was sent at $13.00/sf. Waiting on Michaels counter.", kind: "comment" },
+  ],
+  "d234": [
+    { initials: "MR", name: "Mateo Rivas", timestamp: "Today · 10:15 AM", message: "Ulta Beauty returned comments on the proposal for Suite B5. They asked about TI and escalation structure.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "Proposal for Suite B5 was sent at $0.00/sf. Waiting on Ulta Beauty counter.", kind: "comment" },
+  ],
+  "d235": [
+    { initials: "JP", name: "Jenna Pike", timestamp: "Today · 10:15 AM", message: "Raising Cane's sent LOI comments for Suite C4. Open items are renewal options and the TI allowance.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "LOI for Suite C4 is out for review. Targeting lease out next month.", kind: "comment" },
+  ],
+  "d236": [
+    { initials: "OT", name: "Owen Tran", timestamp: "Today · 10:15 AM", message: "Chipotle sent an inquiry for Suite C4 (3,000 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "RS", name: "Ricardo Salas", timestamp: "Dec 4 · 2:30 PM", message: "Suite C4 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d237": [
+    { initials: "NF", name: "Nora Fields", timestamp: "Today · 10:15 AM", message: "HomeGoods sent LOI comments for Suite A2. Open items are renewal options and the TI allowance.", kind: "comment" },
+    { initials: "HV", name: "Hannah Voss", timestamp: "Dec 4 · 2:30 PM", message: "LOI for Suite A2 is out for review. Targeting lease out next month.", kind: "comment" },
+  ],
+  "d238": [
+    { initials: "CB", name: "Cal Brandt", timestamp: "Today · 10:15 AM", message: "Trader Joe's toured Suite A5 with their broker. They liked the frontage and parking ratio.", kind: "comment" },
+    { initials: "HV", name: "Hannah Voss", timestamp: "Dec 4 · 2:30 PM", message: "Scheduling a second walk with Trader Joe's operations to review signage and build-out.", kind: "comment" },
+  ],
+  "d239": [
+    { initials: "IM", name: "Ivy Marsh", timestamp: "Today · 10:15 AM", message: "Verizon toured Suite B5 with their broker. They liked the frontage and parking ratio.", kind: "comment" },
+    { initials: "HV", name: "Hannah Voss", timestamp: "Dec 4 · 2:30 PM", message: "Scheduling a second walk with Verizon operations to review signage and build-out.", kind: "comment" },
+  ],
+  "d240": [
+    { initials: "TB", name: "Theo Banks", timestamp: "Today · 10:15 AM", message: "Sweetgreen sent an inquiry for Suite B8 (2,200 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "HV", name: "Hannah Voss", timestamp: "Dec 4 · 2:30 PM", message: "Suite B8 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d241": [
+    { initials: "NF", name: "Nora Fields", timestamp: "Today · 10:15 AM", message: "Dunkin' sent an inquiry for Suite C4 (2,800 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "HV", name: "Hannah Voss", timestamp: "Dec 4 · 2:30 PM", message: "Suite C4 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d242": [
+    { initials: "LM", name: "Lena Marquez", timestamp: "Today · 10:15 AM", message: "Williams-Sonoma returned comments on the proposal for Suite A3. They asked about TI and escalation structure.", kind: "comment" },
+    { initials: "CO", name: "Camille Ortiz", timestamp: "Dec 4 · 2:30 PM", message: "Proposal for Suite A3 was sent at $62.00/sf. Waiting on Williams-Sonoma counter.", kind: "comment" },
+  ],
+  "d243": [
+    { initials: "BA", name: "Ben Archer", timestamp: "Today · 10:15 AM", message: "Shake Shack returned comments on the proposal for Suite B3. They asked about TI and escalation structure.", kind: "comment" },
+    { initials: "CO", name: "Camille Ortiz", timestamp: "Dec 4 · 2:30 PM", message: "Proposal for Suite B3 was sent at $66.00/sf. Waiting on Shake Shack counter.", kind: "comment" },
+  ],
+  "d244": [
+    { initials: "CD", name: "Cora Dunn", timestamp: "Today · 10:15 AM", message: "Blue Bottle Coffee toured Suite B5 with their broker. They liked the frontage and parking ratio.", kind: "comment" },
+    { initials: "CO", name: "Camille Ortiz", timestamp: "Dec 4 · 2:30 PM", message: "Scheduling a second walk with Blue Bottle Coffee operations to review signage and build-out.", kind: "comment" },
+  ],
+  "d245": [
+    { initials: "JH", name: "Jax Holloway", timestamp: "Today · 10:15 AM", message: "Alo Yoga sent LOI comments for Suite C4. Open items are renewal options and the TI allowance.", kind: "comment" },
+    { initials: "CO", name: "Camille Ortiz", timestamp: "Dec 4 · 2:30 PM", message: "LOI for Suite C4 is out for review. Targeting lease out next month.", kind: "comment" },
+  ],
+  "d246": [
+    { initials: "LM", name: "Lena Marquez", timestamp: "Today · 10:15 AM", message: "Sephora sent an inquiry for Suite A4 (5,200 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "CO", name: "Camille Ortiz", timestamp: "Dec 4 · 2:30 PM", message: "Suite A4 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d247": [
+    { initials: "RD", name: "Rosa Delgado", timestamp: "Today · 10:15 AM", message: "TJ Maxx sent LOI comments for Suite A2. Open items are renewal options and the TI allowance.", kind: "comment" },
+    { initials: "DP", name: "Derek Pruitt", timestamp: "Dec 4 · 2:30 PM", message: "LOI for Suite A2 is out for review. Targeting lease out next month.", kind: "comment" },
+  ],
+  "d248": [
+    { initials: "WC", name: "Wes Carmichael", timestamp: "Today · 10:15 AM", message: "Dollar Tree sent an inquiry for Suite A4 (9,000 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "DP", name: "Derek Pruitt", timestamp: "Dec 4 · 2:30 PM", message: "Suite A4 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d249": [
+    { initials: "TO", name: "Tina Okafor", timestamp: "Today · 10:15 AM", message: "Ross Dress for Less toured Suite A5 with their broker. They liked the frontage and parking ratio.", kind: "comment" },
+    { initials: "DP", name: "Derek Pruitt", timestamp: "Dec 4 · 2:30 PM", message: "Scheduling a second walk with Ross Dress for Less operations to review signage and build-out.", kind: "comment" },
+  ],
+  "d250": [
+    { initials: "GW", name: "Gus Whelan", timestamp: "Today · 10:15 AM", message: "Sweetgreen sent an inquiry for Suite B7 (2,600 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "DP", name: "Derek Pruitt", timestamp: "Dec 4 · 2:30 PM", message: "Suite B7 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d251": [
+    { initials: "RD", name: "Rosa Delgado", timestamp: "Today · 10:15 AM", message: "Burlington Stores sent an inquiry for Suite A5 (12,000 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "DP", name: "Derek Pruitt", timestamp: "Dec 4 · 2:30 PM", message: "Suite A5 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
+  "d252": [
+    { initials: "WC", name: "Wes Carmichael", timestamp: "Today · 10:15 AM", message: "Great Clips sent an inquiry for Suite B4 (1,400 sf). Sending the lease plan and current availability.", kind: "comment" },
+    { initials: "DP", name: "Derek Pruitt", timestamp: "Dec 4 · 2:30 PM", message: "Suite B4 has been in the pipeline since the last site tour. Logging requirements.", kind: "comment" },
+  ],
   "d00": [
     { initials: "SO",  name: "Sarah Okonkwo",  timestamp: "Today · 9:14 AM", message: "Confirmed with the Amazon team — they want to move forward. Initial tour request submitted for Sep 3.", kind: "comment" },
     { initials: "AI",  name: "Deal Capture",   timestamp: "Today · 9:02 AM", message: "Deal created from inbound email. Stage set to Inquiry. Budget NER set to $98.00 based on current market rate.", kind: "agent"  },
@@ -2754,6 +2846,48 @@ const HEALTH_OVERRIDES: Record<string, HealthEntry> = {
     recs: [
       { action: "Reach out via alternate Weyerhaeuser contact to gauge interest", urgency: "This week", agentId: "deal-momentum" },
       { action: "Submit spec proposal highlighting transit access vs. suburban alternative", urgency: "This week", agentId: "deal-momentum" },
+    ],
+  },
+  "d233": {
+    score: "at-risk",
+    context: "Michaels renewal is not signed",
+    summary: "Michaels is weighing the market for Suite B3. The lease runs through Sep 30, 2027 and there is no signed renewal.",
+    signals: [
+      "No counter after the last proposal",
+      "Tenant has toured other centers this quarter",
+      "Lease expires Sep 30, 2027",
+    ],
+    recs: [
+      { action: "Escalate to the tenant real estate lead and set a decision date", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Start marketing Suite B3 as a backfill", urgency: "This month", agentId: "deal-momentum" },
+    ],
+  },
+  "d239": {
+    score: "at-risk",
+    context: "Verizon renewal is not signed",
+    summary: "Verizon is weighing the market for Suite B5. The lease runs through Sep 30, 2029 and there is no signed renewal.",
+    signals: [
+      "No counter after the last proposal",
+      "Tenant has toured other centers this quarter",
+      "Lease expires Sep 30, 2029",
+    ],
+    recs: [
+      { action: "Escalate to the tenant real estate lead and set a decision date", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Start marketing Suite B5 as a backfill", urgency: "This month", agentId: "deal-momentum" },
+    ],
+  },
+  "d248": {
+    score: "at-risk",
+    context: "Dollar Tree renewal is not signed",
+    summary: "Dollar Tree is weighing the market for Suite A4. The lease runs through Apr 30, 2026 and there is no signed renewal.",
+    signals: [
+      "No counter after the last proposal",
+      "Tenant has toured other centers this quarter",
+      "Lease expires Apr 30, 2026",
+    ],
+    recs: [
+      { action: "Escalate to the tenant real estate lead and set a decision date", urgency: "This week", agentId: "deal-momentum" },
+      { action: "Start marketing Suite A4 as a backfill", urgency: "This month", agentId: "deal-momentum" },
     ],
   },
 }
