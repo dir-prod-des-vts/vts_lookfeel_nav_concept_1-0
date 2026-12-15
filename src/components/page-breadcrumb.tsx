@@ -1,3 +1,4 @@
+import * as React from "react"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -27,8 +28,8 @@ export function PageBreadcrumb({ crumbs, actionsRef }: PageBreadcrumbProps) {
     <Breadcrumb>
       <BreadcrumbList>
         {parents.map((c, i) => (
-          <>
-            <BreadcrumbItem key={i}>
+          <React.Fragment key={i}>
+            <BreadcrumbItem>
               <BreadcrumbLink
                 className="cursor-pointer text-xs"
                 onClick={c.onClick}
@@ -36,8 +37,8 @@ export function PageBreadcrumb({ crumbs, actionsRef }: PageBreadcrumbProps) {
                 {c.label}
               </BreadcrumbLink>
             </BreadcrumbItem>
-            <BreadcrumbSeparator key={`sep-${i}`} />
-          </>
+            <BreadcrumbSeparator />
+          </React.Fragment>
         ))}
         <BreadcrumbItem>
           <BreadcrumbPage className="text-xs">{current.label}</BreadcrumbPage>

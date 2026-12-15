@@ -8,12 +8,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef } from "@/components/ui/data-table"
 import { FilterBar, toggleFilterValue, clearFilterKey, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS, type FilterDef } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
-import { Download, Eye, FileText, Layers, Upload } from "lucide-react"
+import { Eye, FileText, Layers, Upload } from "lucide-react"
+import { DocumentViewer } from "@/components/document-viewer"
+import { leaseForTenant, type ViewerDoc } from "@/lib/abstract-data"
 
 // Doc vault, modeled on the VTS app's document vault asset profile. The app groups documents
 // into tenant folders and category folders. Here every document is a row in one table.
@@ -97,56 +97,6 @@ function AbstractCell({ docs, onView }: { docs: VaultDoc[]; onView?: (tenant: st
 
 const head = (title: string, justifyEnd = false): ColumnDef<VaultDoc, unknown>["header"] =>
   ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className={justifyEnd ? "justify-end" : undefined} enableColumnPinning enableGrouping />
-
-// ─── Viewer sheet ─────────────────────────────────────────────────────────────
-
-function DocViewer({ doc, onClose }: { doc: VaultDoc | null; onClose: () => void }) {
-  const [shown, setShown] = React.useState<VaultDoc | null>(null)
-  React.useEffect(() => { if (doc) setShown(doc) }, [doc])
-  if (!shown) return null
-  const rows = [
-    shown.tenant ? { label: "Tenant", value: shown.tenant } : null,
-    shown.spaces ? { label: "Spaces", value: shown.spaces } : null,
-    { label: "Category", value: shown.category },
-    { label: "Uploaded", value: fmtDate(shown.uploaded) },
-    { label: "Modified", value: fmtDate(shown.modified) },
-    { label: "Uploaded by", value: shown.uploadedBy },
-    { label: "Size", value: shown.size },
-  ].filter(Boolean) as { label: string; value: string }[]
-  return (
-    <Sheet open={doc !== null} onOpenChange={open => { if (!open) onClose() }}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className="gap-1 border-b border-border/60 p-5 pr-12">
-          <p className="eyebrow text-xs text-muted-foreground">{shown.scope === "tenant" ? "Tenant document" : "Building document"}</p>
-          <SheetTitle className="break-words text-xl font-semibold">{shown.filename}</SheetTitle>
-          <SheetDescription className="sr-only">Details for {shown.filename}</SheetDescription>
-          {shown.status && <div className="mt-2"><StatusBadge status={shown.status} /></div>}
-        </SheetHeader>
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <Empty className="shrink-0 border border-dashed border-border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon"><FileText /></EmptyMedia>
-              <EmptyTitle>Preview not available</EmptyTitle>
-              <EmptyDescription>Download the file to read it.</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-          <dl className="flex shrink-0 flex-col divide-y divide-border/60 rounded-xl border border-border bg-card p-4">
-            {rows.map(r => (
-              <div key={r.label} className="flex items-baseline justify-between gap-4 py-2 first:pt-0 last:pb-0">
-                <dt className="text-sm text-muted-foreground">{r.label}</dt>
-                <dd className="text-right text-sm font-medium text-foreground">{r.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <SheetFooter className="flex-row justify-end border-t border-border/60 p-4">
-          <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button><Download className="h-3.5 w-3.5" />Download</Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
-  )
-}
 
 // ─── Upload dialog ────────────────────────────────────────────────────────────
 
@@ -249,6 +199,17 @@ export function DocVaultPage({ className, assetName = DEFAULT_ASSET, onViewAbstr
     matchesSearch(d, search)
   ), [docs, active, search])
 
+  // The viewer opens on the clicked document with its siblings in the selector: the tenant's documents for a
+  // tenant document, the building's documents for a building document.
+  const [lastViewed, setLastViewed] = React.useState<VaultDoc | null>(null)
+  React.useEffect(() => { if (viewing) setLastViewed(viewing) }, [viewing])
+  const viewerSource = viewing ?? lastViewed
+  const viewerLease = viewerSource?.tenant ? leaseForTenant(viewerSource.tenant, assetName) : undefined
+  const viewerDocs = React.useMemo<ViewerDoc[]>(() => viewerSource
+    ? docs.filter(d => (viewerSource.scope === "tenant" ? d.tenant === viewerSource.tenant : d.scope === "building"))
+        .map(d => ({ id: d.id, filename: d.filename, category: d.category, status: d.status, uploaded: d.uploaded, scope: d.scope }))
+    : [], [docs, viewerSource])
+
   const columns = React.useMemo<ColumnDef<VaultDoc, unknown>[]>(() => [
     { accessorKey: "tenant", aggregatedCell: () => null, header: head("Tenant"), cell: ({ row }) => row.original.tenant ? (
       <div className="flex items-center gap-2.5"><TenantAvatar name={row.original.tenant} /><span className="text-sm">{row.original.tenant}</span></div>
@@ -308,7 +269,15 @@ export function DocVaultPage({ className, assetName = DEFAULT_ASSET, onViewAbstr
         />
       </div>
 
-      <DocViewer doc={viewing} onClose={() => setViewing(null)} />
+      <DocumentViewer
+        open={viewing !== null}
+        onOpenChange={o => { if (!o) setViewing(null) }}
+        lease={viewerLease}
+        assetName={assetName}
+        docs={viewerDocs}
+        initialDocId={viewing?.id}
+        onViewAbstract={onViewAbstract ? l => { setViewing(null); onViewAbstract(l.tenant) } : undefined}
+      />
       <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} tenants={tenants} onUpload={d => { setDocs(prev => [d, ...prev]) }} />
 
       <AlertDialog open={deleting !== null} onOpenChange={o => { if (!o) setDeleting(null) }}>

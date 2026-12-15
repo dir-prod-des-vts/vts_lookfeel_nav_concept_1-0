@@ -214,7 +214,9 @@ const STATUS_CLS: Record<SpaceStatus, string> = {
   Archived:    "bg-muted/60 text-muted-foreground/60",
 }
 
-const STATUS_LABEL: Record<SpaceStatus, string> = { Available: "Available", Unavailable: "Not available", Archived: "Archived" }
+/** Availability and status are two separate facts; the single stored status is split into both. */
+const availabilityOf = (s: Space) => (s.status === "Available" ? "Available" : "Not available")
+const lifecycleOf = (s: Space) => (s.status === "Archived" ? "Archived" : "Active")
 
 const LISTING_CLS: Record<ListingStatus, string> = {
   Active:   "bg-primary/10 text-primary",
@@ -286,9 +288,14 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Unit" },
   },
   {
-    id: "status", accessorFn: s => s.status, header: textHeader("Status"),
-    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status]}>{STATUS_LABEL[row.original.status]}</Badge>,
+    id: "active", accessorFn: s => lifecycleOf(s), header: textHeader("Status"),
+    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Archived" ? "Archived" : "Available"]}>{lifecycleOf(row.original)}</Badge>,
     meta: { label: "Status" },
+  },
+  {
+    id: "available", accessorFn: s => availabilityOf(s), header: textHeader("Available"),
+    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Available" ? "Available" : "Unavailable"]}>{availabilityOf(row.original)}</Badge>,
+    meta: { label: "Available" },
   },
   {
     id: "sf", accessorFn: s => s.sf, header: numHeader("Area"),
@@ -498,20 +505,6 @@ function SpacesBulkBar({ table }: { table: TanTable<Space> }) {
 
 type View = "available" | "not_available" | "all" | "archived"
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: "available", label: "Available" },
-  { value: "not_available", label: "Not available" },
-  { value: "all", label: "All spaces" },
-  { value: "archived", label: "Archived" },
-]
-
-const VIEW_STATUSES: Record<View, SpaceStatus[]> = {
-  available: ["Available"],
-  not_available: ["Unavailable"],
-  all: ["Available", "Unavailable"],
-  archived: ["Archived"],
-}
-
 const LEASE_COLUMNS = [
   "tenant", "lcd", "lxd", "executionDate", "breakDate", "breakType", "rentReviewDate", "tenantAct",
   "inPlaceBase", "annualRent", "inPlaceGross", "expiringBase", "marketRentPsf", "marketRent", "rentVsMarket",
@@ -520,7 +513,7 @@ const LISTING_COLUMNS = ["availability", "askingRent", "term", "condition", "day
 
 /** Columns that are on for a view; everything else starts hidden but stays in the column menu. */
 function viewVisibility(view: View): Record<string, boolean> {
-  const on = new Set(["asset", "floor", "space", "status", "sf", "listingSf"])
+  const on = new Set(["asset", "floor", "space", "available", "active", "sf", "listingSf"])
   if (view === "available") [...LISTING_COLUMNS, "listingStatus"].forEach(id => on.add(id))
   if (view === "not_available" || view === "all") [...LEASE_COLUMNS, "listingStatus"].forEach(id => on.add(id))
   if (view === "archived") [...LISTING_COLUMNS.filter(id => id !== "term"), "archivedDate"].forEach(id => on.add(id))
@@ -567,6 +560,8 @@ const unique = (key: keyof AssetAttrs) => Array.from(new Set(Object.values(ASSET
 
 /** The value each filter key matches on, where it isn't a plain field of the space. */
 const FILTER_VALUE: Record<string, (s: Space) => string> = {
+  availability: availabilityOf,
+  lifecycle: lifecycleOf,
   occupancy: s => (s.status === "Unavailable" ? "Occupied" : "Vacant"),
   listingStatus: s => LISTING_LABEL[s.listingStatus],
   spaceType: s => (s.floorNum === 1 ? "Retail" : "Office"),
@@ -593,7 +588,8 @@ function filterData(assets?: AssetRef[]): FilterMenuData {
         label: "Space",
         fields: [
           { type: "keyword", id: SEARCH_ID, label: "Keyword", placeholder: "Keyword filter" },
-          { type: "options", id: "view", label: "Status", pinned: true, options: VIEWS.filter(v => v.value !== "all").map(v => ({ id: v.value, label: v.label })) },
+          options("lifecycle", "Status", ["Active", "Archived"], true),
+          options("availability", "Availability", ["Available", "Not available"], true),
           ...(multi ? [options("asset", "Asset", assets!.map(a => a.name))] : []),
           options("occupancy", "Occupancy", ["Vacant", "Occupied", "Committed lease"], true),
           options("listingStatus", "Listing status", ["Onboarding", "Needs review", "On-market", "Off-market"], true),
@@ -708,19 +704,18 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
   const isMultiAsset = (assets?.length ?? 0) > 1
   const [notes, setNotes] = React.useState<Record<string, string>>({})
   const saveNote = React.useCallback((id: string, note: string) => setNotes(prev => ({ ...prev, [id]: note })), [])
-  const [filterValue, setFilterValue] = React.useState<FilterMenuValue>({ view: ["available"] })
+  const [filterValue, setFilterValue] = React.useState<FilterMenuValue>({ availability: ["Available"], lifecycle: ["Active"] })
   const listOf = (key: string) => (Array.isArray(filterValue[key]) ? (filterValue[key] as string[]) : [])
   const search = typeof filterValue[SEARCH_ID] === "string" ? (filterValue[SEARCH_ID] as string) : ""
 
-  // The status filter picks which spaces show and which columns start on. Nothing picked is the same as All.
-  const selectedViews = listOf("view") as View[]
-  const statuses = React.useMemo(
-    () => selectedViews.length ? Array.from(new Set(selectedViews.flatMap(v => VIEW_STATUSES[v]))) : VIEW_STATUSES.all,
-    [selectedViews],
-  )
-  const view: View = statuses.length === 1
-    ? (statuses[0] === "Available" ? "available" : statuses[0] === "Archived" ? "archived" : "not_available")
-    : "all"
+  // Availability and status are separate filters. The view only decides which columns start on.
+  const availabilities = listOf("availability")
+  const lifecycles = listOf("lifecycle")
+  const view: View = lifecycles.length === 1 && lifecycles[0] === "Archived"
+    ? "archived"
+    : availabilities.length === 1
+      ? (availabilities[0] === "Available" ? "available" : "not_available")
+      : "all"
 
   // When switching to a single asset, drop the asset filter
   React.useEffect(() => {
@@ -745,9 +740,8 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
 
   const filtered = React.useMemo(() => {
     let r = [...SPACES].filter(s => !assets?.length || assets.some(a => a.name === s.asset))
-      .filter(s => statuses.includes(s.status))
     for (const [key, v] of Object.entries(filterValue)) {
-      if (key === "view" || key === SEARCH_ID) continue
+      if (key === SEARCH_ID) continue
       if (key === "size") {
         const { min, max } = v as FilterMenuRange
         r = r.filter(s => s.sf >= min && (max >= SIZE_MAX || s.sf <= max))
@@ -755,11 +749,13 @@ export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSp
       }
       const values = v as string[]
       if (!values.length) continue
+      // Archived spaces have no live availability: they only show when Archived is picked, whatever the availability filter says.
+      if (key === "availability") { r = r.filter(s => (s.status === "Archived" && lifecycles.includes("Archived")) || values.includes(availabilityOf(s))); continue }
       r = r.filter(s => values.includes(FILTER_VALUE[key]?.(s) ?? String(s[key as keyof Space])))
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [filterValue, isMultiAsset, assets, search, statuses])
+  }, [filterValue, isMultiAsset, assets, search, lifecycles])
 
   return (
     <div className="space-y-4">
