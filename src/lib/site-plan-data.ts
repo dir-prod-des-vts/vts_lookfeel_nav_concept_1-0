@@ -454,9 +454,209 @@ const ALLIANCE: SitePlanData = {
   ],
 }
 
+// ── Retail portfolio ──────────────────────────────────────────────────────────
+
+/** Retail lease: base rent plus a typical NNN load. */
+const shop = (tenant: string, suite: string, sf: number, industry: string, base: number, lcd: string, lxd: string, extra: Partial<Draft> = {}): Draft =>
+  lease(tenant, suite, sf, industry, base, lcd, lxd, { grossRent: +(base + NNN).toFixed(2), ...extra })
+
+const CEDAR_GROVE: SitePlanData = {
+  assetId: "cedar-grove",
+  width: 1000,
+  height: 680,
+  acres: 22.4,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Cedar Grove Power Center, 22.4 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Research Blvd" },
+    { kind: "parking", x: 60, y: 200, w: 700, h: 270, label: "Parking, 1,120 spaces" },
+    { kind: "lawn", x: 780, y: 560, w: 190, h: 40, label: "Pylon sign" },
+    { kind: "asphalt", x: 60, y: 470, w: 700, h: 10 },
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building A", tag: "Anchors", kind: "building", x: 60, y: 70, w: 700, h: 120,
+      spaces: split({ x: 60, y: 70, w: 700, h: 120 }, true, [
+        shop("Target", "A1", 125000, "Retail", 11.5, "02/01/15", "01/31/35", { leaseOptions: ["Renewal Option"], internalNote: "Ground lease pad, owned box", dba: "Target Store" }),
+        shop("Best Buy", "A2", 32000, "Retail", 17, "09/01/16", "08/31/28", { leaseOptions: ["Renewal Option", "Termination Option"], deals: 1, dealNote: "Best Buy | Renewal LOI" }),
+        shop("Ross Dress for Less", "A3", 24000, "Retail", 15.5, "03/01/19", "02/28/29", { leaseOptions: ["Renewal Option"], encumbrances: [enc("Best Buy", "A2", "Termination Option", 1, "Ross goes dark or vacates", "90 days written notice")] }),
+        shop("PetSmart", "A4", 20000, "Retail", 16, "06/01/18", "05/31/28", { leaseOptions: ["Renewal Option", "ROFR"], deals: 1, dealNote: "PetSmart | Renewal inquiry" }),
+        open("A5", 14000, 74, { deals: 1, dealNote: "Dick's Sporting Goods | Touring", internalNote: "Former Bed Bath & Beyond box, divisible", encumbrances: [enc("PetSmart", "A4", "ROFR", 1, "Third party offer received", "10 business days"), enc("Ross Dress for Less", "A3", "Expansion Option", 2, "Adjacent space becomes available", "30 days written notice")] }),
+      ]),
+    },
+    {
+      number: 2, name: "Building B", tag: "Junior anchors and shops", kind: "building", x: 60, y: 480, w: 700, h: 90,
+      spaces: split({ x: 60, y: 480, w: 700, h: 90 }, true, [
+        shop("Ulta Beauty", "B1", 10500, "Retail", 28, "04/01/20", "03/31/30", { leaseOptions: ["Renewal Option"] }),
+        shop("Five Below", "B2", 9500, "Retail", 24, "08/01/21", "07/31/31", { leaseOptions: ["Renewal Option", "Expansion Option"] }),
+        shop("Michaels", "B3", 18000, "Retail", 13, "10/01/17", "09/30/27", { leaseOptions: ["Renewal Option"], deals: 1, dealNote: "Michaels | Renewal talks" }),
+        shop("Old Navy", "B4", 15000, "Retail", 18, "05/01/19", "04/30/29", { leaseOptions: ["Renewal Option", "Termination Option"] }),
+        { ...open("B5", 6200, 130, { deals: 1, dealNote: "Ulta Beauty | Expansion proposal", encumbrances: [enc("Ulta Beauty", "B1", "ROFO", 1, "Landlord offers the space to market", "20 days written notice")] }), expBucket: "vacant" as const },
+        shop("Sport Clips", "B6", 1500, "Services", 34, "03/01/22", "02/28/27"),
+        shop("Verizon", "B7", 3000, "Services", 38, "11/01/20", "10/31/30", { dba: "Verizon Wireless Store" }),
+      ]),
+    },
+    {
+      number: 3, name: "Building C", tag: "Outparcels", kind: "building", x: 800, y: 200, w: 150, h: 330,
+      spaces: split({ x: 800, y: 200, w: 150, h: 330 }, false, [
+        shop("Chick-fil-A", "C1", 4900, "Food & Beverage", 72, "06/01/18", "05/31/33", { internalNote: "Double drive-thru pad" }),
+        shop("Starbucks", "C2", 2200, "Food & Beverage", 66, "09/01/21", "08/31/31", { dba: "Starbucks Coffee" }),
+        shop("Chase Bank", "C3", 3800, "Financial Services", 58, "07/01/16", "06/30/31"),
+        open("C4", 3000, 45, { deals: 1, dealNote: "Raising Cane's | LOI", internalNote: "Pad ready, drive-thru approved" }),
+      ]),
+    },
+  ],
+}
+
+const LAKESHORE_VILLAGE: SitePlanData = {
+  assetId: "lakeshore-village",
+  width: 1000,
+  height: 680,
+  acres: 11.8,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Lakeshore Village, 11.8 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Ogden Ave" },
+    { kind: "parking", x: 60, y: 200, w: 640, h: 270, label: "Parking, 710 spaces" },
+    { kind: "lawn", x: 740, y: 540, w: 230, h: 60, label: "Monument sign" },
+    { kind: "asphalt", x: 60, y: 470, w: 640, h: 10 },
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building A", tag: "Grocery anchor", kind: "building", x: 60, y: 70, w: 640, h: 120,
+      spaces: split({ x: 60, y: 70, w: 640, h: 120 }, true, [
+        shop("Whole Foods Market", "A1", 45000, "Retail", 19, "10/01/18", "09/30/38", { leaseOptions: ["Renewal Option", "ROFR"], internalNote: "Exclusive on natural grocery", dba: "Whole Foods" }),
+        shop("HomeGoods", "A2", 22000, "Retail", 14, "04/01/19", "03/31/29", { leaseOptions: ["Renewal Option"], deals: 1, dealNote: "HomeGoods | Renewal LOI" }),
+        shop("CVS Pharmacy", "A3", 13000, "Retail", 27, "01/01/17", "12/31/31", { leaseOptions: ["Renewal Option", "Termination Option"], dba: "CVS" }),
+        shop("Dollar Tree", "A4", 9000, "Retail", 13.5, "07/01/20", "06/30/27", { leaseOptions: ["Renewal Option"], encumbrances: [enc("HomeGoods", "A2", "Expansion Option", 1, "Space becomes available", "30 days written notice")] }),
+        open("A5", 8000, 88, { deals: 1, dealNote: "Trader Joe's | Touring", encumbrances: [enc("Whole Foods Market", "A1", "ROFR", 1, "Third party grocery offer received", "10 business days")] }),
+      ]),
+    },
+    {
+      number: 2, name: "Building B", tag: "In-line shops", kind: "building", x: 60, y: 480, w: 640, h: 90,
+      spaces: split({ x: 60, y: 480, w: 640, h: 90 }, true, [
+        shop("Panera Bread", "B1", 4400, "Food & Beverage", 40, "05/01/18", "04/30/28", { leaseOptions: ["Renewal Option"] }),
+        shop("Chipotle", "B2", 2400, "Food & Beverage", 44, "02/01/22", "01/31/32", { leaseOptions: ["Renewal Option", "Expansion Option"], standardizedTenant: "Chipotle Mexican Grill" }),
+        shop("Great Clips", "B3", 1300, "Services", 36, "09/01/21", "08/31/26"),
+        shop("Massage Envy", "B4", 3200, "Services", 32, "03/01/20", "02/28/30"),
+        shop("Verizon", "B5", 2800, "Services", 40, "10/01/19", "09/30/29", { dba: "Verizon Wireless Store", leaseOptions: ["Renewal Option", "ROFR"], deals: 1, dealNote: "Verizon | Renewal touring" }),
+        shop("Orangetheory Fitness", "B6", 3600, "Fitness", 26, "06/01/21", "05/31/31", { leaseOptions: ["Renewal Option"] }),
+        shop("The UPS Store", "B7", 1500, "Services", 33, "08/01/17", "07/31/27"),
+        open("B8", 2200, 52, { deals: 1, dealNote: "Sweetgreen | Inquiry", encumbrances: [enc("Chipotle", "B2", "Expansion Option", 1, "Adjacent space becomes available", "30 days written notice"), enc("Panera Bread", "B1", "ROFO", 2, "Landlord offers the space to market", "20 days written notice")] }),
+        shop("Supercuts", "B9", 1400, "Services", 35, "11/01/22", "10/31/27"),
+      ]),
+    },
+    {
+      number: 3, name: "Building C", tag: "Outparcels", kind: "building", x: 760, y: 200, w: 170, h: 320,
+      spaces: split({ x: 760, y: 200, w: 170, h: 320 }, false, [
+        shop("Starbucks", "C1", 2000, "Food & Beverage", 68, "05/01/20", "04/30/30", { dba: "Starbucks Coffee" }),
+        shop("Chase Bank", "C2", 3600, "Financial Services", 56, "08/01/16", "07/31/31"),
+        shop("Raising Cane's", "C3", 3200, "Food & Beverage", 70, "01/01/23", "12/31/37", { internalNote: "Drive-thru pad" }),
+        open("C4", 2800, 33, { internalNote: "Pad site, utilities stubbed" }),
+      ]),
+    },
+  ],
+}
+
+const SUNSET_PLAZA: SitePlanData = {
+  assetId: "sunset-plaza",
+  width: 1000,
+  height: 680,
+  acres: 16.5,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Sunset Plaza, 16.5 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Scottsdale Rd" },
+    { kind: "lawn", x: 120, y: 210, w: 560, h: 260, label: "Central courtyard" },
+    { kind: "parking", x: 790, y: 540, w: 180, h: 60, label: "Parking structure, 900 spaces" },
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building A", tag: "Fashion and home", kind: "building", x: 60, y: 70, w: 700, h: 120,
+      spaces: split({ x: 60, y: 70, w: 700, h: 120 }, true, [
+        shop("Restoration Hardware", "A1", 28000, "Retail", 52, "11/01/19", "10/31/34", { leaseOptions: ["Renewal Option"], dba: "RH Gallery" }),
+        shop("Anthropologie", "A2", 11000, "Retail", 58, "03/01/20", "02/28/30", { leaseOptions: ["Renewal Option", "Termination Option"] }),
+        shop("Williams-Sonoma", "A3", 8000, "Retail", 62, "05/01/18", "04/30/28", { leaseOptions: ["Renewal Option"], deals: 1, dealNote: "Williams-Sonoma | Renewal proposal" }),
+        shop("Sephora", "A4", 5200, "Retail", 78, "09/01/21", "08/31/31", { leaseOptions: ["Renewal Option", "ROFR"] }),
+        shop("Free People", "A5", 5800, "Retail", 68, "02/01/22", "01/31/32", { leaseOptions: ["Renewal Option"] }),
+        shop("Lululemon", "A6", 4500, "Retail", 85, "10/01/20", "09/30/30", { leaseOptions: ["Renewal Option", "Expansion Option"], dba: "lululemon athletica", encumbrances: [enc("Sephora", "A4", "ROFR", 1, "Third party offer received", "10 business days")] }),
+      ]),
+    },
+    {
+      number: 2, name: "Building B", tag: "Restaurants", kind: "building", x: 60, y: 500, w: 700, h: 90,
+      spaces: split({ x: 60, y: 500, w: 700, h: 90 }, true, [
+        shop("The Cheesecake Factory", "B1", 9500, "Food & Beverage", 48, "04/01/19", "03/31/34", { leaseOptions: ["Renewal Option"] }),
+        shop("True Food Kitchen", "B2", 7200, "Food & Beverage", 52, "08/01/21", "07/31/31", { leaseOptions: ["Renewal Option", "Expansion Option"] }),
+        shop("Shake Shack", "B3", 3600, "Food & Beverage", 66, "06/01/20", "05/31/30", { leaseOptions: ["Renewal Option"], deals: 1, dealNote: "Shake Shack | Expansion proposal" }),
+        shop("Sweetgreen", "B4", 2800, "Food & Beverage", 64, "01/01/22", "12/31/31", { leaseOptions: ["Renewal Option", "Termination Option"] }),
+        { ...open("B5", 4200, 150, { deals: 1, dealNote: "Blue Bottle Coffee | Touring", internalNote: "Patio frontage, second generation restaurant", encumbrances: [enc("Shake Shack", "B3", "Expansion Option", 1, "Adjacent space becomes available", "30 days written notice"), enc("True Food Kitchen", "B2", "ROFO", 2, "Landlord offers the space to market", "20 days written notice")] }), expBucket: "vacant" as const },
+        shop("Starbucks", "B6", 2000, "Food & Beverage", 70, "03/01/21", "02/28/31", { dba: "Starbucks Coffee" }),
+      ]),
+    },
+    {
+      number: 3, name: "Building C", tag: "Home and wellness", kind: "building", x: 800, y: 200, w: 150, h: 300,
+      spaces: split({ x: 800, y: 200, w: 150, h: 300 }, false, [
+        shop("Pottery Barn", "C1", 14000, "Retail", 44, "07/01/18", "06/30/28", { leaseOptions: ["Renewal Option", "ROFO"] }),
+        shop("Madewell", "C2", 4000, "Retail", 72, "02/01/21", "01/31/31", { leaseOptions: ["Renewal Option"] }),
+        shop("Warby Parker", "C3", 2200, "Retail", 80, "09/01/22", "08/31/32", { leaseOptions: ["Renewal Option"] }),
+        open("C4", 5400, 88, { deals: 1, dealNote: "Alo Yoga | LOI", encumbrances: [enc("Pottery Barn", "C1", "ROFO", 1, "Landlord offers the space to market", "20 days written notice")] }),
+      ]),
+    },
+  ],
+}
+
+const BAYFRONT_MARKETPLACE: SitePlanData = {
+  assetId: "bayfront-marketplace",
+  width: 1000,
+  height: 680,
+  acres: 18.9,
+  features: [
+    { kind: "parcel", x: 20, y: 20, w: 960, h: 590, label: "Bayfront Marketplace, 18.9 acres" },
+    { kind: "road", x: 0, y: 626, w: 1000, h: 54, label: "Dale Mabry Hwy" },
+    { kind: "parking", x: 60, y: 200, w: 680, h: 270, label: "Parking, 980 spaces" },
+    { kind: "lawn", x: 780, y: 550, w: 190, h: 50, label: "Pylon sign" },
+    { kind: "asphalt", x: 60, y: 470, w: 680, h: 10 },
+  ],
+  buildings: [
+    {
+      number: 1, name: "Building A", tag: "Grocery and junior anchors", kind: "building", x: 60, y: 70, w: 680, h: 120,
+      spaces: split({ x: 60, y: 70, w: 680, h: 120 }, true, [
+        shop("Publix", "A1", 48000, "Retail", 14.5, "03/01/16", "02/28/36", { leaseOptions: ["Renewal Option", "ROFR"], internalNote: "Exclusive on grocery and pharmacy", dba: "Publix Super Market" }),
+        shop("TJ Maxx", "A2", 28000, "Retail", 12.5, "08/01/18", "07/31/28", { leaseOptions: ["Renewal Option", "Termination Option"], deals: 1, dealNote: "TJ Maxx | Renewal LOI", dba: "T.J. Maxx" }),
+        shop("Planet Fitness", "A3", 18000, "Fitness", 13, "01/01/20", "12/31/29", { leaseOptions: ["Renewal Option", "ROFO"] }),
+        shop("Dollar Tree", "A4", 9000, "Retail", 12, "05/01/21", "04/30/26", { leaseOptions: ["Renewal Option"], deals: 1, dealNote: "Dollar Tree | Renewal inquiry", encumbrances: [enc("Planet Fitness", "A3", "ROFO", 1, "Landlord offers the space to market", "20 days written notice")] }),
+        open("A5", 12000, 205, { deals: 2, dealNote: "Ross Dress for Less | Touring", internalNote: "Former Bed Bath & Beyond box, long vacancy", encumbrances: [enc("Planet Fitness", "A3", "ROFO", 1, "Adjacent space becomes available", "20 days written notice"), enc("TJ Maxx", "A2", "Expansion Option", 2, "Space becomes available", "30 days written notice")] }),
+      ]),
+    },
+    {
+      number: 2, name: "Building B", tag: "In-line shops", kind: "building", x: 60, y: 480, w: 680, h: 90,
+      spaces: split({ x: 60, y: 480, w: 680, h: 90 }, true, [
+        shop("Pet Supplies Plus", "B1", 7500, "Retail", 20, "06/01/19", "05/31/29", { leaseOptions: ["Renewal Option"] }),
+        shop("T-Mobile", "B2", 2200, "Services", 40, "04/01/21", "03/31/31", { dba: "T-Mobile Store" }),
+        shop("Dunkin'", "B3", 2000, "Food & Beverage", 46, "09/01/20", "08/31/30", { standardizedTenant: "Dunkin' Brands", dba: "Dunkin' Donuts" }),
+        shop("Great Clips", "B4", 1400, "Services", 32, "02/01/22", "01/31/27"),
+        shop("Subway", "B5", 1600, "Food & Beverage", 34, "11/01/18", "10/31/28"),
+        shop("Sally Beauty", "B6", 1800, "Retail", 30, "07/01/21", "06/30/26", { leaseOptions: ["Renewal Option"] }),
+        { ...open("B7", 2600, 95, { deals: 1, dealNote: "Sweetgreen | Inquiry" }), expBucket: "vacant" as const },
+        shop("GNC", "B8", 2000, "Retail", 28, "03/01/20", "02/28/27"),
+      ]),
+    },
+    {
+      number: 3, name: "Building C", tag: "Outparcels", kind: "building", x: 780, y: 200, w: 170, h: 320,
+      spaces: split({ x: 780, y: 200, w: 170, h: 320 }, false, [
+        shop("Walgreens", "C1", 14500, "Retail", 24, "05/01/14", "04/30/34", { leaseOptions: ["Renewal Option", "Termination Option"], internalNote: "Corner pad, ground lease" }),
+        shop("Wendy's", "C2", 3000, "Food & Beverage", 56, "08/01/19", "07/31/34", { dba: "Wendy's Old Fashioned Hamburgers" }),
+        shop("Wells Fargo", "C3", 3800, "Financial Services", 52, "10/01/15", "09/30/30", { leaseOptions: ["Renewal Option"] }),
+        open("C4", 2400, 60, { internalNote: "Pad site, pylon position available" }),
+      ]),
+    },
+  ],
+}
+
 export const SITE_PLANS: Record<string, SitePlanData> = {
   "port-newark": PORT_NEWARK,
   "harbor-square": HARBOR_SQUARE,
+  "cedar-grove": CEDAR_GROVE,
+  "lakeshore-village": LAKESHORE_VILLAGE,
+  "sunset-plaza": SUNSET_PLAZA,
+  "bayfront-marketplace": BAYFRONT_MARKETPLACE,
   "meadowlands": MEADOWLANDS,
   "lehigh-commerce": LEHIGH,
   "ontario-terminal": ONTARIO,

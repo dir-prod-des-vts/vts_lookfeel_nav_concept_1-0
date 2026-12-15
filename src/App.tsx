@@ -367,6 +367,10 @@ const ASSET_MARKET: Record<string, string> = {
   "lehigh-commerce": "Lehigh Valley",
   "ontario-terminal": "Inland Empire",
   "alliance-flex": "Dallas-Fort Worth",
+  "cedar-grove":   "Austin",
+  "lakeshore-village": "Chicago",
+  "sunset-plaza":  "Phoenix",
+  "bayfront-marketplace": "Tampa",
 }
 
 const PILL_BASE = "inline-flex items-center rounded-full bg-primary/10 text-primary px-2.5 py-1 text-sm font-medium tabular-nums transition-colors cursor-pointer select-none hover:bg-primary/20"
@@ -441,11 +445,16 @@ export const ASSETS = [
   { id: "ontario-terminal", name: "Ontario Cross-Dock Terminal", address: "4500 E Jurupa St, Ontario, CA 91761", lat: 34.0450, lng: -117.5900, market: "Inland Empire" },
   { id: "alliance-flex", name: "Alliance Flex Park",       address: "9100 Alliance Gateway, Fort Worth, TX 76177", lat: 32.9900, lng: -97.3200, market: "Dallas-Fort Worth" },
   { id: "harbor-square", name: "Harbor Square Mall",       address: "1250 Post Rd, Fairfield, CT 06824",         lat: 41.1430,  lng: -73.2630,  market: "Fairfield County" },
+  { id: "cedar-grove", name: "Cedar Grove Power Center", address: "11200 Research Blvd, Austin, TX 78759", lat: 30.4160, lng: -97.7490, market: "Austin" },
+  { id: "lakeshore-village", name: "Lakeshore Village", address: "1550 Ogden Ave, Naperville, IL 60540", lat: 41.7790, lng: -88.1470, market: "Chicago" },
+  { id: "sunset-plaza", name: "Sunset Plaza", address: "7014 E Scottsdale Rd, Scottsdale, AZ 85251", lat: 33.4940, lng: -111.9260, market: "Phoenix" },
+  { id: "bayfront-marketplace", name: "Bayfront Marketplace", address: "3900 N Dale Mabry Hwy, Tampa, FL 33607", lat: 27.9810, lng: -82.5060, market: "Tampa" },
 ]
 
 export const PORTFOLIOS = [
-  { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley", "harbor-square"] },
+  { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley"] },
   { id: "industrial",   name: "Industrial Portfolio", assetIds: ["port-newark", "meadowlands", "lehigh-commerce", "ontario-terminal", "alliance-flex"] },
+  { id: "retail",       name: "Retail Portfolio",     assetIds: ["harbor-square", "cedar-grove", "lakeshore-village", "sunset-plaza", "bayfront-marketplace"] },
   { id: "west-coast",  name: "West Coast Portfolio", assetIds: ["salesforce", "transamerica", "union-square"] },
   { id: "midwest",     name: "Midwest Holdings",     assetIds: ["willis", "hudson-yards", "peachtree"] },
 ]
@@ -467,6 +476,10 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "ontario-terminal": { city: "Built 2019 · 1 building · Industrial", image: "https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=800&h=500&fit=crop&auto=format" },
   "alliance-flex": { city: "Built 2007 · 3 buildings · Flex",        image: "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?w=800&h=500&fit=crop&auto=format" },
   "harbor-square": { city: "Built 1989 · 4 buildings · Retail",     image: "https://images.unsplash.com/photo-1519567241046-7f570eee3ce6?w=800&h=500&fit=crop&auto=format" },
+  "cedar-grove":  { city: "Built 2006 · 3 buildings · Retail",     image: "https://images.unsplash.com/photo-1705885805784-f5e2189c8aa7?w=800&h=500&fit=crop&auto=format" },
+  "lakeshore-village": { city: "Built 1998 · 3 buildings · Retail", image: "https://images.unsplash.com/photo-1758448500766-fdbb9f0925bc?w=800&h=500&fit=crop&auto=format" },
+  "sunset-plaza": { city: "Built 2012 · 3 buildings · Retail",     image: "https://images.unsplash.com/photo-1739139967241-54f697e4b25a?w=800&h=500&fit=crop&auto=format" },
+  "bayfront-marketplace": { city: "Built 2001 · 3 buildings · Retail", image: "https://images.unsplash.com/photo-1650156951199-e3727a657a52?w=800&h=500&fit=crop&auto=format" },
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
 
@@ -732,6 +745,10 @@ export default function App() {
     "lehigh-commerce": "Lehigh Commerce",
     "ontario-terminal": "Ontario Terminal",
     "alliance-flex": "Alliance Flex",
+    "cedar-grove":   "Cedar Grove PC",
+    "lakeshore-village": "Lakeshore Village",
+    "sunset-plaza":  "Sunset Plaza",
+    "bayfront-marketplace": "Bayfront Mkt",
     "peachtree":     "One Peachtree Ctr",
     "union-square":  "Two Union Square",
   }
@@ -750,6 +767,10 @@ export default function App() {
     "lehigh-commerce": ["Lehigh Valley"],
     "ontario-terminal": ["Inland Empire"],
     "alliance-flex": ["Dallas-Fort Worth"],
+    "cedar-grove":   ["Austin"],
+    "lakeshore-village": ["Chicago"],
+    "sunset-plaza":  ["Phoenix"],
+    "bayfront-marketplace": ["Tampa"],
     "hudson-yards":  ["New York"],
     "transamerica":  ["San Francisco"],
     "union-square":  ["Seattle"],

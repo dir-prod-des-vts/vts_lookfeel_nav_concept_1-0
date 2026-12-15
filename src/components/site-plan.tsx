@@ -1,10 +1,11 @@
 import React, { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react"
-import { DownloadIcon, MinusIcon, PlusIcon, MaximizeIcon, UsersIcon, XIcon } from "lucide-react"
+import { DoorOpenIcon, DownloadIcon, MinusIcon, PlusIcon, MaximizeIcon, UsersIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
+import { TenantAvatar } from "@/components/tenant-avatar"
 import { SpaceFlyout } from "@/components/space-flyout"
 import { clearablesFor, openItems, spaceScope, useClearing } from "@/components/encumbrance-clearing"
 import {
@@ -459,9 +460,14 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
                   <Button key={s.suite} variant="ghost"
                     className={cn("h-auto w-full justify-between gap-3 rounded-none border-b border-border px-3 py-2 text-left font-normal", isSel && "bg-primary/10")}
                     onClick={() => { if (isSel) { setSelectedSuite(null) } else { setSelectedSuite(s.suite); setBuildingId(String(b.number)); focus(b) } }}>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-medium text-foreground">{s.tenant ?? (s.expBucket === "available" ? "Available" : "Vacant")}</span>
-                      <span className="truncate text-xs text-muted-foreground">{s.suite} · {b.name}</span>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      {s.tenant
+                        ? <TenantAvatar name={s.tenant} />
+                        : <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><DoorOpenIcon className="size-3.5" /></span>}
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium text-foreground">{s.tenant ?? (s.expBucket === "available" ? "Available" : "Vacant")}</span>
+                        <span className="truncate text-xs text-muted-foreground">{s.suite} · {b.name}</span>
+                      </span>
                     </span>
                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{s.sf.toLocaleString()}</span>
                   </Button>

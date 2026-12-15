@@ -20,6 +20,10 @@ export const ASSET_KPIS: Record<string, {
   "meadowlands":   { rsf: "540K sf",  occupancy: 72, avgNer: "$16/sf", nerBudgetDelta: "+1.4%", nerBudgetUp: true,  walt: "1.6 yrs", expiring12mo: 1, activeDeals: 3, alert: "Suite 300 vacant", inPlaceRent: 16, uwDelta: 1.4, rolloverSf: 180000 },
   "lehigh-commerce": { rsf: "470K sf", occupancy: 87, avgNer: "$9/sf",  nerBudgetDelta: "+3.2%", nerBudgetUp: true,  walt: "2.5 yrs", expiring12mo: 1, activeDeals: 3, inPlaceRent: 9,  uwDelta: 3.2, rolloverSf: 75000 },
   "ontario-terminal": { rsf: "285K sf", occupancy: 100, avgNer: "$14/sf", nerBudgetDelta: "-2.0%", nerBudgetUp: false, walt: "0.6 yrs", expiring12mo: 1, activeDeals: 3, alert: "Lease expires Jan 2027", inPlaceRent: 14, uwDelta: -2.0, rolloverSf: 285000 },
+  "cedar-grove": { rsf: "292K sf", occupancy: 91, avgNer: "$21/sf", nerBudgetDelta: "+0.6%", nerBudgetUp: true, walt: "4.8 yrs", expiring12mo: 2, activeDeals: 5, alert: "2 spaces vacant", inPlaceRent: 22, uwDelta: 0.6, rolloverSf: 44000 },
+  "lakeshore-village": { rsf: "122K sf", occupancy: 93, avgNer: "$29/sf", nerBudgetDelta: "+1.4%", nerBudgetUp: true, walt: "5.6 yrs", expiring12mo: 3, activeDeals: 4, alert: "3 leases expiring", inPlaceRent: 30, uwDelta: 1.4, rolloverSf: 18000 },
+  "sunset-plaza": { rsf: "152K sf", occupancy: 89, avgNer: "$57/sf", nerBudgetDelta: "-0.9%", nerBudgetUp: false, walt: "5.2 yrs", expiring12mo: 1, activeDeals: 4, alert: "2 spaces vacant", inPlaceRent: 59, uwDelta: -0.9, rolloverSf: 21000 },
+  "bayfront-marketplace": { rsf: "157K sf", occupancy: 86, avgNer: "$20/sf", nerBudgetDelta: "-0.4%", nerBudgetUp: false, walt: "4.1 yrs", expiring12mo: 4, activeDeals: 5, alert: "3 spaces vacant", inPlaceRent: 21, uwDelta: -0.4, rolloverSf: 31000 },
   "alliance-flex": { rsf: "101K sf",  occupancy: 83, avgNer: "$12/sf", nerBudgetDelta: "+0.8%", nerBudgetUp: true,  walt: "2.0 yrs", expiring12mo: 2, activeDeals: 5, alert: "2 spaces vacant", inPlaceRent: 12, uwDelta: 0.8, rolloverSf: 28000 },
 }
 

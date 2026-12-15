@@ -100,7 +100,12 @@ export const ASSET_MANAGER: Record<string, string> = {
   "Meadowlands Logistics Center": "Jordan Ellis",
   "Lehigh Commerce Park": "Marcus Webb",
   "Ontario Cross-Dock Terminal": "Alicia Ramos",
-  "Alliance Flex Park": "Tom Reilly",}
+  "Alliance Flex Park": "Tom Reilly",
+  "Cedar Grove Power Center": "Ricardo Salas",
+  "Lakeshore Village": "Hannah Voss",
+  "Sunset Plaza": "Camille Ortiz",
+  "Bayfront Marketplace": "Derek Pruitt",
+}
 
 function stripLocation(name: string) {
   return name.replace(/\s*\(.*?\)\s*/g, "").trim()
