@@ -273,6 +273,11 @@ function lcol(
 
 const ALL_COLUMNS: ColumnDef<Space>[] = [
   {
+    id: "active", accessorFn: s => lifecycleOf(s), header: textHeader("Status"),
+    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Archived" ? "Archived" : "Available"]}>{lifecycleOf(row.original)}</Badge>,
+    meta: { label: "Status" },
+  },
+  {
     id: "asset", accessorFn: s => s.asset, header: textHeader("Property"),
     cell: ({ row }) => <span className="font-medium text-foreground whitespace-nowrap">{row.original.asset}</span>,
     meta: { label: "Property" },
@@ -288,14 +293,9 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Unit" },
   },
   {
-    id: "active", accessorFn: s => lifecycleOf(s), header: textHeader("Status"),
-    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Archived" ? "Archived" : "Available"]}>{lifecycleOf(row.original)}</Badge>,
-    meta: { label: "Status" },
-  },
-  {
-    id: "available", accessorFn: s => availabilityOf(s), header: textHeader("Available"),
+    id: "available", accessorFn: s => availabilityOf(s), header: textHeader("Availability"),
     cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Available" ? "Available" : "Unavailable"]}>{availabilityOf(row.original)}</Badge>,
-    meta: { label: "Available" },
+    meta: { label: "Availability" },
   },
   {
     id: "sf", accessorFn: s => s.sf, header: numHeader("Area"),
@@ -343,9 +343,9 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Rent vs. market" },
   },
   {
-    id: "availability", accessorFn: s => s.availability, header: textHeader("Availability"),
+    id: "availability", accessorFn: s => s.availability, header: textHeader("Available date"),
     cell: ({ row }) => <span className="whitespace-nowrap">{row.original.availability}</span>,
-    meta: { label: "Availability" },
+    meta: { label: "Available date" },
   },
   {
     id: "askingRent", accessorFn: s => s.askingRent ?? 0, header: numHeader("Asking rent"),
