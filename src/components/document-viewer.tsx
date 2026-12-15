@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
+import { DocStatusBadge } from "@/components/doc-status-badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -15,20 +15,13 @@ import { TenantAvatar } from "@/components/tenant-avatar"
 import type { Lease } from "@/components/leases-page"
 import {
   allFields, buildAbstract, docPages, fmtDate, isAbstracted,
-  type AbstractField, type Citation, type ViewerDoc, type ViewerDocStatus,
+  type AbstractField, type Citation, type ViewerDoc,
 } from "@/lib/abstract-data"
-import { ArrowUp, ChevronDown, Clock, Download, FileText, PanelRightClose, PanelRightOpen, Search, Sparkle } from "lucide-react"
+import { ArrowUp, Eye, ChevronDown, Clock, Download, FileText, PanelRightClose, PanelRightOpen, Search, Sparkle } from "lucide-react"
 
 // Document viewer, modeled on the VTS app's document viewer modal: a navigation panel on the left
 // (the abstract for abstracted documents, text search for the rest), the document in the middle and
 // the AI chat on the right. The chat is scoped to the open document.
-
-const STATUS_LABEL: Record<ViewerDocStatus, string> = { expert_verified: "Expert verified", processing: "Processing", not_processed: "Not abstracted" }
-const STATUS_CLS: Record<ViewerDocStatus, string> = {
-  expert_verified: "border-success/20 bg-success/10 text-success-text",
-  processing: "border-warning/20 bg-warning/10 text-warning-text",
-  not_processed: "border-border bg-muted text-muted-foreground",
-}
 
 export interface DocumentViewerProps {
   open: boolean
@@ -206,7 +199,9 @@ function NavPanel({ lease, doc, abstracted, pages, activeCitation, onCite, onVie
     const matches = q ? pages.flatMap(p => p.paragraphs.filter(par => par.text.toLowerCase().includes(q)).map(par => ({ page: p.page, par }))) : []
     const description = doc.status === "processing"
       ? "Expert abstractors are reading this document. The abstract will appear here once it is verified."
-      : "VTS abstracts leases and amendments. You can still search this document and ask the chat about it."
+      : doc.status === "invalid"
+        ? "This document could not be processed for abstraction. You can still search it and ask the chat about it."
+        : "VTS abstracts leases and amendments. You can still search this document and ask the chat about it."
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="shrink-0 border-b border-border p-3">{searchBox}</div>
@@ -231,7 +226,7 @@ function NavPanel({ lease, doc, abstracted, pages, activeCitation, onCite, onVie
             <Empty className="border border-dashed border-border">
               <EmptyHeader>
                 <EmptyMedia variant="icon"><FileText /></EmptyMedia>
-                <EmptyTitle>{doc.status === "processing" ? "Abstraction in progress" : "Not abstracted"}</EmptyTitle>
+                <EmptyTitle>{doc.status === "processing" ? "Abstraction in progress" : doc.status === "invalid" ? "Could not be abstracted" : "Not abstracted"}</EmptyTitle>
                 <EmptyDescription>{description}</EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -252,7 +247,7 @@ function NavPanel({ lease, doc, abstracted, pages, activeCitation, onCite, onVie
         {searchBox}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2"><Switch id="viewer-silent" size="sm" checked={hideSilent} onCheckedChange={c => setHideSilent(Boolean(c))} /><Label htmlFor="viewer-silent" className="font-normal">Hide silent fields</Label></div>
-          {onViewAbstract && lease && <Button variant="outline" size="xs" onClick={() => onViewAbstract(lease)}>View full abstract</Button>}
+          {onViewAbstract && lease && <Button variant="outline" size="xs" onClick={() => onViewAbstract(lease)}><Eye />View abstract</Button>}
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1">
@@ -391,7 +386,7 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
             <DialogTitle className="truncate text-lg font-semibold">{lease?.tenant ?? assetName ?? "Building documents"}</DialogTitle>
             <DialogDescription className="truncate">{lease ? `${lease.asset}, Suite ${lease.suite}` : "Building document"}</DialogDescription>
           </div>
-          <Badge variant="outline" className={cn("font-medium", STATUS_CLS[doc.status ?? "not_processed"])}>{STATUS_LABEL[doc.status ?? "not_processed"]}</Badge>
+          <DocStatusBadge status={doc.status} />
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" className="max-w-64" />}>
               <FileText />

@@ -6,7 +6,7 @@ import { LEASES, type Lease } from "@/components/leases-page"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type ViewerDocStatus = "expert_verified" | "processing" | "not_processed"
+export type ViewerDocStatus = "expert_verified" | "processing" | "do_not_process" | "invalid"
 
 export interface ViewerDoc {
   id: string
@@ -26,7 +26,7 @@ export interface Citation {
 export interface FieldHistoryEntry {
   value: string
   citation: Citation
-  label: string // e.g. "Original lease"
+  label: string // e.g. "Master lease"
   date: string // ISO date
 }
 
@@ -111,7 +111,7 @@ export function leaseForTenant(tenant: string, asset?: string): Lease | undefine
 }
 
 const AMENDMENT_MONTHS = 18
-const ABSTRACTED_CATEGORIES = ["Original lease", "Amendment"]
+const ABSTRACTED_CATEGORIES = ["Master lease", "Amendment"]
 
 /** The documents in a lease's abstract. Leases and amendments are abstracted, the rest are only stored. */
 export function docsForLease(lease: Lease): ViewerDoc[] {
@@ -119,12 +119,12 @@ export function docsForLease(lease: Lease): ViewerDoc[] {
   const lcd = parseMDY(lease.lcd)
   const base = lease.tenant.replace(/[,.]/g, "").replace(/\s+(Inc|LLP|LP|LLC)$/i, "")
   return [
-    { id: `${lease.id}-d1`, filename: `${base} lease agreement.pdf`, category: "Original lease", status: "expert_verified", uploaded: iso(exec), scope: "tenant" },
+    { id: `${lease.id}-d1`, filename: `${base} lease agreement.pdf`, category: "Master lease", status: "expert_verified", uploaded: iso(exec), scope: "tenant" },
     { id: `${lease.id}-d2`, filename: `${base} first amendment.pdf`, category: "Amendment", status: "expert_verified", uploaded: iso(addMonths(exec, AMENDMENT_MONTHS)), scope: "tenant" },
-    { id: `${lease.id}-d3`, filename: `${base} commencement letter.pdf`, category: "Commencement letter", status: "not_processed", uploaded: iso(lcd), scope: "tenant" },
-    { id: `${lease.id}-d4`, filename: `${base} SNDA.pdf`, category: "SNDA", status: "not_processed", uploaded: iso(addMonths(exec, 1)), scope: "tenant" },
+    { id: `${lease.id}-d3`, filename: `${base} commencement letter.pdf`, category: "Commencement letter", status: "do_not_process", uploaded: iso(lcd), scope: "tenant" },
+    { id: `${lease.id}-d4`, filename: `${base} SNDA.pdf`, category: "SNDA", status: "do_not_process", uploaded: iso(addMonths(exec, 1)), scope: "tenant" },
     { id: `${lease.id}-d5`, filename: `${base} estoppel certificate.pdf`, category: "Estoppel", status: "processing", uploaded: iso(addMonths(lcd, 36)), scope: "tenant" },
-    { id: `${lease.id}-d6`, filename: `${base} certificate of insurance.pdf`, category: "Insurance certificate", status: "not_processed", uploaded: iso(addMonths(lcd, 24)), scope: "tenant" },
+    { id: `${lease.id}-d6`, filename: `${base} certificate of insurance.pdf`, category: "Other", status: "do_not_process", uploaded: iso(addMonths(lcd, 24)), scope: "tenant" },
   ]
 }
 
@@ -152,7 +152,7 @@ export function docPages(doc: Pick<ViewerDoc, "category" | "filename">, lease?: 
   }
   const t = ctext(lease)
   const landlord = `${lease.asset} Owner LLC`
-  if (doc.category === "Original lease") {
+  if (doc.category === "Master lease") {
     return [
       { page: 1, paragraphs: [
         { id: "title", text: `OFFICE LEASE AGREEMENT between ${landlord} and ${lease.tenant}, dated ${t.exec}.` },
@@ -208,8 +208,7 @@ export function docPages(doc: Pick<ViewerDoc, "category" | "filename">, lease?: 
     "Commencement letter": `This letter confirms that the Commencement Date of the lease for Suite ${lease.suite} is ${fmtDate(lease.lcd)} and the Expiration Date is ${fmtDate(lease.lxd)}.`,
     "SNDA": `Lender agrees that ${lease.tenant}'s possession of Suite ${lease.suite} will not be disturbed so long as the tenant is not in default under the lease.`,
     "Estoppel": `${lease.tenant} certifies that the lease is in full force, that Base Rent is ${money(lease.baseRent)} per rentable square foot, and that there are no defaults by either party.`,
-    "Insurance certificate": `This certificate evidences commercial general liability coverage of $5,000,000 per occurrence for ${lease.tenant}. ${lease.asset} Owner LLC is named as an additional insured.`,
-    "Correspondence": `Email thread between asset management and ${lease.tenant} about the upcoming lease events for Suite ${lease.suite}.`,
+    "Other": `This certificate evidences commercial general liability coverage of $5,000,000 per occurrence for ${lease.tenant}. ${lease.asset} Owner LLC is named as an additional insured.`,
   }
   return [{ page: 1, paragraphs: [
     { id: "title", text: doc.filename.replace(/\.pdf$/i, "").toUpperCase() },
@@ -223,7 +222,7 @@ export function buildAbstract(lease: Lease): LeaseAbstract {
   const t = ctext(lease)
   const docs = docsForLease(lease)
   const cite = (category: string, page: number, para: string): Citation => ({ category, page, para })
-  const orig = (page: number, para: string) => cite("Original lease", page, para)
+  const orig = (page: number, para: string) => cite("Master lease", page, para)
   const amend = (page: number, para: string) => cite("Amendment", page, para)
   const f = (path: string, label: string, value: string, citation?: Citation, extra?: Partial<AbstractField>): AbstractField => ({ path, label, value, citation, ...extra })
   const silent = (path: string, label: string): AbstractField => ({ path, label, value: "Not specified in the lease", silent: true })
@@ -265,7 +264,7 @@ export function buildAbstract(lease: Lease): LeaseAbstract {
         f("overview.dates.commencement", "Commencement date", fmtDate(lease.lcd), orig(1, "term")),
         f("overview.dates.rent_commencement", "Rent commencement date", fmtDate(iso(t.rcd)), orig(1, "rentcommence")),
         f("overview.dates.expiration", "Expiration date", fmtDate(lease.lxd), amend(1, "term"), { history: [
-          { value: fmtDate(iso(t.origLxd)), citation: orig(1, "term"), label: "Original lease", date: iso(parseMDY(lease.executionDate)) },
+          { value: fmtDate(iso(t.origLxd)), citation: orig(1, "term"), label: "Master lease", date: iso(parseMDY(lease.executionDate)) },
           { value: fmtDate(lease.lxd), citation: amend(1, "term"), label: "First amendment", date: iso(addMonths(parseMDY(lease.executionDate), AMENDMENT_MONTHS)) },
         ] }),
         f("overview.dates.term", "Term", `${Math.floor(lease.term / 12)} years${lease.term % 12 ? ` ${lease.term % 12} months` : ""}`, amend(1, "term")),
@@ -274,7 +273,7 @@ export function buildAbstract(lease: Lease): LeaseAbstract {
     { key: "economics", label: "Rent and economics", sections: [
       { key: "base_rent", label: "Base rent", fields: [
         f("economics.base_rent.psf", "Base rent per sf", `${money(lease.baseRent)} per year`, amend(1, "baserent"), { history: [
-          { value: `${money(lease.baseRent / 1.025)} per year`, citation: orig(2, "baserent"), label: "Original lease", date: iso(parseMDY(lease.executionDate)) },
+          { value: `${money(lease.baseRent / 1.025)} per year`, citation: orig(2, "baserent"), label: "Master lease", date: iso(parseMDY(lease.executionDate)) },
           { value: `${money(lease.baseRent)} per year`, citation: amend(1, "baserent"), label: "First amendment", date: iso(addMonths(parseMDY(lease.executionDate), AMENDMENT_MONTHS)) },
         ] }),
         f("economics.base_rent.annual", "Annual base rent", money(lease.annualRent, 0), orig(2, "baserent")),
@@ -330,11 +329,11 @@ export function buildAbstract(lease: Lease): LeaseAbstract {
   ].sort((a, b) => a.date.localeCompare(b.date))
 
   const timeline: TimelineEntry[] = [
-    { id: "tl-1", title: docs[0].filename, date: docs[0].uploaded, category: "Original lease", summary: `Lease executed for Suite ${lease.suite}, ${lease.sf.toLocaleString()} sf.` },
+    { id: "tl-1", title: docs[0].filename, date: docs[0].uploaded, category: "Master lease", summary: `Lease executed for Suite ${lease.suite}, ${lease.sf.toLocaleString()} sf.` },
     { id: "tl-2", title: docs[3].filename, date: docs[3].uploaded, category: "SNDA", summary: "Lender non-disturbance agreement recorded." },
     { id: "tl-3", title: docs[1].filename, date: docs[1].uploaded, category: "Amendment", summary: "Extended the term by 12 months. New expiration date " + fmtDate(lease.lxd) + "." },
     { id: "tl-4", title: docs[2].filename, date: docs[2].uploaded, category: "Commencement letter", summary: "Commencement and expiration dates confirmed." },
-    { id: "tl-5", title: docs[5].filename, date: docs[5].uploaded, category: "Insurance certificate", summary: "Liability coverage renewed." },
+    { id: "tl-5", title: docs[5].filename, date: docs[5].uploaded, category: "Other", summary: "Liability coverage renewed." },
     { id: "tl-6", title: docs[4].filename, date: docs[4].uploaded, category: "Estoppel", summary: "Tenant confirmed rent and no defaults." },
   ].sort((a, b) => b.date.localeCompare(a.date))
 

@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Bar, BarChart, Cell, CartesianGrid, LabelList, XAxis, YAxis } from "recharts"
 import { toast } from "sonner"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
@@ -9,7 +8,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar"
 import { Textarea } from "@/components/ui/textarea"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -17,18 +15,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
-import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
-import { FilterBar, toggleFilterValue, clearFilterKey, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS, type FilterDef } from "@/components/filter-chip"
+import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { DocumentViewer } from "@/components/document-viewer"
 import { LEASES, type Lease } from "@/components/leases-page"
 import { docsForLease, fmtDate } from "@/lib/abstract-data"
 import {
-  ALL_STATUSES, CHART_STATUSES, COUNTRIES, CURRENT_USER, DOC_SET_STATUS_TOOLTIP, PEOPLE, STATUS_LABEL, TASK_STATUS_TOOLTIP,
+  ALL_STATUSES, COUNTRIES, CURRENT_USER, DOC_SET_STATUS_TOOLTIP, PEOPLE, STATUS_LABEL, TASK_STATUS_TOOLTIP,
   buildAbstractionData, docSetStatus, formatTaskId,
   type AbstractionData, type AbstractionTask, type DocSetMeta, type Person, type TaskStatus,
 } from "@/lib/abstraction-tasks-data"
-import { ChevronDown, Download, Eye, EyeOff, FileText, Layers, ListChecks, Pencil, Send, Upload, Clock, Bell, User } from "lucide-react"
+import { ChevronDown, ChevronRight, Download, Eye, EyeOff, FileText, Layers, ListChecks, Pencil, Send, Upload, Clock, Bell, User } from "lucide-react"
 
 // Abstraction management, modeled on the VTS app's abstraction management page. Doc sets group the
 // documents of one tenant lease. Tasks are the abstraction work on a single document. Opening a task
@@ -48,20 +45,6 @@ const STATUS_CLS: Record<TaskStatus, string> = {
   abstract_completed: "border-success/20 bg-success/10 text-success-text",
   do_not_process: "border-border bg-muted text-muted-foreground",
 }
-
-const CHART_FILL: Record<TaskStatus, string> = {
-  submitted: "var(--chart-1)",
-  work_in_progress: "var(--chart-1)",
-  response_to_abg: "var(--chart-1)",
-  approval_requested: "var(--chart-1)",
-  question_to_client: "var(--warning)",
-  abstract_completed: "var(--success)",
-  do_not_process: "var(--muted-foreground)",
-}
-
-const CHART_CONFIG = { count: { label: "Count" } } satisfies ChartConfig
-const CHART_MARGIN = { top: 20, right: 8, bottom: 0, left: 0 }
-const CHART_RADIUS: [number, number, number, number] = [4, 4, 0, 0]
 
 const initials = (name: string) => name.split(" ").map(w => w[0]).join("").slice(0, 2)
 const day = (iso: string) => iso.slice(0, 10)
@@ -139,42 +122,74 @@ const head = <T,>(title: string): ColumnDef<T, unknown>["header"] =>
 
 const muted = (text: string) => <span className="whitespace-nowrap text-sm text-muted-foreground">{text}</span>
 
-// ─── Chart cards ──────────────────────────────────────────────────────────────
+// ─── Status summary ───────────────────────────────────────────────────────
 
-function NeedsAttentionCard({ count, active, onClick }: { count: number; active: boolean; onClick: () => void }) {
-  return (
-    <section className={cn(cardBase, "flex w-full shrink-0 flex-col gap-3 lg:w-72")}>
-      <h2 className="text-xl font-semibold text-foreground">Needs attention</h2>
-      <Button
-        variant="outline"
-        aria-pressed={active}
-        onClick={onClick}
-        className={cn("h-auto justify-start gap-3 py-2", active && "border-warning bg-warning/10")}
-      >
-        <Badge variant="outline" className="border-warning/20 bg-warning/10 text-warning-text">{count}</Badge>
-        <span className="text-sm font-semibold text-foreground">Open questions</span>
-      </Button>
-    </section>
-  )
-}
+// The pipeline in the order a document set moves through it, each stage with its own color.
+const PIPELINE: { status: TaskStatus; bar: string; tile: string; tileOn: string }[] = [
+  { status: "submitted", bar: "bg-muted-foreground/40", tile: "border-muted-foreground/25 bg-muted-foreground/5", tileOn: "border-muted-foreground bg-muted-foreground/10 hover:border-muted-foreground hover:bg-muted-foreground/10" },
+  { status: "work_in_progress", bar: "bg-chart-1", tile: "border-chart-1/25 bg-chart-1/5", tileOn: "border-chart-1 bg-chart-1/10 hover:border-chart-1 hover:bg-chart-1/10" },
+  { status: OPEN_QUESTIONS, bar: "bg-warning", tile: "border-warning/25 bg-warning/5", tileOn: "border-warning bg-warning/10 hover:border-warning hover:bg-warning/10" },
+  { status: "response_to_abg", bar: "bg-chart-2", tile: "border-chart-2/25 bg-chart-2/5", tileOn: "border-chart-2 bg-chart-2/10 hover:border-chart-2 hover:bg-chart-2/10" },
+  { status: "approval_requested", bar: "bg-chart-3", tile: "border-chart-3/25 bg-chart-3/5", tileOn: "border-chart-3 bg-chart-3/10 hover:border-chart-3 hover:bg-chart-3/10" },
+  { status: "abstract_completed", bar: "bg-success", tile: "border-success/25 bg-success/5", tileOn: "border-success bg-success/10 hover:border-success hover:bg-success/10" },
+]
 
-function StatusChart({ view, counts, selected, onToggle }: { view: View; counts: Record<TaskStatus, number>; selected: TaskStatus[]; onToggle: (s: TaskStatus) => void }) {
-  const data = CHART_STATUSES.map(s => ({ status: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 }))
+function PipelineSummary({ counts, selected, onSelect }: { counts: Record<TaskStatus, number>; selected: TaskStatus | null; onSelect: (s: TaskStatus | null) => void }) {
+  const total = PIPELINE.reduce((sum, p) => sum + (counts[p.status] ?? 0), 0)
+  const done = counts.abstract_completed ?? 0
+  // Hovering a segment of the bar lights its tile, and hovering a tile lights its segment.
+  const [hovered, setHovered] = React.useState<TaskStatus | null>(null)
   return (
-    <section className={cn(cardBase, "flex min-w-0 flex-1 flex-col gap-3")}>
-      <h2 className="text-xl font-semibold text-foreground">{view === "tasks" ? "Tasks by status" : "Lease document sets statuses"}</h2>
-      <ChartContainer config={CHART_CONFIG} className="aspect-auto h-44 w-full">
-        <BarChart data={data} margin={CHART_MARGIN}>
-          <CartesianGrid vertical={false} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} />
-          <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} />
-          <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel nameKey="label" />} />
-          <Bar dataKey="count" radius={CHART_RADIUS} maxBarSize={56} className="cursor-pointer" onClick={d => { const s = (d as unknown as { status?: TaskStatus }).status; if (s) onToggle(s) }}>
-            {data.map(d => <Cell key={d.status} fill={CHART_FILL[d.status]} fillOpacity={selected.length && !selected.includes(d.status) ? 0.3 : 1} />)}
-            <LabelList dataKey="count" position="top" className="fill-foreground text-xs font-semibold" />
-          </Bar>
-        </BarChart>
-      </ChartContainer>
+    <section className={cn(cardBase, "flex min-w-0 flex-col gap-3")}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-foreground">Abstraction status</h2>
+        <span className="text-sm text-muted-foreground">{total ? Math.round((done / total) * 100) : 0}% completed</span>
+      </div>
+      <div className="flex gap-1" aria-hidden="true">
+        {PIPELINE.filter(p => counts[p.status]).map(p => (
+          <span
+            key={p.status}
+            className={cn("h-2 flex-1 cursor-pointer rounded-full transition-opacity", p.bar, hovered && hovered !== p.status && "opacity-40")}
+            onMouseEnter={() => setHovered(p.status)}
+            onMouseLeave={() => setHovered(null)}
+            onClick={() => onSelect(selected === p.status ? null : p.status)}
+          />
+        ))}
+        {total === 0 && <span className="h-2 flex-1 rounded-full bg-muted" />}
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-6">
+        {PIPELINE.map((p, i) => {
+          const count = counts[p.status] ?? 0
+          const pressed = selected === p.status
+          return (
+            <div key={p.status} className="relative flex">
+              <Button
+                variant="outline"
+                aria-pressed={pressed}
+                onClick={() => onSelect(pressed ? null : p.status)}
+                onMouseEnter={() => setHovered(p.status)}
+                onMouseLeave={() => setHovered(null)}
+                className={cn(
+                  "h-auto min-h-full w-full flex-col items-stretch gap-1 rounded-xl px-4 py-3 text-left whitespace-normal text-foreground",
+                  p.tile,
+                  count === 0 && "border-dashed opacity-60",
+                  (pressed || hovered === p.status) && p.tileOn,
+                )}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-base font-medium">{STATUS_LABEL[p.status]}</span>
+                  <span className="text-2xl font-semibold tabular-nums">{count}</span>
+                </span>
+              </Button>
+              {i < PIPELINE.length - 1 && (
+                <span className="pointer-events-none absolute -right-6 top-1/2 hidden w-6 -translate-y-1/2 justify-center text-muted-foreground lg:flex" aria-hidden="true">
+                  <ChevronRight className="h-4 w-4" />
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </section>
   )
 }
@@ -283,7 +298,7 @@ function TaskPane({ row, hasAbstract, onClose, onViewAbstract, onViewFile, onApp
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
           <Button variant="outline" className="self-center" disabled={!hasAbstract} onClick={() => onViewAbstract(meta.leaseId)}>
-            <Eye />View full lease abstract
+            <Eye />View abstract
           </Button>
 
           <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
@@ -323,7 +338,7 @@ function TaskPane({ row, hasAbstract, onClose, onViewAbstract, onViewFile, onApp
                       <span className="text-xs text-muted-foreground">{fmtDate(day(f.uploaded))}</span>
                     </div>
                     <div className="ml-auto flex shrink-0 items-center">
-                      <Button variant="ghost" size="icon-sm" aria-label={`View ${f.filename}`} onClick={() => onViewFile(meta.leaseId, f.docId)}><Eye /></Button>
+                      <Button variant="ghost" size="icon-sm" aria-label={`View document ${f.filename}`} onClick={() => onViewFile(meta.leaseId, f.docId)}><Eye /></Button>
                       <Button variant="ghost" size="icon-sm" aria-label={`Download ${f.filename}`} onClick={() => toast(`Downloading ${f.filename}`)}><Download /></Button>
                     </div>
                   </li>
@@ -391,12 +406,12 @@ interface AbstractionPageProps {
 
 export function AbstractionPage({ className, assetName, allowedAssets, onViewAbstract }: AbstractionPageProps) {
   const [data, setData] = React.useState<AbstractionData>(buildAbstractionData)
+  const [viewer, setViewer] = React.useState<{ leaseId: string; docId: string } | null>(null)
   const [view, setView] = React.useState<View>("doc_sets")
   const [chartVisible, setChartVisible] = React.useState(true)
   const [search, setSearch] = React.useState("")
   const [active, setActive] = React.useState<Record<string, string[]>>({})
   const [taskId, setTaskId] = React.useState<string | null>(null)
-  const [viewer, setViewer] = React.useState<{ leaseId: string; docId: string } | null>(null)
 
   const scoped = React.useMemo(() => {
     const keep = (asset: string) => (assetName ? asset === assetName : allowedAssets ? allowedAssets.includes(asset) : true)
@@ -465,11 +480,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
     return c
   }, [isTasks, taskRows, docSetRows, matches])
 
-  const openQuestions = (isTasks ? taskRows : docSetRows).filter(r => r.status === OPEN_QUESTIONS).length
   const selectedStatuses = (active.status ?? []) as TaskStatus[]
-  const needsAttentionActive = selectedStatuses.length === 1 && selectedStatuses[0] === OPEN_QUESTIONS
-
-  const toggleStatus = (s: TaskStatus) => setActive(prev => toggleFilterValue(prev, "status", s))
 
   // ─── Mutations on local state so the pane feels live ───
   const touch = (id: string, fn: (t: AbstractionTask) => AbstractionTask) =>
@@ -524,29 +535,30 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
   const viewerLease = viewer ? leaseFor(viewer.leaseId) : undefined
   const viewerDocs = React.useMemo(() => (viewerLease ? docsForLease(viewerLease) : []), [viewerLease])
 
+
   // ─── Columns ───
   const taskActions = (r: TaskRow) => <Button variant="outline" size="sm" onClick={() => setTaskId(r.id)}><ListChecks />View task</Button>
 
   const docSetColumns = React.useMemo<ColumnDef<DocSetRow, unknown>[]>(() => [
-    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => (
-      <Button variant="outline" size="sm" disabled={!row.original.hasAbstract} onClick={e => { e.stopPropagation(); viewAbstract(row.original.meta.leaseId) }}><Eye />View abstract</Button>
-    ) },
     { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} docSet /> },
     { accessorKey: "tenant", header: head("Tenant"), cell: ({ row }) => (
       <div className="flex items-center gap-2.5">
         <TenantAvatar name={row.original.tenant} />
-        <span className="text-sm">{row.original.tenant} <span className="text-muted-foreground">({row.original.tasks.length} {row.original.tasks.length === 1 ? "task" : "tasks"})</span></span>
+        <span className="text-sm">{row.original.tenant}</span>
       </div>
     ) },
+    { id: "tasks", accessorFn: r => r.tasks.length, header: head("Tasks"), cell: ({ row }) => <span className="text-sm tabular-nums">{row.original.tasks.length}</span> },
     ...(multiAsset ? [{ accessorKey: "asset", header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.asset}</span> } as ColumnDef<DocSetRow, unknown>] : []),
     { accessorKey: "assigneeNames", header: head("Assignees"), cell: ({ row }) => <Assignees people={row.original.assignees} /> },
     { accessorKey: "country", header: head("Country"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.country}</span> },
     { accessorKey: "updatedOn", header: head("Updated on"), cell: ({ row }) => muted(fmtDate(day(row.original.updatedOn))) },
+    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => (
+      <Button variant="outline" size="sm" disabled={!row.original.hasAbstract} onClick={e => { e.stopPropagation(); viewAbstract(row.original.meta.leaseId) }}><Eye />View abstract</Button>
+    ) },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [multiAsset, onViewAbstract])
 
   const taskColumns = React.useMemo<ColumnDef<TaskRow, unknown>[]>(() => [
-    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => <div onClick={e => e.stopPropagation()}>{taskActions(row.original)}</div> },
     { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} /> },
     ...(multiAsset ? [{ accessorKey: "asset", header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.asset}</span> } as ColumnDef<TaskRow, unknown>] : []),
     { accessorKey: "tenant", header: head("Tenant"), cell: ({ row }) => <div className="flex items-center gap-2.5"><TenantAvatar name={row.original.tenant} /><span className="text-sm">{row.original.tenant}</span></div> },
@@ -556,18 +568,19 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
     { accessorKey: "country", header: head("Country"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.country}</span> },
     { accessorKey: "updatedOn", header: head("Updated on"), cell: ({ row }) => muted(fmtDate(day(row.original.updatedOn))) },
     { accessorKey: "createdOn", header: head("Created on"), cell: ({ row }) => muted(fmtDate(day(row.original.createdOn))) },
+    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => <div onClick={e => e.stopPropagation()}>{taskActions(row.original)}</div> },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [multiAsset])
 
   const subColumns = React.useMemo<ColumnDef<AbstractionTask, unknown>[]>(() => [
-    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, cell: ({ row }) => (
-      <Button variant="outline" size="sm" onClick={() => setTaskId(row.original.id)}><ListChecks />View task</Button>
-    ) },
     { accessorKey: "status", header: head("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} /> },
     { accessorKey: "documentType", header: head("Document type"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.documentType}</span> },
     { accessorKey: "id", header: head("Task ID"), cell: ({ row }) => muted(formatTaskId(row.original.id)) },
     { accessorKey: "createdOn", header: head("Created on"), cell: ({ row }) => muted(fmtDate(day(row.original.createdOn))) },
     { accessorKey: "updatedOn", header: head("Updated on"), cell: ({ row }) => muted(fmtDate(day(row.original.updatedOn))) },
+    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, cell: ({ row }) => (
+      <Button variant="outline" size="sm" onClick={() => setTaskId(row.original.id)}><ListChecks />View task</Button>
+    ) },
   ], [])
 
   return (
@@ -582,13 +595,12 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
           visibleCount={3}
         />
         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
-          <ToggleGroup type="single" value={view} onValueChange={v => { if (typeof v === "string" && v) setView(v as View) }} className={FILTER_TAB_GROUP_CLS}>
-            <ToggleGroupItem value="doc_sets" size="sm" className={FILTER_TAB_ITEM_CLS}><Layers />Doc sets</ToggleGroupItem>
-            <ToggleGroupItem value="tasks" size="sm" className={FILTER_TAB_ITEM_CLS}><ListChecks />Tasks</ToggleGroupItem>
-          </ToggleGroup>
+          <Button variant="outline" aria-pressed={!isTasks} className={cn(!isTasks && "bg-accent")} onClick={() => setView(isTasks ? "doc_sets" : "tasks")}>
+            <Layers />Group by doc set
+          </Button>
           <Button variant="outline" onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            {chartVisible ? "Hide charts" : "Show charts"}
+            {chartVisible ? "Hide summary" : "Show summary"}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
@@ -605,10 +617,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
 
       <Collapsible open={chartVisible}>
         <CollapsibleContent>
-          <div className="flex flex-col items-stretch gap-4 lg:flex-row">
-            <NeedsAttentionCard count={openQuestions} active={needsAttentionActive} onClick={() => setActive(prev => (needsAttentionActive ? clearFilterKey(prev, "status") : { ...prev, status: [OPEN_QUESTIONS] }))} />
-            <StatusChart view={view} counts={counts} selected={selectedStatuses} onToggle={toggleStatus} />
-          </div>
+          <PipelineSummary counts={counts} selected={selectedStatuses.length === 1 ? selectedStatuses[0] : null} onSelect={st => setActive(prev => (st ? { ...prev, status: [st] } : clearFilterKey(prev, "status")))} />
         </CollapsibleContent>
       </Collapsible>
 

@@ -664,7 +664,7 @@ export default function App() {
       setCurrentPage(page)
       if (page === "spaces") setSelectedSpace(null)
       if (page === "leases") setSelectedLease(null)
-      if (page === "doc-vault" || page === "abstraction") setSelectedAbstract(null)
+      if (page === "doc-vault" || page === "abstraction") { setSelectedAbstract(null) }
       setSelectedTenant(page === "tenants" ? tenant : null)
       setSelectedBudget(page === "budgets" ? findBudgetRef.current(budget) : null)
       setAddingBudget(page === "budgets" && (budget === "new" || budget === "new-ai"))
