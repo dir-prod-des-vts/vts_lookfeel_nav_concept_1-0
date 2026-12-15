@@ -1,64 +1,66 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { AgentBtn } from "@/components/agent-btn"
-import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
+import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress"
+import { TriangleAlert } from "lucide-react"
 import { useSortState } from "@/components/sortable-table"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { ASSET_KPIS, ASSET_DETAILS } from "@/App"
 import { fmtSf, fmtDelta, parseRsf, vacantSfOf } from "@/lib/asset-kpis"
 import type { Deal } from "@/components/deals-page"
+import type { KpiTarget } from "@/lib/asset-kpis"
 
-export function AssetCard({ asset, onClick, body }: { asset: { id: string; name: string; address?: string }; deals: Deal[]; onClick: () => void; body?: React.ReactNode }) {
+export function AssetCard({ asset, deals, onClick, onStatClick, body }: { asset: { id: string; name: string; address?: string }; deals: Deal[]; onClick: () => void; onStatClick?: (target: KpiTarget, assetId: string) => void; body?: React.ReactNode }) {
   const kpi = ASSET_KPIS[asset.id]
   const detail = ASSET_DETAILS[asset.id]
   if (!kpi) return null
+  const occupancyTone = kpi.occupancy >= 90 ? "**:data-[slot=progress-indicator]:bg-success" : kpi.occupancy >= 75 ? "**:data-[slot=progress-indicator]:bg-warning" : "**:data-[slot=progress-indicator]:bg-destructive"
+  const openDeals = deals.filter(d => d.asset === asset.name && d.status !== "executed" && d.stage !== "Executed").length
+  const postLoi = deals.filter(d => d.asset === asset.name && d.status !== "executed" && (d.stage === "LOI" || d.stage === "Legal" || d.stage === "Lease Out")).length
+  const stats = [
+    { target: "vacancy" as const, label: "Vacant", value: fmtSf(vacantSfOf(kpi)), sub: `of ${kpi.rsf}`, tone: "text-muted-foreground" },
+    { target: "rollover" as const, label: "Rollover, 12 mo", value: `${kpi.expiring12mo} ${kpi.expiring12mo === 1 ? "lease" : "leases"}`, sub: kpi.rolloverSf > 0 ? fmtSf(kpi.rolloverSf) : "0 sf", tone: "text-muted-foreground" },
+    { target: "deals" as const, label: "Active deals", value: `${openDeals} deal${openDeals !== 1 ? "s" : ""}`, sub: "In pipeline", tone: "text-muted-foreground" },
+    { target: "post-loi" as const, label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, sub: "Not executed", tone: "text-muted-foreground" },
+  ]
   return (
     <div
-      className="group cursor-pointer rounded-2xl overflow-hidden bg-white/70 dark:bg-white/8 backdrop-blur-md border border-border/70 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200"
+      className={cn(cardBase, "group cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl")}
       onClick={onClick}
     >
       <div className="relative h-44 overflow-hidden">
-        <img src={detail?.image} alt={asset.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
+        <img src={detail?.image} alt={asset.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
         {kpi.alert && (
-          <div className="absolute top-3 right-3">
-            <span className="inline-flex items-center gap-1 text-xxs font-semibold text-white bg-destructive rounded-full px-2.5 py-1">⚠ {kpi.alert}</span>
+          <div className="absolute right-3 top-3">
+            <Badge className="bg-destructive text-white"><TriangleAlert />{kpi.alert}</Badge>
           </div>
         )}
-        <div className="absolute bottom-0 left-0 right-0 px-4 pb-3">
-          <p className="eyebrow text-xs text-white/60 mb-0.5">{detail?.city}</p>
-          <h3 className="font-semibold text-white text-base leading-tight">{asset.name}</h3>
-          <p className="text-xs text-white/60 truncate">{asset.address}</p>
+        <div className="absolute inset-x-0 bottom-0 px-4 pb-3">
+          <p className="eyebrow mb-0.5 text-xs text-white/60">{detail?.city}</p>
+          <h3 className="text-base font-semibold leading-tight text-white">{asset.name}</h3>
+          <p className="truncate text-xs text-white/60">{asset.address}</p>
         </div>
       </div>
-      {body ?? <div className="px-4 py-3">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="flex-1 h-1 rounded-full bg-border overflow-hidden">
-            <div className={cn("h-full rounded-full", kpi.occupancy >= 90 ? "bg-success" : kpi.occupancy >= 75 ? "bg-primary" : "bg-warning")} style={{ width: `${kpi.occupancy}%` }} />
-          </div>
-          <span className="text-xs font-medium text-foreground tabular-nums shrink-0">{kpi.occupancy}% occupied</span>
-        </div>
+      {body ?? <div className="flex flex-col gap-3 px-4 py-3">
+        <Progress value={kpi.occupancy} className={cn("gap-1.5", occupancyTone)}>
+          <ProgressLabel className="text-xs text-muted-foreground">Occupied</ProgressLabel>
+          <ProgressValue className="text-xs font-medium text-foreground" />
+        </Progress>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-          <div>
-            <p className="eyebrow text-xs text-muted-foreground mb-0.5">In-place rent</p>
-            <p className="text-sm font-semibold text-foreground">${kpi.inPlaceRent}/sf</p>
-            <p className={cn("text-xs font-medium", kpi.uwDelta >= 0 ? "text-success" : "text-destructive")}>{fmtDelta(kpi.uwDelta)} vs budget</p>
-          </div>
-          <div>
-            <p className="eyebrow text-xs text-muted-foreground mb-0.5">Vacant</p>
-            <p className="text-sm font-semibold text-foreground">{fmtSf(vacantSfOf(kpi))}</p>
-            <p className="text-xs font-medium text-muted-foreground">of {kpi.rsf}</p>
-          </div>
-          <div>
-            <p className="eyebrow text-xs text-muted-foreground mb-0.5">Rollover</p>
-            <p className="text-sm font-semibold text-foreground">{kpi.rolloverSf > 0 ? fmtSf(kpi.rolloverSf) : "None"}</p>
-            <p className="text-xs font-medium text-muted-foreground">{kpi.expiring12mo} lease{kpi.expiring12mo !== 1 ? "s" : ""}, 12 mo</p>
-          </div>
-          <div>
-            <p className="eyebrow text-xs text-muted-foreground mb-0.5">WALT</p>
-            <p className="text-sm font-semibold text-foreground">{kpi.walt}</p>
-            <p className="text-xs font-medium text-muted-foreground">Wtd. avg lease</p>
-          </div>
+          {stats.map(st => (
+            <button
+              key={st.label}
+              type="button"
+              className={cn("-mx-2 -my-1 rounded-md px-2 py-1 text-left", onStatClick && "transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+              onClick={e => { if (!onStatClick) return; e.stopPropagation(); onStatClick(st.target, asset.id) }}
+            >
+              <p className="text-xs text-muted-foreground">{st.label}</p>
+              <p className="text-sm font-semibold text-foreground">{st.value}</p>
+              <p className={cn("text-xs font-medium", st.tone)}>{st.sub}</p>
+            </button>
+          ))}
         </div>
       </div>}
     </div>
@@ -91,6 +93,7 @@ interface PortfolioGridProps {
   cardSortKey?: SortKey
   onCardSort?: (key: SortKey) => void
   view?: "cards" | "table"
+  onStatClick?: (target: KpiTarget, assetId: string) => void
 }
 
 export const SORT_OPTIONS: { key: SortKey; label: string; group?: string }[] = [
@@ -167,7 +170,7 @@ const TABLE_COLUMNS: ColumnDef<AssetRow>[] = [
   },
 ]
 
-export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSortKey, onCardSort: _onCardSort, view = "cards" }: PortfolioGridProps) {
+export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSortKey, onCardSort: _onCardSort, view = "cards", onStatClick }: PortfolioGridProps) {
   const { sortKey: internalSortKey, sortDir } = useSortState<SortKey>("name")
   const sortKey = cardSortKey ?? internalSortKey
 
@@ -209,7 +212,7 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
       {view === "cards" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map(({ asset }) => (
-            <AssetCard key={asset.id} asset={asset} deals={deals} onClick={() => onAssetClick(asset.id)} />
+            <AssetCard key={asset.id} asset={asset} deals={deals} onClick={() => onAssetClick(asset.id)} onStatClick={onStatClick} />
           ))}
         </div>
       )}
