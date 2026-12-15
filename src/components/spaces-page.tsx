@@ -700,11 +700,11 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
   )
 }
 
-export function SpacesPage({ assets, onSpaceClick }: { assets?: AssetRef[], onSpaceClick?: (s: Space) => void }) {
+export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: AssetRef[], onSpaceClick?: (s: Space) => void, initialFilters?: FilterMenuValue }) {
   const isMultiAsset = (assets?.length ?? 0) > 1
   const [notes, setNotes] = React.useState<Record<string, string>>({})
   const saveNote = React.useCallback((id: string, note: string) => setNotes(prev => ({ ...prev, [id]: note })), [])
-  const [filterValue, setFilterValue] = React.useState<FilterMenuValue>({ availability: ["Available"], lifecycle: ["Active"] })
+  const [filterValue, setFilterValue] = React.useState<FilterMenuValue>(initialFilters ?? { availability: ["Available"], lifecycle: ["Active"] })
   const listOf = (key: string) => (Array.isArray(filterValue[key]) ? (filterValue[key] as string[]) : [])
   const search = typeof filterValue[SEARCH_ID] === "string" ? (filterValue[SEARCH_ID] as string) : ""
 

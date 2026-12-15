@@ -249,14 +249,15 @@ const FILTER_DEFS = [
   { key: "leaseStatus", label: "Lease status", options: (["In Place", "Committed", "Subleased", "Expired"] as Lease["leaseStatus"][]).map(v => ({ label: v, value: v })) },
   { key: "type",        label: "Asset type",   options: (["Direct", "Sublease"] as Lease["type"][]).map(v => ({ label: v, value: v })) },
   { key: "asset",       label: "Asset",        options: UNIQUE_ASSETS.map(v => ({ label: v, value: v })) },
+  { key: "expiry",      label: "Expiry",       options: [{ label: "Within 12 months", value: "12" }] },
 ]
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLeaseClick?: (l: Lease) => void; assetContext?: string; allowedAssets?: string[] }) {
+export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialFilters }: { onLeaseClick?: (l: Lease) => void; assetContext?: string; allowedAssets?: string[]; initialFilters?: Record<string, string[]> }) {
   const [search, setSearch] = React.useState("")
   const [chartVisible, setChartVisible] = React.useState(true)
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ leaseStatus: ["In Place"] })
+  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>(initialFilters ?? { leaseStatus: ["In Place"] })
 
   function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
   function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
@@ -272,6 +273,7 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets }: { onLe
     let r = assetContext ? LEASES.filter(l => l.asset === assetContext) : allowedAssets ? LEASES.filter(l => allowedAssets.includes(l.asset)) : [...LEASES]
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
+      if (key === "expiry") { r = r.filter(l => l.remaining <= Number(values[0])); continue }
       r = r.filter(l => values.includes(String(l[key as keyof Lease])))
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))

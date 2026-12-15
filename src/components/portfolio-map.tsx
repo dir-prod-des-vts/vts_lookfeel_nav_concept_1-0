@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { ASSET_KPIS } from "@/App"
 import { DEALS } from "@/components/deals-page"
 import { AssetCard } from "@/components/portfolio-grid"
+import type { KpiTarget } from "@/lib/asset-kpis"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -88,10 +89,10 @@ export interface MapAsset {
   lng: number
 }
 
-function PopupContent({ asset, onAssetClick }: { asset: MapAsset; onAssetClick: (id: string) => void }) {
+function PopupContent({ asset, onAssetClick, onStatClick }: { asset: MapAsset; onAssetClick: (id: string) => void; onStatClick?: (target: KpiTarget, assetId: string) => void }) {
   return (
     <div className="w-[min(400px,calc(100vw-6rem))]">
-      <AssetCard asset={asset} deals={DEALS} onClick={() => onAssetClick(asset.id)} />
+      <AssetCard asset={asset} deals={DEALS} onClick={() => onAssetClick(asset.id)} onStatClick={onStatClick} />
     </div>
   )
 }
@@ -114,7 +115,7 @@ interface MarkerOptions {
   renderPopup?: (asset: MapAsset) => React.ReactNode
 }
 
-function ClusterLayer({ assets, onAssetClick, dimmed, markerLabel, renderPopup }: { assets: MapAsset[]; onAssetClick: (id: string) => void; dimmed: Set<string> } & MarkerOptions) {
+function ClusterLayer({ assets, onAssetClick, onStatClick, dimmed, markerLabel, renderPopup }: { assets: MapAsset[]; onAssetClick: (id: string) => void; onStatClick?: (target: KpiTarget, assetId: string) => void; dimmed: Set<string> } & MarkerOptions) {
   const map = useMap()
   const rootsRef = React.useRef<ReactDOM.Root[]>([])
 
@@ -147,7 +148,7 @@ function ClusterLayer({ assets, onAssetClick, dimmed, markerLabel, renderPopup }
         const root = ReactDOM.createRoot(container)
         rootsRef.current.push(root)
         // Render synchronously so Leaflet measures real content when centering and auto-panning the popup.
-        flushSync(() => root.render(renderPopup ? renderPopup(asset) : <PopupContent asset={asset} onAssetClick={onAssetClick} />))
+        flushSync(() => root.render(renderPopup ? renderPopup(asset) : <PopupContent asset={asset} onAssetClick={onAssetClick} onStatClick={onStatClick} />))
         return container
       }, {
         closeButton: false,
@@ -168,7 +169,7 @@ function ClusterLayer({ assets, onAssetClick, dimmed, markerLabel, renderPopup }
       rootsRef.current.forEach(r => setTimeout(() => { try { r.unmount() } catch {} }, 0))
       rootsRef.current = []
     }
-  }, [assets, map, onAssetClick, dimmed, markerLabel, renderPopup])
+  }, [assets, map, onAssetClick, onStatClick, dimmed, markerLabel, renderPopup])
 
   return null
 }
@@ -271,12 +272,13 @@ interface PortfolioMapProps extends MarkerOptions {
   fixedHeight?: number
   hideLegend?: boolean
   onAssetClick: (id: string) => void
+  onStatClick?: (target: KpiTarget, assetId: string) => void
   className?: string
   activeFilters?: Record<string, string[]>
   mapFilter?: string | null
 }
 
-export function PortfolioMap({ assets, onAssetClick, className, activeFilters, mapFilter, fixedHeight, hideLegend, markerLabel, renderPopup }: PortfolioMapProps) {
+export function PortfolioMap({ assets, onAssetClick, onStatClick, className, activeFilters, mapFilter, fixedHeight, hideLegend, markerLabel, renderPopup }: PortfolioMapProps) {
   const wrapperRef = React.useRef<HTMLDivElement>(null)
   const mapRef = React.useRef<L.Map | null>(null)
   const boundsRef = React.useRef<L.LatLngBounds | null>(null)
@@ -357,7 +359,7 @@ export function PortfolioMap({ assets, onAssetClick, className, activeFilters, m
           />
           <MapController mapRef={mapRef} boundsRef={boundsRef} assets={assets} />
           <FitBounds assets={assets} height={height} />
-          <ClusterLayer assets={filteredAssets} onAssetClick={onAssetClick} dimmed={dimmed} markerLabel={markerLabel} renderPopup={renderPopup} />
+          <ClusterLayer assets={filteredAssets} onAssetClick={onAssetClick} onStatClick={onStatClick} dimmed={dimmed} markerLabel={markerLabel} renderPopup={renderPopup} />
         </MapContainer>
 
         <MapControls

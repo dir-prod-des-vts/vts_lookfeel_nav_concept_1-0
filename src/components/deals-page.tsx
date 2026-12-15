@@ -527,10 +527,10 @@ export function DealHealthModal({ dealId, onClose }: { dealId: string; onClose: 
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddProposal }: { onDealClick?: (deal: Deal, initialTab?: string) => void; assetContext?: string; allowedAssets?: string[]; onAddProposal?: (deal: Deal) => void }) {
+export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddProposal, initialFilters }: { onDealClick?: (deal: Deal, initialTab?: string) => void; assetContext?: string; allowedAssets?: string[]; initialFilters?: Record<string, string[]>; onAddProposal?: (deal: Deal) => void }) {
   const card = cardBase
   const [search, setSearch] = React.useState("")
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
+  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>(initialFilters ?? {})
   const added = useAddedDeals()
   const [edits, setEdits] = React.useState<Record<string, Deal>>({})
   const [form, setForm] = React.useState<{ mode: "add" | "edit"; deal?: Deal } | null>(null)

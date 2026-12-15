@@ -430,6 +430,12 @@ function MultiImage({ assetIds }: { assetIds: string[] }) {
   )
 }
 
+/** Open deals, and those past the LOI that are not yet executed, for the given assets (all assets when none are given). */
+const dealCounts = (assetNames?: Set<string>) => {
+  const open = DEALS.filter(d => d.status !== "executed" && d.stage !== "Executed" && (!assetNames || assetNames.has(d.asset)))
+  return { active: open.length, postLoi: open.filter(d => d.stage === "LOI" || d.stage === "Legal" || d.stage === "Lease Out").length }
+}
+
 export const ASSETS = [
   { id: "vts-tower",     name: "VTS Tower Headquarters",  address: "114 West 41st Street, New York, NY 10036",  lat: 40.7549,  lng: -73.9922,  market: "New York" },
   { id: "one-financial", name: "One Financial Plaza",      address: "1 Financial Plaza, Providence, RI 02903",   lat: 41.8231,  lng: -71.4119,  market: "Providence" },
@@ -486,7 +492,8 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
 
-import { ASSET_KPIS, rollupKpis } from "@/lib/asset-kpis"
+import { ASSET_KPIS, rollupKpis, type KpiTarget } from "@/lib/asset-kpis"
+import { STAGES } from "@/components/deals-table"
 export { ASSET_KPIS }
 
 
@@ -553,8 +560,22 @@ export default function App() {
   }
 
   const programmaticNav = React.useRef(false)
-  const [selectedAssetId, setSelectedAssetId] = React.useState(() => parseHash().asset)
   const [currentPage, setCurrentPage] = React.useState(() => parseHash().page)
+  const [selectedAssetId, setSelectedAssetId] = React.useState(() => parseHash().asset)
+  // A KPI click opens the page that explains the number, with the filters that reproduce it.
+  const [kpiView, setKpiView] = React.useState<{ page: string; filters: Record<string, string[]> } | null>(null)
+  React.useEffect(() => { if (kpiView && currentPage !== kpiView.page) setKpiView(null) }, [currentPage, kpiView])
+  const openKpi = React.useCallback((target: KpiTarget, assetId?: string) => {
+    const open = (page: string, filters: Record<string, string[]>) => { setKpiView({ page, filters }); if (assetId) setSelectedAssetId(assetId); setCurrentPage(page) }
+    switch (target) {
+      case "rsf":      return open("spaces", { availability: ["Available", "Not available"], lifecycle: ["Active"] })
+      case "vacancy":  return open("spaces", { availability: ["Available"], lifecycle: ["Active"] })
+      case "rollover": return open("leases", { leaseStatus: ["In Place"], expiry: ["12"] })
+      case "walt":     return open("leases", { leaseStatus: ["In Place"] })
+      case "deals":    return open("deals", { stage: STAGES.filter(st => st !== "Executed") })
+      case "post-loi": return open("deals", { stage: ["LOI", "Legal", "Lease Out"] })
+    }
+  }, [])
   const [defaultAgentId, setDefaultAgentId] = React.useState(() => parseHash().agentId ?? undefined)
   const [agentView, setAgentView] = React.useState<"list" | "grid">(() => parseHash().view === "grid" ? "grid" : "list")
   const [dealActionsEl, setDealActionsEl] = React.useState<HTMLDivElement | null>(null)
@@ -923,7 +944,7 @@ export default function App() {
           )}
           {selectedDeal
             ? <DealProfile onFullScreenChange={setDealFullScreen} actionsSlot={dealActionsEl} deal={selectedDeal} onBack={() => { setSelectedDeal(null); setSelectedDealInitialTab(undefined) }} status={selectedDealStatus} onStatusChange={setSelectedDealStatus} initialTab={selectedDealInitialTab} tab={dealTab} onTabChange={t => setDealView(v => ({ id: selectedDeal.id, tab: t, pane: v.id === selectedDeal.id ? v.pane : undefined, form: v.id === selectedDeal.id ? v.form : undefined }))} rightTab={dealPane} onRightTabChange={p => setDealView(v => ({ id: selectedDeal.id, pane: p, tab: v.id === selectedDeal.id ? v.tab : undefined, form: v.id === selectedDeal.id ? v.form : undefined }))} form={dealForm} onFormChange={f => setDealView(v => ({ id: selectedDeal.id, form: f, tab: v.id === selectedDeal.id ? v.tab : undefined, pane: v.id === selectedDeal.id ? v.pane : undefined }))} />
-            : <DealsPage key={selectedAssetId} onDealClick={(deal, initialTab) => { setSelectedDeal(deal); setSelectedDealInitialTab(initialTab) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} onAddProposal={d => { setSelectedDeal(d); setSelectedDealInitialTab("add-proposal") }} />
+            : <DealsPage key={selectedAssetId} initialFilters={kpiView?.page === "deals" ? kpiView.filters : undefined} onDealClick={(deal, initialTab) => { setSelectedDeal(deal); setSelectedDealInitialTab(initialTab) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} onAddProposal={d => { setSelectedDeal(d); setSelectedDealInitialTab("add-proposal") }} />
           }
         </div>
       )
@@ -936,7 +957,7 @@ export default function App() {
       const filteredVisibleAssets = visibleAssets.filter(a => assetMatchesFilters(a, portfolioFilters, portfolioSearch))
       const visibleAssetNames = new Set(filteredVisibleAssets.map(a => a.name))
       const portfolioDeals = DEALS.filter(d => visibleAssetNames.has(d.asset))
-      const portfolioKpis = rollupKpis(filteredVisibleAssets.map(a => ASSET_KPIS[a.id]).filter(Boolean))
+      const portfolioKpis = rollupKpis(filteredVisibleAssets.map(a => ASSET_KPIS[a.id]).filter(Boolean), dealCounts(visibleAssetNames), openKpi)
       const selectPortfolioView = (id: string) => {
         portfolioViews.selectView(id)
         if (id !== "pv-assets") setPortfolioMapView(false)
@@ -1078,6 +1099,7 @@ export default function App() {
               assets={filteredVisibleAssets}
               deals={DEALS}
               onAssetClick={id => { setSelectedAssetId(id); setCurrentPage("dashboard") }}
+              onStatClick={openKpi}
               hideContent={portfolioMapView}
               cardSortKey={portfolioCardSort}
               onCardSort={setPortfolioCardSort}
@@ -1088,6 +1110,7 @@ export default function App() {
             <PortfolioMap
               assets={filteredVisibleAssets.filter(a => a.lat != null) as any}
               onAssetClick={id => { setSelectedAssetId(id); setCurrentPage("dashboard") }}
+              onStatClick={openKpi}
               mapFilter={portfolioMapFilter}
             />
           )}
@@ -1138,7 +1161,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <SpacesPage key={selectedAssetId} assets={spacesAssets} onSpaceClick={handleSpacesPageClick} />
+          <SpacesPage key={selectedAssetId} initialFilters={kpiView?.page === "spaces" ? kpiView.filters : undefined} assets={spacesAssets} onSpaceClick={handleSpacesPageClick} />
         </div>
       )
     }
@@ -1186,7 +1209,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <LeasesPage key={selectedAssetId} onLeaseClick={l => { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} />
+          <LeasesPage key={selectedAssetId} initialFilters={kpiView?.page === "leases" ? kpiView.filters : undefined} onLeaseClick={l => { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus) }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} />
         </div>
       )
     }
@@ -1571,7 +1594,7 @@ export default function App() {
           function renderCard(id: OverviewCardId, stretched: number) {
             const cls = stretched === 3 ? "md:col-span-3" : stretched === 2 ? "md:col-span-2" : ""
             switch (id) {
-              case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean))} className={cls} />
+              case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean), dealCounts(selectedAsset ? new Set([selectedAsset.name]) : selectedPortfolio ? new Set(ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id)).map(a => a.name)) : undefined), openKpi)} className={cls} />
               case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={sitePlanAvail ? sitePlanAvail.occupiedSf : 957638} vacantSf={sitePlanAvail ? sitePlanAvail.vacantSf : 410416} vacantSpaces={sitePlanAvail ? sitePlanAvail.vacantSpaces : VACANT_SPACES} planLabel={sitePlanAvail ? "View site plan" : undefined} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
               case "financial":       return <FinancialPerformance key={id} className={cls} criticalDates={overviewDates} deals={overviewDeals} onViewReport={() => setCurrentPage("leases")} onNavigate={setCurrentPage} />
               case "leasing":         return <LeasingActivity key={id} className={cls} deals={overviewDeals} onViewAll={() => setCurrentPage("deals")} onDealClick={(d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") }} />

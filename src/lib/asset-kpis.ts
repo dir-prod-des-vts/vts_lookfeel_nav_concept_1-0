@@ -49,18 +49,21 @@ export function fmtDelta(n: number): string {
 type AssetKpi = (typeof ASSET_KPIS)[string]
 
 /** Role-fit KPI strip for one asset or a group of assets. Rent and lease term are weighted by RSF. */
-export function rollupKpis(rows: AssetKpi[]) {
+export type KpiTarget = "rsf" | "vacancy" | "rollover" | "walt" | "deals" | "post-loi"
+
+export function rollupKpis(rows: AssetKpi[], pipeline: { active: number; postLoi: number }, onOpen?: (target: KpiTarget) => void) {
   const total = rows.reduce((s, k) => s + parseRsf(k.rsf), 0)
   const vacant = rows.reduce((s, k) => s + vacantSfOf(k), 0)
   const rollover = rows.reduce((s, k) => s + k.rolloverSf, 0)
   const leases = rows.reduce((s, k) => s + k.expiring12mo, 0)
   const weighted = (pick: (k: AssetKpi) => number) => total > 0 ? rows.reduce((s, k) => s + pick(k) * parseRsf(k.rsf), 0) / total : 0
-  const uw = weighted(k => k.uwDelta)
+  const { active: deals, postLoi } = pipeline
   return [
-    { label: "Total RSF", value: fmtSf(total), subtitle: `${rows.length} asset${rows.length !== 1 ? "s" : ""}` },
-    { label: "Vacancy", value: fmtSf(vacant), subtitle: `${total > 0 ? ((vacant / total) * 100).toFixed(1) : "0.0"}% of RSF` },
-    { label: "Rollover, 12 mo", value: fmtSf(rollover), subtitle: `${leases} lease${leases !== 1 ? "s" : ""} expiring` },
-    { label: "WALT", value: `${weighted(k => parseFloat(k.walt) || 0).toFixed(1)} yrs`, subtitle: "Wtd. avg lease" },
-    { label: "In-place rent", value: `$${weighted(k => k.inPlaceRent).toFixed(0)}/sf`, subtitle: `${fmtDelta(uw)} vs budget`, trend: (uw >= 0 ? "up" : "down") as "up" | "down" },
+    { label: "Total RSF", value: fmtSf(total), subtitle: `${rows.length} asset${rows.length !== 1 ? "s" : ""}`, onClick: onOpen && (() => onOpen("rsf")) },
+    { label: "Vacancy", value: fmtSf(vacant), subtitle: `${total > 0 ? ((vacant / total) * 100).toFixed(1) : "0.0"}% of RSF`, onClick: onOpen && (() => onOpen("vacancy")) },
+    { label: "Rollover, 12 mo", value: `${leases} lease${leases !== 1 ? "s" : ""}`, subtitle: fmtSf(rollover), onClick: onOpen && (() => onOpen("rollover")) },
+    { label: "WALT", value: `${weighted(k => parseFloat(k.walt) || 0).toFixed(1)} yrs`, subtitle: "Wtd. avg lease", onClick: onOpen && (() => onOpen("walt")) },
+    { label: "Active deals", value: `${deals} deal${deals !== 1 ? "s" : ""}`, subtitle: "In pipeline", onClick: onOpen && (() => onOpen("deals")) },
+    { label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, subtitle: "Not executed", onClick: onOpen && (() => onOpen("post-loi")) },
   ]
 }
