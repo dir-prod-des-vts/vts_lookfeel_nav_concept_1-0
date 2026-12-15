@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
+import { DocStatusBadge } from "@/components/doc-status-badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -17,20 +18,13 @@ import { DocumentViewer } from "@/components/document-viewer"
 import type { Lease } from "@/components/leases-page"
 import {
   buildAbstract, fmtDate,
-  type AbstractField, type AbstractTable, type Citation, type CriticalDate, type ViewerDoc, type ViewerDocStatus,
+  type AbstractField, type AbstractTable, type Citation, type CriticalDate, type ViewerDoc,
 } from "@/lib/abstract-data"
 import { Clock, Download, Eye, FileSpreadsheet, FileText, FileType2, Search } from "lucide-react"
 
 // Abstract page, modeled on the VTS app's document vault abstract profile. Four tabs: the abstract
 // itself, the documents it was read from, a timeline of those documents and the critical dates.
 // Every value links back to the page of the document it came from.
-
-const STATUS_LABEL: Record<ViewerDocStatus, string> = { expert_verified: "Expert verified", processing: "Processing", not_processed: "Not abstracted" }
-const STATUS_CLS: Record<ViewerDocStatus, string> = {
-  expert_verified: "border-success/20 bg-success/10 text-success-text",
-  processing: "border-warning/20 bg-warning/10 text-warning-text",
-  not_processed: "border-border bg-muted text-muted-foreground",
-}
 
 interface ViewerTarget { docId?: string; citation?: Citation }
 
@@ -206,8 +200,8 @@ function DocumentsTab({ docs, onOpen }: { docs: ViewerDoc[]; onOpen: (t: ViewerT
                           <ItemDescription>Uploaded {fmtDate(d.uploaded)}</ItemDescription>
                         </ItemContent>
                         <ItemActions>
-                          <Badge variant="outline" className={cn("font-medium", STATUS_CLS[d.status ?? "not_processed"])}>{STATUS_LABEL[d.status ?? "not_processed"]}</Badge>
-                          <Button variant="outline" size="sm" onClick={() => onOpen({ docId: d.id })}><Eye />View</Button>
+                          <DocStatusBadge status={d.status} />
+                          <Button variant="outline" size="sm" onClick={() => onOpen({ docId: d.id })}><Eye />View document</Button>
                         </ItemActions>
                       </Item>
                       {i < arr.length - 1 && <ItemSeparator />}
@@ -245,7 +239,7 @@ function TimelineTab({ entries, docs, onOpen }: { entries: ReturnType<typeof bui
                 </ItemContent>
                 <ItemActions>
                   <Badge variant="secondary">{e.category}</Badge>
-                  {doc && <Button variant="outline" size="sm" onClick={() => onOpen({ docId: doc.id })}><Eye />View</Button>}
+                  {doc && <Button variant="outline" size="sm" onClick={() => onOpen({ docId: doc.id })}><Eye />View document</Button>}
                 </ItemActions>
               </Item>
               {i < entries.length - 1 && <ItemSeparator />}
