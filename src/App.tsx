@@ -62,6 +62,9 @@ import { AGGREGATE_PREFIX, entityTenants, isParentTenant, tenantFamily } from "@
 import { PlanningPage } from "@/components/planning-page"
 import { DealTasksPage } from "@/components/deal-tasks-page"
 import { DocVaultPage } from "@/components/doc-vault-page"
+import { AbstractionPage } from "@/components/abstraction-page"
+import { AbstractPage } from "@/components/abstract-page"
+import { leaseForTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
@@ -584,6 +587,7 @@ export default function App() {
   const [selectedSpace, setSelectedSpace] = React.useState<SpaceRef | null>(null)
   const [selectedSpaceStatus, setSelectedSpaceStatus] = React.useState<SpaceStatus>("Available")
   const [selectedLease, setSelectedLease] = React.useState<Lease | null>(null)
+  const [selectedAbstract, setSelectedAbstract] = React.useState<Lease | null>(null)
   const [selectedTenant, setSelectedTenant] = React.useState<string | null>(() => parseHash().tenant)
   const [selectedBudget, setSelectedBudget] = React.useState<Budget | null>(() => BUDGETS.find(b => b.id === parseHash().budget) ?? null)
   const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new" || parseHash().budget === "new-ai")
@@ -660,6 +664,7 @@ export default function App() {
       setCurrentPage(page)
       if (page === "spaces") setSelectedSpace(null)
       if (page === "leases") setSelectedLease(null)
+      if (page === "doc-vault" || page === "abstraction") setSelectedAbstract(null)
       setSelectedTenant(page === "tenants" ? tenant : null)
       setSelectedBudget(page === "budgets" ? findBudgetRef.current(budget) : null)
       setAddingBudget(page === "budgets" && (budget === "new" || budget === "new-ai"))
@@ -1263,11 +1268,42 @@ export default function App() {
       )
     }
 
+    if ((page === "doc-vault" || page === "abstraction") && selectedAbstract) {
+      const abstractHeader = {
+        ...pagedHeaderProps,
+        city: selectedAbstract.asset,
+        name: selectedAbstract.tenant,
+        pageName: "Abstract",
+        address: `Suite ${selectedAbstract.suite} · ${selectedAbstract.floor} · ${selectedAbstract.sf.toLocaleString()} sf`,
+        image: <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-full overflow-hidden border border-border/30 shadow-sm"><TenantLogoImage name={selectedAbstract.tenant} /></div>,
+        actions: undefined,
+      }
+      return (
+        <div className="flex flex-col gap-4 min-h-[calc(100vh-2rem)]">
+          <BuildingHeader {...abstractHeader} />
+          <PageBreadcrumb crumbs={[
+            { label: page === "doc-vault" ? "Doc vault" : "Abstraction", onClick: () => setSelectedAbstract(null) },
+            { label: selectedAbstract.tenant },
+          ]} />
+          <AbstractPage lease={selectedAbstract} />
+        </div>
+      )
+    }
+
     if (page === "doc-vault") {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} onViewAbstract={tenant => { const l = findLease(tenant); if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus); setCurrentPage("leases") } }} />
+          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} onViewAbstract={tenant => { const l = leaseForTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
+        </div>
+      )
+    }
+
+    if (page === "abstraction") {
+      return (
+        <div className="space-y-4">
+          <BuildingHeader {...pagedHeaderProps} />
+          <AbstractionPage key={selectedAssetId} assetName={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} onViewAbstract={setSelectedAbstract} />
         </div>
       )
     }
