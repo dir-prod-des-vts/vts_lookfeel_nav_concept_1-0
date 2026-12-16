@@ -1271,7 +1271,7 @@ const initialDone = (stage: StageValue) => {
   return m
 }
 
-function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh }: {
+function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
   stage: StageValue
   status?: DealStatus
   dealId?: string
@@ -1279,10 +1279,15 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh }: {
   setDoneMap: React.Dispatch<React.SetStateAction<Record<number, boolean>>>
   /** Tasks added by the last stage change. */
   fresh: Set<number>
+  onLog?: (entry: { kind: FeedEntry["kind"]; message: string }) => void
 }) {
   const [hideCompleted, setHideCompleted] = React.useState(false)
 
-  const toggle = (id: number) => setDoneMap(prev => ({ ...prev, [id]: !prev[id] }))
+  const toggle = (id: number) => {
+    const task = ALL_STAGES.flatMap(s => STAGE_TASKS[s]).find(t => t.id === id)
+    if (task) onLog?.({ kind: "update", message: `${doneMap[id] ? "Reopened" : "Completed"} task: ${task.label}.` })
+    setDoneMap(prev => ({ ...prev, [id]: !prev[id] }))
+  }
   const reset = () => setDoneMap(initialDone(stage))
 
   // Newest first: the current stage on top, then the stages before it. Inside a stage the latest task comes first.
@@ -1880,12 +1885,73 @@ export function getLatestHumanUpdate(dealId: string, stage: string): { message: 
   return { message: entry.message, name: entry.name, timestamp: entry.timestamp }
 }
 
-function DealActivityFeed({ deal, stage }: { deal: Deal; stage: StageValue }) {
+// Earlier stages of any deal: at least one update per stage, newest first, dated back from the last update.
+const STAGE_HISTORY: Record<StageValue, (d: Deal) => Omit<FeedEntry, "timestamp">[]> = {
+  "Inquiry": d => [
+    { initials: "AI", name: "Deal Capture", message: `Deal created for ${d.tenant} at Inquiry, with budget NER of $${d.budgetNer.toFixed(2)}.`, kind: "agent" },
+    { initials: "JL", name: "Jessica Lee", message: `Inbound inquiry from ${d.tenant} for ${d.sf.toLocaleString()} sf at ${d.asset}. Logging requirements.`, kind: "comment" },
+  ],
+  "Touring": d => [
+    { initials: "VTS", name: "VTS system", message: "Stage updated: Inquiry → Touring.", kind: "update" },
+    { initials: "AI", name: "Tour Coordinator", message: `Tour scheduled with ${d.contact ?? d.tenant}. Confirmation sent.`, kind: "agent" },
+    { initials: "DC", name: "Derek Chan", message: `${d.tenant} toured ${d.space || d.floor || "the space"} and asked for a proposal.`, kind: "comment" },
+  ],
+  "Proposal": d => [
+    { initials: "VTS", name: "VTS system", message: "Stage updated: Touring → Proposal.", kind: "update" },
+    { initials: "AI", name: "Proposal Builder", message: `Proposal assembled: ${d.sf.toLocaleString()} sf, target NER $${d.budgetNer.toFixed(2)}. Ready for review.`, kind: "agent" },
+    { initials: "SO", name: "Sarah Okonkwo", message: `Proposal sent to ${d.contact ?? d.tenant}. Waiting on their response.`, kind: "comment" },
+  ],
+  "LOI": d => [
+    { initials: "VTS", name: "VTS system", message: "Stage updated: Proposal → LOI.", kind: "update" },
+    { initials: "AI", name: "Counsel Handoff", message: "LOI terms extracted and compared to the last proposal. No open flags.", kind: "agent" },
+    { initials: "SL", name: "Sandra Li", message: `LOI signed by ${d.tenant}, routing to legal.`, kind: "comment" },
+  ],
+  "Legal": d => [
+    { initials: "VTS", name: "VTS system", message: "Stage updated: LOI → Legal.", kind: "update" },
+    { initials: "AI", name: "Negotiation Guidance", message: "Tracking open redlines against the LOI. Scope drift checked on each round.", kind: "agent" },
+    { initials: "MT", name: "Mark Torres", message: `Redlines exchanged with ${d.tenant}'s counsel. Open items logged on the Tasks tab.`, kind: "comment" },
+  ],
+  "Lease Out": d => [
+    { initials: "VTS", name: "VTS system", message: "Stage updated: Legal → Lease Out.", kind: "update" },
+    { initials: "AI", name: "Execution Management", message: "Execution package assembled. Signatories verified.", kind: "agent" },
+    { initials: "LG", name: "Luis Garcia", message: `Final terms agreed with ${d.tenant}, routing the lease for signature.`, kind: "comment" },
+  ],
+  "Executed": d => [
+    { initials: "VTS", name: "VTS system", message: "Stage updated: Lease Out → Executed.", kind: "update" },
+    { initials: "AI", name: "Operational Handoff", message: "Property management notified. Buildout and compliance tasks created.", kind: "agent" },
+    { initials: "AC", name: "Adam Chen", message: `Lease executed with ${d.tenant}, all parties signed.`, kind: "comment" },
+  ],
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const TIMES = ["4:05 PM", "11:30 AM", "9:15 AM", "2:40 PM"]
+
+function stageHistory(deal: Deal, stage: StageValue, dealFeed: FeedEntry[]): FeedEntry[] {
+  const cur = ALL_STAGES.indexOf(stage)
+  const base = new Date(`${deal.lastUpdated}T12:00:00`)
+  const out: FeedEntry[] = []
+  for (let i = cur - 1; i >= 0; i--) {
+    const s = ALL_STAGES[i]
+    const when = new Date(base)
+    when.setDate(when.getDate() - (cur - i) * 9)
+    const date = `${MONTHS[when.getMonth()]} ${when.getDate()}`
+    STAGE_HISTORY[s](deal).forEach((e, n) => {
+      // The deal's own feed may already record this move.
+      if (e.kind === "update" && dealFeed.some(f => f.kind === "update" && f.message.includes(`→ ${s}`))) return
+      out.push({ ...e, timestamp: `${date} · ${TIMES[(i + n) % TIMES.length]}` })
+    })
+  }
+  return out
+}
+
+function DealActivityFeed({ deal, stage, live }: { deal: Deal; stage: StageValue; live: FeedEntry[] }) {
   const stageFeed = getStageFeeds(stage)
   const dealFeed = DEAL_FEEDS[deal.id] ?? []
   const seen = new Set(stageFeed.map(e => e.message))
-  const entries = [...stageFeed, ...dealFeed.filter(e => !seen.has(e.message))]
-  return <ActivityFeed entries={entries} draftPrompt="Draft a deal update for Amazon.com summarizing current stage, recent activity, and next steps." />
+  const logged = new Set(live.map(e => e.message))
+  const current = [...stageFeed, ...dealFeed.filter(e => !seen.has(e.message))].filter(e => !logged.has(e.message))
+  const entries = [...live, ...current, ...stageHistory(deal, stage, dealFeed)]
+  return <ActivityFeed entries={entries} draftPrompt={`Draft a deal update for ${deal.tenant} summarizing current stage, recent activity, and next steps.`} />
 }
 
 // ─── Deal Health system ───────────────────────────────────────────────────────
@@ -3040,6 +3106,10 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   const stageIdx = ALL_STAGES.indexOf(stage)
   const [doneMap, setDoneMap] = React.useState<Record<number, boolean>>(() => initialDone(stage))
   const [fresh, setFresh] = React.useState<Set<number>>(new Set())
+  // Updates made in this session, newest first.
+  const [liveFeed, setLiveFeed] = React.useState<FeedEntry[]>([])
+  const log = (entry: Omit<FeedEntry, "timestamp" | "initials" | "name"> & { initials?: string; name?: string }) =>
+    setLiveFeed(prev => [{ initials: "ME", name: "You", ...entry, timestamp: "Just now" }, ...prev])
 
   if (proposalForm) {
     const editing = proposalForm.round
@@ -3058,6 +3128,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
             } else {
               setCustomRounds(prev => [...prev, next])
             }
+            log({ kind: "update", message: `${editing ? "Updated" : "Added"} proposal ${next.label} (${next.party}).` })
             openForm(undefined)
             setTab("proposals")
             toast.success(editing ? "Proposal updated" : "Proposal added", { description: `${next.label} for ${deal.tenant}.` })
@@ -3105,13 +3176,16 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   // Moving forward completes the tasks from the stages left behind and adds the new stage's tasks on top.
   const moveTo = (target: StageValue) => {
     const to = ALL_STAGES.indexOf(target)
+    log({ kind: "update", initials: "VTS", name: "VTS system", message: `Stage updated: ${stage} → ${target}.` })
     if (to > stageIdx) {
       const left = ALL_STAGES.slice(0, to).flatMap(s => STAGE_TASKS[s]).filter(t => !doneMap[t.id])
       if (left.length) {
         setDoneMap(prev => { const next = { ...prev }; left.forEach(t => { next[t.id] = true }); return next })
         toast.success(`${left.length} ${left.length === 1 ? "task" : "tasks"} from earlier stages marked complete`)
       }
-      setFresh(new Set(ALL_STAGES.slice(stageIdx + 1, to + 1).flatMap(s => STAGE_TASKS[s]).map(t => t.id)))
+      const added = ALL_STAGES.slice(stageIdx + 1, to + 1).flatMap(s => STAGE_TASKS[s])
+      setFresh(new Set(added.map(t => t.id)))
+      log({ kind: "agent", initials: "AI", name: "Task Manager", message: `${left.length ? `${left.length} earlier ${left.length === 1 ? "task" : "tasks"} marked complete. ` : ""}${added.length} ${added.length === 1 ? "task" : "tasks"} added for ${target}, owners assigned.` })
       setStage(target)
       setRightTab("tasks")
     } else {
@@ -3252,8 +3326,8 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                   </TabsList>
               </div>
               <div className={cn(rightCollapsed && "lg:hidden")}>
-                <TabsContent value="updates"><DealActivityFeed deal={deal} stage={stage} /></TabsContent>
-                <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} doneMap={doneMap} setDoneMap={setDoneMap} fresh={fresh} /></TabsContent>
+                <TabsContent value="updates"><DealActivityFeed deal={deal} stage={stage} live={liveFeed} /></TabsContent>
+                <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} doneMap={doneMap} setDoneMap={setDoneMap} fresh={fresh} onLog={log} /></TabsContent>
                 <TabsContent value="encumbrances"><EncumbrancesTab deal={deal} /></TabsContent>
                 <TabsContent value="documents"><DocumentsTab stage={stage} /></TabsContent>
                 <TabsContent value="reminders"><Empty><EmptyHeader><EmptyDescription>No reminders set.</EmptyDescription></EmptyHeader></Empty></TabsContent>
