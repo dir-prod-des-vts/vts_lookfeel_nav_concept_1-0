@@ -1,4 +1,5 @@
 import * as React from "react"
+import type { AgentAction } from "@/lib/agent-actions"
 
 export type ChatPattern = "full-screen" | "popover" | "side-over" | "side-push"
 export type AgentsView = "ask-vts" | "vts-agents"
@@ -16,6 +17,8 @@ export interface ChatCommand {
 }
 
 export interface ChatContext {
+  /** A scripted run: the chat shows steps completing, then a summary. */
+  action?: AgentAction
   message?: string
   suggestions?: string[]
   commandSuggestions?: ChatCommand[]

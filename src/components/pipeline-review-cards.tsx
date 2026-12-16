@@ -118,7 +118,7 @@ interface StallRow {
   draft: string
 }
 
-function buildStallRows(deals: Deal[]): StallRow[] {
+export function buildStallRows(deals: Deal[]): StallRow[] {
   return deals
     .filter(d => d.status === "stalled" && PEER_P75[d.stage])
     .map(deal => {
@@ -352,7 +352,7 @@ export function DealMonitorCard({ deals, className }: {
 
 interface StaleItem { id: string; tenant: string; asset: string; stage: string; idleDays: number }
 
-const STALE_ITEMS: StaleItem[] = [
+export const STALE_ITEMS: StaleItem[] = [
   { id: "s1",  tenant: "Northwind Traders",   asset: "VTS Tower Headquarters", stage: "Inquiry",  idleDays: 822 },
   { id: "s2",  tenant: "Contoso Pharma",      asset: "VTS Tower Headquarters", stage: "Proposal", idleDays: 428 },
   { id: "s3",  tenant: "Fabrikam",            asset: "Empire State Building",  stage: "Touring",  idleDays: 611 },
@@ -372,7 +372,7 @@ const STALE_ITEMS: StaleItem[] = [
 interface DupSide { created: string; stage: string }
 interface DuplicatePair { id: string; tenant: string; asset: string; space: string; gapDays: number; a: DupSide; b: DupSide }
 
-const DUPLICATES: DuplicatePair[] = [
+export const DUPLICATES: DuplicatePair[] = [
   { id: "p1", tenant: "Meridian Health", asset: "VTS Tower Headquarters", space: "Suite 1800", gapDays: 6, a: { created: "Sep 2",  stage: "Lease Out" }, b: { created: "Sep 8",  stage: "Touring" } },
   { id: "p2", tenant: "Hogan Lovells",   asset: "VTS Tower Headquarters", space: "Suite 2400", gapDays: 2, a: { created: "Oct 14", stage: "Proposal" },  b: { created: "Oct 16", stage: "Inquiry" } },
   { id: "p3", tenant: "Verizon",         asset: "Empire State Building",  space: "Suite 2700", gapDays: 4, a: { created: "Aug 19", stage: "Proposal" },  b: { created: "Aug 23", stage: "Inquiry" } },
@@ -382,7 +382,7 @@ const DUPLICATES: DuplicatePair[] = [
 
 interface ExpiredLease { id: string; tenant: string; asset: string; space: string; expired: string }
 
-const EXPIRED_LEASES: ExpiredLease[] = [
+export const EXPIRED_LEASES: ExpiredLease[] = [
   { id: "l1", tenant: "Brightcove", asset: "200 Berkeley Street",  space: "Suite 400",  expired: "Sep 30" },
   { id: "l2", tenant: "Equifax",    asset: "One Peachtree Center", space: "Fls. 14 to 15", expired: "Oct 15" },
   { id: "l3", tenant: "WeWork",     asset: "Transamerica Pyramid", space: "Fls. 10 to 12", expired: "Nov 1" },

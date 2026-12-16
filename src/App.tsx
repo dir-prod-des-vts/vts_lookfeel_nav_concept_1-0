@@ -66,6 +66,7 @@ import { AbstractionPage } from "@/components/abstraction-page"
 import { AbstractPage } from "@/components/abstract-page"
 import { leaseForTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
+import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, type PersonaNav } from "@/components/persona-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
@@ -134,6 +135,7 @@ import buildingImg from "@/assets/building.jpg"
 // ── Overview view switcher ─────────────────────────────────────────────────────
 
 type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "deal-monitor" | "deal-hygiene"
+  | "approvals" | "idle-deals" | "rolling-leases" | "largest-vacancies" | "encumbrances" | "deals-vs-budget" | "reconciliation" | "deals-in-legal" | "broker-activity" | "monitor-agent" | "hygiene-agent" | "tenants-in-market"
 
 interface OverviewView {
   id: string
@@ -147,7 +149,7 @@ interface OverviewView {
   sort?: string
 }
 
-const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 2 | 3 }[] = [
+const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 1.5 | 2 | 3 }[] = [
   { id: "kpis",            label: "KPIs",                span: 3 },
   { id: "availability",    label: "Availability",        span: 1 },
   { id: "financial",       label: "Financial performance", span: 2 },
@@ -155,31 +157,62 @@ const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 2 | 3 }
   { id: "deal-actions",    label: "Deal actions",         span: 1 },
   { id: "critical-dates",  label: "Critical dates",       span: 2 },
   { id: "action-levers",   label: "Action levers",        span: 1 },
-  { id: "deal-monitor",    label: "Deal monitor",         span: 3 },
-  { id: "deal-hygiene",    label: "Deal hygiene",         span: 3 },
+  { id: "deal-monitor",    label: "Deal monitor table",   span: 3 },
+  { id: "deal-hygiene",    label: "Deal hygiene table",   span: 3 },
+  { id: "approvals",         label: "Approvals",            span: 1.5 },
+  { id: "idle-deals",        label: "Idle deals",           span: 2 },
+  { id: "rolling-leases",    label: "Rolling leases",       span: 1.5 },
+  { id: "largest-vacancies", label: "Vacancy",              span: 1.5 },
+  { id: "encumbrances",      label: "Encumbrances to clear", span: 1.5 },
+  { id: "deals-vs-budget",   label: "NER vs budget",        span: 1.5 },
+  { id: "reconciliation",    label: "Deals and leases",     span: 1.5 },
+  { id: "deals-in-legal",    label: "Deals in legal",       span: 1.5 },
+  { id: "broker-activity",   label: "Broker activity",      span: 1.5 },
+  { id: "monitor-agent",     label: "Deal monitor",         span: 1 },
+  { id: "hygiene-agent",     label: "Deal hygiene",         span: 1.5 },
+  { id: "tenants-in-market", label: "Requirements",         span: 1.5 },
 ]
 
-const BUILT_IN_VIEWS: OverviewView[] = [
-  { id: "view-full",      name: "Full overview",    cards: ["kpis","availability","financial","leasing","deal-actions","critical-dates","action-levers"], isDefault: true,  builtIn: true },
-  { id: "view-leasing",   name: "Leasing focus",    cards: ["kpis","availability","leasing","deal-actions"],                                             isDefault: false, builtIn: true },
-  { id: "view-financial", name: "Financial focus",  cards: ["kpis","financial","critical-dates","action-levers"],                                        isDefault: false, builtIn: true },
-  { id: "view-pipeline",  name: "Deal Agents",      cards: ["deal-monitor","deal-hygiene"],                                                              isDefault: false, builtIn: true },
+/** The grid has 6 columns so a card can take half a row. Spans are in thirds, so 1.5 is half. */
+const SPAN_CLASS: Record<number, string> = { 2: "md:col-span-2", 3: "md:col-span-3", 4: "md:col-span-4", 5: "md:col-span-5", 6: "md:col-span-6" }
+const spanClass = (span: number) => SPAN_CLASS[Math.round(span * 2)] ?? ""
+
+const PERSONA_VIEWS: { id: string; name: string; cards: OverviewCardId[] }[] = [
+  { id: "full", name: "Full overview", cards: ["availability", "financial", "leasing", "deal-actions", "critical-dates", "action-levers"] },
+  { id: "portfolio", name: "Portfolio management", cards: ["rolling-leases", "largest-vacancies", "approvals", "deals-vs-budget", "critical-dates", "availability"] },
+  { id: "asset", name: "Asset management", cards: ["approvals", "rolling-leases", "idle-deals", "monitor-agent", "deals-vs-budget", "encumbrances", "critical-dates", "action-levers"] },
+  { id: "leasing", name: "Leasing", cards: ["tenants-in-market", "largest-vacancies", "idle-deals", "monitor-agent", "leasing", "deal-actions"] },
+  { id: "finance", name: "Finance", cards: ["deals-vs-budget", "reconciliation", "rolling-leases", "approvals", "financial", "action-levers"] },
+  { id: "legal", name: "Legal", cards: ["encumbrances", "deals-in-legal", "reconciliation", "hygiene-agent", "critical-dates"] },
 ]
+
+const BUILT_IN_VIEWS: OverviewView[] = PERSONA_VIEWS.map((v, i) => ({
+  id: v.id === "full" ? "view-full" : `view-${v.id}`, name: v.name,
+  cards: ["kpis", ...v.cards], isDefault: i === 0, builtIn: true,
+}))
+/** Views from earlier versions that the persona views replace. */
+const REMOVED_VIEW_IDS = new Set(["view-financial", "view-pipeline"])
 
 // Adds built-in views that a saved list predates, right after the last saved built-in
 function withMissingBuiltIns(saved: OverviewView[], builtIns: OverviewView[]): OverviewView[] {
-  const missing = builtIns.filter(b => !saved.some(v => v.id === b.id))
-  if (missing.length === 0) return saved
-  const last = saved.map(v => Boolean(v.builtIn)).lastIndexOf(true)
-  return [...saved.slice(0, last + 1), ...missing, ...saved.slice(last + 1)]
+  const all = [...saved, ...builtIns.filter(b => !saved.some(v => v.id === b.id))]
+  // Built-in views keep the order they are defined in, and the user's own views follow.
+  const rank = (v: OverviewView) => { const i = builtIns.findIndex(b => b.id === v.id); return i < 0 ? builtIns.length : i }
+  return all.map((v, i) => ({ v, i })).sort((a, b) => rank(a.v) - rank(b.v) || a.i - b.i).map(x => x.v)
+}
+
+/** Drops views that were removed and makes sure one view is the default. */
+function withDefault(views: OverviewView[], fallbackId: string): OverviewView[] {
+  return views.some(v => v.isDefault) ? views : views.map(v => ({ ...v, isDefault: v.id === fallbackId }))
 }
 
 function migrateViews(saved: OverviewView[]): OverviewView[] {
   // Keep built-in views in sync with BUILT_IN_VIEWS definition (handles new cards added to built-ins)
-  return withMissingBuiltIns(saved.map(v => {
+  const kept = saved.filter(v => !REMOVED_VIEW_IDS.has(v.id)).map(v => {
     const builtIn = BUILT_IN_VIEWS.find(b => b.id === v.id)
     return builtIn ? { ...builtIn, isDefault: v.isDefault } : v
-  }), BUILT_IN_VIEWS)
+  })
+  return withDefault(withMissingBuiltIns(kept, BUILT_IN_VIEWS), "view-full")
 }
 
 function initialViewId(storageViewsKey: string, _storageActiveKey: string, builtIns: OverviewView[], migrate: (v: OverviewView[]) => OverviewView[] = x => x): string {
@@ -252,12 +285,11 @@ type PortfolioCardId = Exclude<OverviewCardId, "kpis">
 const PORTFOLIO_CARD_DEFS = OVERVIEW_CARD_DEFS.filter(c => c.id !== "kpis") as { id: PortfolioCardId; label: string; span: 1 | 2 | 3 }[]
 
 const BUILT_IN_PORTFOLIO_VIEWS: OverviewView[] = [
-  { id: "pv-assets",    name: "Assets",           cards: [],                                                                              isDefault: true,  builtIn: true },
-  { id: "pv-full",      name: "Full overview",     cards: ["availability","financial","leasing","deal-actions","critical-dates","action-levers"] as OverviewCardId[], isDefault: false, builtIn: true },
-  { id: "pv-leasing",   name: "Leasing focus",     cards: ["availability","leasing","deal-actions"] as OverviewCardId[],                  isDefault: false, builtIn: true },
-  { id: "pv-financial", name: "Financial focus",   cards: ["financial","critical-dates","action-levers"] as OverviewCardId[],             isDefault: false, builtIn: true },
-  { id: "pv-pipeline",  name: "Deal Agents",       cards: ["deal-monitor","deal-hygiene"] as OverviewCardId[],                            isDefault: false, builtIn: true },
+  { id: "pv-assets", name: "Assets", cards: [], isDefault: true, builtIn: true },
+  ...PERSONA_VIEWS.map(v => ({ id: `pv-${v.id}`, name: v.name, cards: v.cards, isDefault: false, builtIn: true })),
 ]
+/** Portfolio views from earlier versions that the persona views replace. */
+const REMOVED_PORTFOLIO_VIEW_IDS = new Set(["pv-financial", "pv-pipeline"])
 
 const portfolioFilterDefs = (): FilterDef[] => [
   { key: "market", label: "Market", options: [...new Set(ASSETS.map(a => a.market))].sort().map(v => ({ label: v, value: v })) },
@@ -298,7 +330,10 @@ const portfolioSortFields = () => SORT_OPTIONS.reduce<{ id: string; label: strin
   return out
 }, [])
 
-const migratePortfolioViews = (saved: OverviewView[]) => withMissingBuiltIns(saved.map(v => (v.id === "pv-pipeline" ? { ...v, name: "Deal Agents" } : v)), BUILT_IN_PORTFOLIO_VIEWS)
+const migratePortfolioViews = (saved: OverviewView[]) => withDefault(withMissingBuiltIns(saved.filter(v => !REMOVED_PORTFOLIO_VIEW_IDS.has(v.id)).map(v => {
+  const builtIn = BUILT_IN_PORTFOLIO_VIEWS.find(b => b.id === v.id)
+  return builtIn && v.id !== "pv-assets" ? { ...builtIn, isDefault: v.isDefault } : v
+}), BUILT_IN_PORTFOLIO_VIEWS), "pv-assets")
 
 function usePortfolioViews() {
   const [views, setViews] = React.useState<OverviewView[]>(() => {
@@ -580,7 +615,7 @@ export default function App() {
   const [kpiView, setKpiView] = React.useState<{ page: string; filters: Record<string, string[]> } | null>(null)
   React.useEffect(() => { if (kpiView && currentPage !== kpiView.page) setKpiView(null) }, [currentPage, kpiView])
   const openKpi = React.useCallback((target: KpiTarget, assetId?: string) => {
-    const open = (page: string, filters: Record<string, string[]>) => { setKpiView({ page, filters }); if (assetId) setSelectedAssetId(assetId); setCurrentPage(page) }
+    const open = (page: string, filters: Record<string, string[]>) => { if (page === "leases") setSelectedLease(null); if (page === "spaces") setSelectedSpace(null); if (page === "deals") setSelectedDeal(null); setKpiView({ page, filters }); if (assetId) setSelectedAssetId(assetId); setCurrentPage(page) }
     switch (target) {
       case "rsf":      return open("spaces", { availability: ["Available", "Not available"], lifecycle: ["Active"] })
       case "vacancy":  return open("spaces", { availability: ["Available"], lifecycle: ["Active"] })
@@ -833,6 +868,15 @@ export default function App() {
     return []
   }, [selectedAssetId, selectedPortfolio, selectedAsset])
 
+  // How the persona cards open the pages behind them, with the filters already set.
+  const personaNav = React.useMemo<PersonaNav>(() => ({
+    open: (page, filters) => { if (page === "leases") setSelectedLease(null); if (page === "spaces") setSelectedSpace(null); if (page === "deals") setSelectedDeal(null); setKpiView(filters ? { page, filters } : null); setCurrentPage(page) },
+    deal: (d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") },
+    lease: l => { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus); setCurrentPage("leases") },
+    space: sp => { setSelectedSpace({ suite: sp.space, floor: sp.floor, sf: sp.sf, status: sp.status, rent: sp.askingRent ?? undefined, condition: sp.condition, assetName: sp.asset }); setSelectedSpaceStatus(sp.status as SpaceStatus); setCurrentPage("spaces") },
+  }), [])
+  const pcard = (deals: DealsPageDeal[], assetNames: Set<string> | null) => ({ deals, assetNames, nav: personaNav })
+
   const renderPage = (page: string) => {
     if (page === "theme") {
       return <ThemeShowcase isDark={isDark} onToggleDark={toggleDark} />
@@ -999,7 +1043,7 @@ export default function App() {
       }
 
       function renderPortfolioCard(id: OverviewCardId, stretched: number) {
-        const colSpan = stretched === 3 ? "md:col-span-3" : stretched === 2 ? "md:col-span-2" : ""
+        const colSpan = spanClass(stretched)
         const cls = `${colSpan} rounded-2xl`
         switch (id) {
           case "availability":    {
@@ -1013,6 +1057,18 @@ export default function App() {
           case "action-levers":   return <ActionLevers key={id} deals={portfolioDeals} criticalDates={portfolioDates} onNavigate={setCurrentPage} className={cls} />
           case "deal-monitor":    return <DealMonitorCard key={`${id}-${selectedAssetId}`} className={cls} deals={portfolioDeals} />
           case "deal-hygiene":    return <DealHygieneCard key={`${id}-${selectedAssetId}`} className={cls} deals={portfolioDeals} />
+          case "approvals":         return <ApprovalsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "idle-deals":        return <IdleDealsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "rolling-leases":    return <RollingLeasesCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "largest-vacancies": return <LargestVacanciesCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "encumbrances":      return <EncumbrancesCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "deals-vs-budget":   return <DealsVsBudgetCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "reconciliation":    return <ReconciliationCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "deals-in-legal":    return <DealsInLegalCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "broker-activity":   return <BrokerActivityCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "monitor-agent":     return <MonitorAgentCard key={`${id}-${selectedAssetId}`} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "hygiene-agent":     return <HygieneAgentCard key={`${id}-${selectedAssetId}`} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "tenants-in-market": return <TenantsInMarketCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           default: return null
         }
       }
@@ -1131,10 +1187,10 @@ export default function App() {
           {activePortfolioViewId !== "pv-assets" && portfolioCardRows.map((row, i) => {
             const rowSpan = row.reduce((s, id) => s + (OVERVIEW_CARD_DEFS.find(c => c.id === id)?.span ?? 1), 0)
             return (
-              <div key={i} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {row.map(id => {
+              <div key={i} className="grid grid-cols-1 md:grid-cols-6 gap-4">
+                {row.map((id, j) => {
                   const def = OVERVIEW_CARD_DEFS.find(c => c.id === id)!
-                  const stretched = rowSpan < 3 && row.length === 1 ? 3 : def.span
+                  const stretched = j === row.length - 1 ? def.span + Math.max(0, 3 - rowSpan) : def.span
                   return renderPortfolioCard(id, stretched)
                 })}
               </div>
@@ -1592,6 +1648,7 @@ export default function App() {
         </div>
         {(() => {
           const overviewDeals = selectedAsset ? DEALS.filter(d => d.asset === selectedAsset.name) : DEALS
+          const overviewNames: Set<string> | null = selectedAsset ? new Set([selectedAsset.name]) : selectedPortfolio ? new Set(ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id)).map(a => a.name)) : null
           const overviewDates = selectedAsset ? CRITICAL_DATES.filter(d => d.asset === selectedAsset.name) : CRITICAL_DATES
           // Pack cards into 3-column rows greedily
           const rows: OverviewCardId[][] = []
@@ -1606,7 +1663,7 @@ export default function App() {
           if (currentRow.length) rows.push(currentRow)
 
           function renderCard(id: OverviewCardId, stretched: number) {
-            const cls = stretched === 3 ? "md:col-span-3" : stretched === 2 ? "md:col-span-2" : ""
+            const cls = spanClass(stretched)
             switch (id) {
               case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean), dealCounts(selectedAsset ? new Set([selectedAsset.name]) : selectedPortfolio ? new Set(ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id)).map(a => a.name)) : undefined), openKpi)} className={cls} />
               case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={assetAvail.occupiedSf} vacantSf={assetAvail.vacantSf} vacantSpaces={assetAvail.vacantSpaces} planLabel={sitePlanAvail ? "View site plan" : undefined} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
@@ -1617,6 +1674,18 @@ export default function App() {
               case "action-levers":   return <ActionLevers key={id} deals={overviewDeals} criticalDates={overviewDates} onNavigate={setCurrentPage} className={cls} />
               case "deal-monitor":    return <DealMonitorCard key={`${id}-${selectedAssetId}`} className={cls} deals={overviewDeals} />
               case "deal-hygiene":    return <DealHygieneCard key={`${id}-${selectedAssetId}`} className={cls} deals={overviewDeals} />
+              case "approvals":         return <ApprovalsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "idle-deals":        return <IdleDealsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "rolling-leases":    return <RollingLeasesCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "largest-vacancies": return <LargestVacanciesCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "encumbrances":      return <EncumbrancesCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "deals-vs-budget":   return <DealsVsBudgetCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "reconciliation":    return <ReconciliationCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "deals-in-legal":    return <DealsInLegalCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "broker-activity":   return <BrokerActivityCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "monitor-agent":     return <MonitorAgentCard key={`${id}-${selectedAssetId}`} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "hygiene-agent":     return <HygieneAgentCard key={`${id}-${selectedAssetId}`} {...pcard(overviewDeals,overviewNames)} className={cls} />
+          case "tenants-in-market": return <TenantsInMarketCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
             }
           }
 
@@ -1627,7 +1696,7 @@ export default function App() {
             const gap = 3 - usedCols
             const stretchedSpans = defs.map((d, j) => j === defs.length - 1 ? d.span + gap : d.span)
             return (
-              <div key={i} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div key={i} className="grid grid-cols-1 md:grid-cols-6 gap-4">
                 {row.map((id, j) => renderCard(id, stretchedSpans[j]))}
               </div>
             )

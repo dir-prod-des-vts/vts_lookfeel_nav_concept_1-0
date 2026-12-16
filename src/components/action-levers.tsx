@@ -12,6 +12,7 @@ interface DateStep {
   count: number
   names?: string
   agentLabel: string
+  actionLabel: string
 }
 
 interface ActionLeversProps {
@@ -44,6 +45,7 @@ const ActionLevers = React.forwardRef<HTMLDivElement, ActionLeversProps>(
             : "No leases expiring in 12 months",
           count: expiring.length,
           names: expiringNames || undefined,
+          actionLabel: "Start renewals",
           agentLabel: `Leases expiring in 12 months · ${expiringNames}`,
         },
         {
@@ -54,6 +56,7 @@ const ActionLevers = React.forwardRef<HTMLDivElement, ActionLeversProps>(
             : "No renewal windows closing soon",
           count: renewals.length,
           names: renewalNames || undefined,
+          actionLabel: "Draft proposals",
           agentLabel: `Renewal windows closing · ${renewalNames}`,
         },
         {
@@ -64,6 +67,7 @@ const ActionLevers = React.forwardRef<HTMLDivElement, ActionLeversProps>(
             : "No options expiring in 6 months",
           count: options.length,
           names: optionNames || undefined,
+          actionLabel: "Draft notices",
           agentLabel: `Options expiring · ${optionNames}`,
         },
       ]
@@ -102,7 +106,7 @@ const ActionLevers = React.forwardRef<HTMLDivElement, ActionLeversProps>(
                   <div className="flex items-center justify-between mt-1 gap-2">
                     <p className="text-sm text-sidebar-foreground/60 leading-snug">{step.description}</p>
                     {step.count > 0 && (
-                      <AgentBtn variant="run" label={step.agentLabel} onClick={e => e.stopPropagation()} className="opacity-0 group-hover/row:opacity-100 shrink-0" />
+                      <AgentBtn variant="run" actionLabel={step.actionLabel} label={step.agentLabel} onClick={e => e.stopPropagation()} className="opacity-0 group-hover/row:opacity-100 shrink-0" />
                     )}
                   </div>
                   {step.names && (

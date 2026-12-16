@@ -321,7 +321,7 @@ const FinancialPerformance = React.forwardRef<HTMLDivElement, FinancialPerforman
                 </g>
               )
             }} axisLine={false} tickLine={false} height={36} />
-            <YAxis hide domain={[0, "auto"]} />
+            <YAxis domain={[0, "auto"]} width={52} tickFormatter={fmtM} tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }} axisLine={false} tickLine={false} />
             <Tooltip content={<ChartTooltip expiryByMonth={expiryByMonth} />} cursor={{ fill: "var(--color-muted)", fillOpacity: 0.4 }} />
             <Customized component={ChartPatternDefs} />
 

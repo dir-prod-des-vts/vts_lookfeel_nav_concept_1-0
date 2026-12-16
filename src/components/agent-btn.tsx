@@ -5,6 +5,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sparkle } from "lucide-react"
 import { useChatPattern, type TransferMessage } from "@/contexts/chat-pattern"
+import { buildAgentAction } from "@/lib/agent-actions"
 import { ChatPopoverContent } from "@/components/chat-popover"
 
 interface AgentBtnProps {
@@ -13,6 +14,8 @@ interface AgentBtnProps {
   onClick?: (e: React.MouseEvent) => void
   /** "icon" = icon-only with tooltip (default). "run" = inline text button. */
   variant?: "icon" | "run"
+  /** Text for the "run" button. Names the action the agent takes. Defaults to Ask VTS. */
+  actionLabel?: string
   className?: string
 }
 
@@ -123,7 +126,7 @@ function getSuggestions(label: string): string[] {
   ]
 }
 
-export function AgentBtn({ label, entity, onClick, variant = "icon", className }: AgentBtnProps) {
+export function AgentBtn({ label, entity, onClick, variant = "icon", actionLabel, className }: AgentBtnProps) {
   const tooltipText = entity ? `Ask VTS about this ${entity}` : "Ask VTS"
   const { pattern, openChat } = useChatPattern()
   const [popoverOpen, setPopoverOpen] = React.useState(false)
@@ -133,14 +136,17 @@ export function AgentBtn({ label, entity, onClick, variant = "icon", className }
     const runMsg = label || "Ask VTS"
     const handleRun = (e: React.MouseEvent) => {
       e.stopPropagation()
-      openChat({ message: runMsg, suggestions: getSuggestions(runMsg) })
+      const action = actionLabel ? buildAgentAction(actionLabel, runMsg.split(" · ").slice(1).join(" · ")) : null
+      openChat(action
+        ? { message: action.title, suggestions: action.followUps, action }
+        : { message: runMsg, suggestions: getSuggestions(runMsg) })
       onClick?.(e)
     }
     return (
       <Button variant="outline" size="sm" onClick={handleRun}
         className={cn("gap-1 shrink-0", sidebarBtn, className)}>
         <Sparkle className="h-3 w-3" />
-        Ask VTS
+        {actionLabel ?? "Ask VTS"}
       </Button>
     )
   }

@@ -25,7 +25,7 @@ import {
   ChevronDown, Check, FileText, Download,
   Building2, User, MapPin, Ruler, Tag, Calendar,
   CheckCircle2, Clock, AlertTriangle, HeartPulse, Zap, Dot,
-  Bot, LayoutGrid, Table2, ArrowUpDown, Eye, GripVertical,
+  LayoutGrid, Table2, ArrowUpDown, Eye, GripVertical,
   Briefcase, Globe, Mail, DollarSign, Layers, Target,
   Star, Home, SquareStack, Scale, Trophy, Plus,
   ChevronRight,
@@ -35,7 +35,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { AGENT_ICON_MAP, AGENTS } from "@/components/agents-page"
+import { AGENTS } from "@/components/agents-page"
 import { DEALS, type Deal } from "@/components/deals-page"
 import { TENANT_LOGO } from "@/components/tenant-avatar"
 import { TENANT_DOMAIN } from "@/lib/tenant-data"
@@ -1245,7 +1245,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
     ALL_STAGES.forEach(s => STAGE_TASKS[s].forEach(t => { m[t.id] = t.done }))
     return m
   })
-  const [showCompleted, setShowCompleted] = React.useState(false)
+  const [hideCompleted, setHideCompleted] = React.useState(false)
 
   const toggle = (id: number) => setDoneMap(prev => ({ ...prev, [id]: !prev[id] }))
   const reset = () => {
@@ -1268,10 +1268,11 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setShowCompleted(v => !v)}
-            className={cn("h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5", showCompleted &&"bg-primary/10")}
+            onClick={() => setHideCompleted(v => !v)}
+            aria-pressed={hideCompleted}
+            className={cn("h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5", hideCompleted &&"bg-primary/10")}
           >
-            Show completed
+            Hide completed
           </Button>
           <Button
             variant="outline"
@@ -1303,14 +1304,12 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
               <div className="flex flex-col gap-1.5 pl-[42px]">
                 {healthRecs.map(r => {
                   const agent = AGENTS.find(a => a.id === r.agentId)
-                  const AgentIcon = agent ? (AGENT_ICON_MAP[agent.name] ?? Bot) : Bot
                   return (
                     <div key={r.action} className="flex items-center gap-2">
                       <p className="text-sm text-foreground/80 flex-1 leading-snug">{r.action}</p>
                       {agent && (
-                        <Button variant="outline" size="sm" className="gap-1.5 shrink-0 h-7 text-primary border-primary/30 hover:bg-primary/5">
-                          <AgentIcon className="h-3 w-3" />
-                          {agent.name}
+                        <Button variant="outline" size="sm" className="shrink-0 h-7 text-primary border-primary/30 hover:bg-primary/5">
+                          {REC_ACTION[r.agentId] ?? "Take action"}
                         </Button>
                       )}
                     </div>
@@ -1323,7 +1322,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
           {/* Stage sections */}
           {visibleStages.map(s => {
             const tasks = STAGE_TASKS[s]
-            const filtered = showCompleted ? tasks : tasks.filter(t => !doneMap[t.id])
+            const filtered = hideCompleted ? tasks.filter(t => !doneMap[t.id]) : tasks
             if (filtered.length === 0) return null
             const isCurrent = s === stage
             return (
@@ -1424,6 +1423,22 @@ const DEAL_ENCUMBRANCES: Record<string, EncumbranceItem[]> = {
 }
 
 
+
+/** The button on a health recommendation names the action, not the agent that runs it. */
+const REC_ACTION: Record<string, string> = {
+  "deal-momentum": "Draft outreach",
+  "scenario-modeling": "Model scenarios",
+  "tour-agent": "Plan tours",
+  "proposal-builder": "Build proposal",
+  "doc-drafting": "Draft notice",
+  "counsel-handoff": "Hand off to counsel",
+  "negotiation-guidance": "Get guidance",
+  "deal-intelligence": "Analyze deal",
+  "execution-management": "Track signatures",
+  "operational-handoff": "Start handoff",
+  "data-writeback": "Update records",
+  "deal-health": "Review health",
+}
 
 function EncumbrancesTab({ deal }: { deal: Deal }) {
   return <EncumbranceClearing dealId={deal.id} items={DEAL_ENCUMBRANCES[deal.id] ?? []} />

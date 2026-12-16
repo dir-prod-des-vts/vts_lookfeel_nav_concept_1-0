@@ -78,11 +78,11 @@ export function rollupKpis(rows: AssetKpi[], pipeline: { active: number; postLoi
   const weighted = (pick: (k: AssetKpi) => number) => total > 0 ? rows.reduce((s, k) => s + pick(k) * k.rsfSf, 0) / total : 0
   const { active: deals, postLoi } = pipeline
   return [
-    { label: "Total RSF", value: fmtSf(total), subtitle: `${rows.length} asset${rows.length !== 1 ? "s" : ""}`, onClick: onOpen && (() => onOpen("rsf")) },
-    { label: "Vacancy", value: fmtSf(vacant), subtitle: `${total > 0 ? ((vacant / total) * 100).toFixed(1) : "0.0"}% of RSF`, onClick: onOpen && (() => onOpen("vacancy")) },
-    { label: "Rollover, 12 mo", value: `${leases} lease${leases !== 1 ? "s" : ""}`, subtitle: fmtSf(rollover), onClick: onOpen && (() => onOpen("rollover")) },
-    { label: "WALT", value: `${weighted(k => parseFloat(k.walt) || 0).toFixed(1)} yrs`, subtitle: "Wtd. avg lease", onClick: onOpen && (() => onOpen("walt")) },
-    { label: "Active deals", value: `${deals} deal${deals !== 1 ? "s" : ""}`, subtitle: "In pipeline", onClick: onOpen && (() => onOpen("deals")) },
-    { label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, subtitle: "Not executed", onClick: onOpen && (() => onOpen("post-loi")) },
+    { label: "Total RSF", value: fmtSf(total), subtitle: `${rows.length} asset${rows.length !== 1 ? "s" : ""}`, onClick: onOpen && (() => onOpen("rsf")), hint: "View all spaces" },
+    { label: "Vacancy", value: fmtSf(vacant), subtitle: `${total > 0 ? ((vacant / total) * 100).toFixed(1) : "0.0"}% of RSF`, onClick: onOpen && (() => onOpen("vacancy")), hint: "View available spaces" },
+    { label: "Rollover, 12 mo", value: `${leases} lease${leases !== 1 ? "s" : ""}`, subtitle: fmtSf(rollover), onClick: onOpen && (() => onOpen("rollover")), hint: "View leases expiring within 12 months" },
+    { label: "WALT", value: `${weighted(k => parseFloat(k.walt) || 0).toFixed(1)} yrs`, subtitle: "Wtd. avg lease", onClick: onOpen && (() => onOpen("walt")), hint: "View in-place leases" },
+    { label: "Active deals", value: `${deals} deal${deals !== 1 ? "s" : ""}`, subtitle: "In pipeline", onClick: onOpen && (() => onOpen("deals")), hint: "View active deals" },
+    { label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, subtitle: "Not executed", onClick: onOpen && (() => onOpen("post-loi")), hint: "View deals at LOI and later" },
   ]
 }

@@ -12,6 +12,7 @@ interface DealStep {
   count: number
   names?: string
   agentLabel: string
+  actionLabel: string
 }
 
 interface DealActionsProps {
@@ -43,6 +44,7 @@ const DealActions = React.forwardRef<HTMLDivElement, DealActionsProps>(
             : "No stalled deals",
           count: stalled.length,
           names: stalledNames || undefined,
+          actionLabel: "Draft outreach",
           agentLabel: `Re-engage stalled deals · ${stalledNames}`,
         },
         {
@@ -53,6 +55,7 @@ const DealActions = React.forwardRef<HTMLDivElement, DealActionsProps>(
             : "No deals showing risk signals",
           count: caution.length,
           names: cautionNames || undefined,
+          actionLabel: "Plan recovery",
           agentLabel: `Address deals at risk · ${cautionNames}`,
         },
         {
@@ -63,6 +66,7 @@ const DealActions = React.forwardRef<HTMLDivElement, DealActionsProps>(
             : "No late-stage deals pending",
           count: lateStagePending.length,
           names: lateNames || undefined,
+          actionLabel: "Draft follow-ups",
           agentLabel: `Accelerate to close · ${lateNames}`,
         },
       ]
@@ -101,7 +105,7 @@ const DealActions = React.forwardRef<HTMLDivElement, DealActionsProps>(
                   <div className="flex items-center justify-between mt-1 gap-2">
                     <p className="text-sm text-sidebar-foreground/60 leading-snug">{step.description}</p>
                     {step.count > 0 && (
-                      <AgentBtn variant="run" label={step.agentLabel} onClick={e => e.stopPropagation()} className="opacity-0 group-hover/row:opacity-100 shrink-0" />
+                      <AgentBtn variant="run" actionLabel={step.actionLabel} label={step.agentLabel} onClick={e => e.stopPropagation()} className="opacity-0 group-hover/row:opacity-100 shrink-0" />
                     )}
                   </div>
                   {step.names && (
