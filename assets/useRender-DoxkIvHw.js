@@ -1,1 +1,0 @@
-import{g as e}from"./button-BYOwNDMy.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
