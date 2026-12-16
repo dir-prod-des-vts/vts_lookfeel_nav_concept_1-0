@@ -1974,14 +1974,14 @@ function ContactRow({ contact }: { contact: Contact }) {
 const REMINDER_LABEL: Record<TenantTask["reminder"], string> = { none: "", "1d": "1 day before", "1w": "1 week before" }
 
 function TasksTab({ tasks, today, onToggle, onNew }: { tasks: TenantTask[]; today: string; onToggle: (id: string) => void; onNew: () => void }) {
-  const [showCompleted, setShowCompleted] = React.useState(false)
+  const [hideCompleted, setHideCompleted] = React.useState(false)
   const weekOut = addDays(today, 7)
   const open = tasks.filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due))
   const sections = [
     { key: "overdue", title: "Overdue", items: open.filter(t => t.due < today), current: false },
     { key: "week", title: "Due this week", items: open.filter(t => t.due >= today && t.due <= weekOut), current: true },
     { key: "later", title: "Upcoming", items: open.filter(t => t.due > weekOut), current: false },
-    { key: "done", title: "Completed", items: showCompleted ? tasks.filter(t => t.done) : [], current: false },
+    { key: "done", title: "Completed", items: hideCompleted ? [] : tasks.filter(t => t.done), current: false },
   ].filter(s => s.items.length > 0)
 
   return (
@@ -1989,11 +1989,11 @@ function TasksTab({ tasks, today, onToggle, onNew }: { tasks: TenantTask[]; toda
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <Button
           variant="outline" size="sm"
-          onClick={() => setShowCompleted(v => !v)}
-          aria-pressed={showCompleted}
-          className={cn("h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5", showCompleted &&"bg-primary/10")}
+          onClick={() => setHideCompleted(v => !v)}
+          aria-pressed={hideCompleted}
+          className={cn("h-7 px-2.5 gap-1 text-primary border-primary/30 hover:bg-primary/5", hideCompleted &&"bg-primary/10")}
         >
-          Show completed
+          Hide completed
         </Button>
         <Button
           variant="outline" size="sm" onClick={onNew}

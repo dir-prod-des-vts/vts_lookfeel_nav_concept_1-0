@@ -2,7 +2,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { Sparkle, ArrowUp, X, Maximize2, Plus, Mic, AudioLines } from "lucide-react"
+import { Sparkle, ArrowUp, X, Maximize2, Plus, Mic, AudioLines, Check, Loader2 } from "lucide-react"
 import { useChatPattern, type TransferMessage, type ChatCommand } from "@/contexts/chat-pattern"
 import { SUGGESTED } from "@/components/ask-vts"
 
@@ -10,6 +10,8 @@ interface Message {
   id: string
   role: "user" | "assistant"
   content: string
+  /** Progress for a scripted run. Steps before `active` are done. */
+  steps?: { items: string[]; active: number }
 }
 
 function generateResponse(text: string): string {
@@ -70,8 +72,21 @@ export function ChatSidePush() {
     initialMsgRef.current = msg
     setSuggestionsVisible(false)
     const userMsg: Message = { id: "u0", role: "user", content: msg }
-    setMessages([userMsg, { id: "t0", role: "assistant", content: "Thinking…" }])
     clearPending()
+    const run = pending.action
+    if (run) {
+      // Show each step working, then done, then the summary.
+      const progress = (active: number): Message => ({ id: "t0", role: "assistant", content: "Working on it", steps: { items: run.steps, active } })
+      setMessages([userMsg, progress(0)])
+      run.steps.forEach((_, i) => setTimeout(() => setMessages([userMsg, progress(i + 1)]), 1100 * (i + 1)))
+      setTimeout(() => {
+        setMessages([userMsg, { id: "r0", role: "assistant", content: run.result, steps: { items: run.steps, active: run.steps.length } }])
+        setSuggestionsVisible(true)
+        setTimeout(() => inputRef.current?.focus(), 50)
+      }, 1100 * run.steps.length + 500)
+      return
+    }
+    setMessages([userMsg, { id: "t0", role: "assistant", content: "Thinking…" }])
     setTimeout(() => {
       setMessages([userMsg, { id: "r0", role: "assistant", content: generateResponse(msg) }])
       setSuggestionsVisible(true)
@@ -204,7 +219,21 @@ export function ChatSidePush() {
                   "rounded-xl px-3.5 py-2.5 text-sm leading-relaxed max-w-[85%]",
                   isUser ? "bg-primary/10 text-foreground" : "bg-muted/50 text-foreground"
                 )}>
-                  {msg.content.split("\n").map((line, i) => {
+                  {msg.steps && (
+                    <ul className="mb-2 flex flex-col gap-1.5">
+                      {msg.steps.items.map((step, i) => (
+                        <li key={step} className={cn("flex items-start gap-2 text-xs", i > msg.steps!.active ? "text-muted-foreground/50" : i === msg.steps!.active ? "text-foreground" : "text-muted-foreground")}>
+                          {i < msg.steps!.active
+                            ? <Check className="mt-0.5 h-3 w-3 shrink-0 text-success" />
+                            : i === msg.steps!.active
+                              ? <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-primary" />
+                              : <span className="mt-0.5 size-3 shrink-0" />}
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {(!msg.steps || msg.steps.active >= msg.steps.items.length) && msg.content.split("\n").map((line, i) => {
                     const ps = line.split(/\*\*(.+?)\*\*/g)
                     const rs = ps.map((p, j) => j % 2 === 1 ? <strong key={j}>{p}</strong> : p)
                     return <p key={i} className={i > 0 && line ? "mt-1" : i > 0 ? "mt-0.5" : ""}>{rs}</p>

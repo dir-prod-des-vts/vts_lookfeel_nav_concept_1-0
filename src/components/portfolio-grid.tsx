@@ -2,6 +2,7 @@ import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { AgentBtn } from "@/components/agent-btn"
 import { Badge } from "@/components/ui/badge"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress"
 import { TriangleAlert } from "lucide-react"
 import { useSortState } from "@/components/sortable-table"
@@ -24,6 +25,14 @@ export function AssetCard({ asset, deals, onClick, onStatClick, body }: { asset:
     { target: "deals" as const, label: "Active deals", value: `${openDeals} deal${openDeals !== 1 ? "s" : ""}`, sub: "In pipeline", tone: "text-muted-foreground" },
     { target: "post-loi" as const, label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, sub: "Not executed", tone: "text-muted-foreground" },
   ]
+  const hints: Record<KpiTarget, string> = {
+    rsf: "View spaces",
+    vacancy: "View available spaces",
+    rollover: "View leases expiring within 12 months",
+    walt: "View in-place leases",
+    deals: "View active deals",
+    "post-loi": "View deals at LOI and later",
+  }
   return (
     <div
       className={cn(cardBase, "group cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl")}
@@ -49,18 +58,26 @@ export function AssetCard({ asset, deals, onClick, onStatClick, body }: { asset:
           <ProgressValue className="text-xs font-medium text-foreground" />
         </Progress>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-          {stats.map(st => (
-            <button
-              key={st.label}
-              type="button"
-              className={cn("-mx-2 -my-1 rounded-md px-2 py-1 text-left", onStatClick && "transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}
-              onClick={e => { if (!onStatClick) return; e.stopPropagation(); onStatClick(st.target, asset.id) }}
-            >
-              <p className="text-xs text-muted-foreground">{st.label}</p>
-              <p className="text-sm font-semibold text-foreground">{st.value}</p>
-              <p className={cn("text-xs font-medium", st.tone)}>{st.sub}</p>
-            </button>
-          ))}
+          {stats.map(st => {
+            const stat = (
+              <button
+                type="button"
+                className={cn("-mx-2 -my-1 rounded-md px-2 py-1 text-left", onStatClick && "transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+                onClick={e => { if (!onStatClick) return; e.stopPropagation(); onStatClick(st.target, asset.id) }}
+              >
+                <p className="text-xs text-muted-foreground">{st.label}</p>
+                <p className="text-sm font-semibold text-foreground">{st.value}</p>
+                <p className={cn("text-xs font-medium", st.tone)}>{st.sub}</p>
+              </button>
+            )
+            if (!onStatClick) return React.cloneElement(stat, { key: st.label })
+            return (
+              <Tooltip key={st.label}>
+                <TooltipTrigger render={stat} />
+                <TooltipContent>{hints[st.target]}</TooltipContent>
+              </Tooltip>
+            )
+          })}
         </div>
       </div>}
     </div>
