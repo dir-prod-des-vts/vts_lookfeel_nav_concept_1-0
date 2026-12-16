@@ -127,7 +127,8 @@ export function StatusBadge({ status, onChange }: { status: DealStatus; onChange
 
 // ─── Stage journey ────────────────────────────────────────────────────────────
 
-function StageJourneyBar({ currentStage, onChange }: { currentStage: StageValue; onChange: (s: StageValue) => void }) {
+/** A deal can always move to a later stage. A later stage shows locked while required tasks before it are open. */
+function StageJourneyBar({ currentStage, onChange, openRequired }: { currentStage: StageValue; onChange: (s: StageValue) => void; openRequired?: (s: StageValue) => number }) {
   const currentIdx = ALL_STAGES.indexOf(currentStage)
   return (
     <div className="rounded-xl bg-primary px-4 py-3">
@@ -136,6 +137,7 @@ function StageJourneyBar({ currentStage, onChange }: { currentStage: StageValue;
           {ALL_STAGES.map((stage, i) => {
             const isPast   = i < currentIdx
             const isActive = stage === currentStage
+            const open = !isPast && !isActive ? openRequired?.(stage) ?? 0 : 0
             const tooltipLabel = isPast ? `Back to ${stage}` : isActive ? "Current stage" : `Advance to ${stage}`
             return (
               <React.Fragment key={stage}>
@@ -156,6 +158,7 @@ function StageJourneyBar({ currentStage, onChange }: { currentStage: StageValue;
                       )}>
                         {isPast   && <Check className="h-2.5 w-2.5 text-primary" />}
                         {isActive && <div className="h-2 w-2 rounded-full bg-primary" />}
+                        {open > 0 && <Lock className="h-2.5 w-2.5 text-primary-foreground/70" />}
                       </div>
                       <span className={cn(
                         "text-xs font-semibold whitespace-nowrap transition-colors duration-150",
@@ -167,9 +170,18 @@ function StageJourneyBar({ currentStage, onChange }: { currentStage: StageValue;
                       </span>
                     </button>
                   } />
-                  <TooltipContent side="bottom" className="text-xs font-medium">
-                    {tooltipLabel}
-                  </TooltipContent>
+                  {open > 0 ? (
+                    <TooltipContent side="bottom">
+                      <span className="flex items-center gap-1.5">
+                        <AlertTriangle className="size-3 shrink-0 text-warning" />
+                        {open} required {open === 1 ? "task" : "tasks"} still open
+                      </span>
+                    </TooltipContent>
+                  ) : (
+                    <TooltipContent side="bottom" className="text-xs font-medium">
+                      {tooltipLabel}
+                    </TooltipContent>
+                  )}
                 </Tooltip>
               </React.Fragment>
             )
@@ -1220,43 +1232,62 @@ const STAGE_TASKS: Record<StageValue, TaskItem[]> = {
     { id: 12, label: "Align on TI allowance",            done: false, required: true },
     { id: 13, label: "Confirm free rent period",         done: true },
     { id: 14, label: "Get legal review of redlines",     done: false },
+    { id: 24, label: "Get the TI estimate",              done: false, required: true, assignee: "TI team" },
+    { id: 25, label: "Finance review against budget",    done: false, assignee: "Finance" },
   ],
   "Legal":     [
     { id: 15, label: "Review redlines with counsel",     done: false, required: true },
     { id: 16, label: "Resolve subleasing rights flag",   done: false, required: true },
     { id: 17, label: "Confirm TI escalation clause",     done: true },
+    { id: 27, label: "Prepare the lease draft",          done: false, required: true, assignee: "Legal" },
+    { id: 28, label: "Confirm the latest redline version", done: false, assignee: "Legal" },
+    { id: 29, label: "Write the lease summary for leadership", done: false, assignee: "Legal" },
   ],
   "Lease Out": [
     { id: 18, label: "Collect signatures from tenant",   done: false, required: true },
     { id: 19, label: "Collect signatures from landlord", done: false, required: true },
     { id: 20, label: "File executed lease",              done: false },
+    { id: 30, label: "Send for e-signature",             done: false, required: true, assignee: "Legal" },
+    { id: 31, label: "Review the lease diff against the LOI", done: false, assignee: "Legal" },
   ],
   "Executed":  [
     { id: 21, label: "Archive deal documents",           done: true },
     { id: 22, label: "Send close announcement",          done: false },
     { id: 23, label: "Log commission details",           done: false },
+    { id: 32, label: "Create the tenant in accounting",  done: false, assignee: "Finance" },
+    { id: 33, label: "Tell marketing about the opening", done: false, assignee: "Marketing" },
+    { id: 34, label: "Notify the property team and create buildout tasks", done: false, assignee: "Property" },
+    { id: 35, label: "File the executed lease in the doc vault", done: false, assignee: "Legal" },
   ],
 }
 
 const TASKS_SHOW_STAGES: StageValue[] = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out", "Executed"]
 
-function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; dealId?: string }) {
-  const [doneMap, setDoneMap] = React.useState<Record<number, boolean>>(() => {
-    const m: Record<number, boolean> = {}
-    ALL_STAGES.forEach(s => STAGE_TASKS[s].forEach(t => { m[t.id] = t.done }))
-    return m
-  })
+/** A deal at a stage has its required tasks from earlier stages done. */
+const initialDone = (stage: StageValue) => {
+  const at = ALL_STAGES.indexOf(stage)
+  const m: Record<number, boolean> = {}
+  ALL_STAGES.forEach((s, i) => STAGE_TASKS[s].forEach(t => { m[t.id] = t.done || (i < at && Boolean(t.required)) }))
+  return m
+}
+
+function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh }: {
+  stage: StageValue
+  status?: DealStatus
+  dealId?: string
+  doneMap: Record<number, boolean>
+  setDoneMap: React.Dispatch<React.SetStateAction<Record<number, boolean>>>
+  /** Tasks added by the last stage change. */
+  fresh: Set<number>
+}) {
   const [hideCompleted, setHideCompleted] = React.useState(false)
 
   const toggle = (id: number) => setDoneMap(prev => ({ ...prev, [id]: !prev[id] }))
-  const reset = () => {
-    const m: Record<number, boolean> = {}
-    ALL_STAGES.forEach(s => STAGE_TASKS[s].forEach(t => { m[t.id] = t.done }))
-    setDoneMap(m)
-  }
+  const reset = () => setDoneMap(initialDone(stage))
 
+  // Newest first: the current stage on top, then the stages before it. Inside a stage the latest task comes first.
   const currentIdx = ALL_STAGES.indexOf(stage)
-  const visibleStages = TASKS_SHOW_STAGES.filter(s => ALL_STAGES.indexOf(s) >= currentIdx - 1)
+  const visibleStages = TASKS_SHOW_STAGES.filter(s => ALL_STAGES.indexOf(s) <= currentIdx).reverse()
 
   const health = getDealHealth(dealId, stage)
   const healthRecs = health.recs
@@ -1322,7 +1353,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
 
           {/* Stage sections */}
           {visibleStages.map(s => {
-            const tasks = STAGE_TASKS[s]
+            const tasks = [...STAGE_TASKS[s]].reverse()
             const filtered = hideCompleted ? tasks.filter(t => !doneMap[t.id]) : tasks
             if (filtered.length === 0) return null
             const isCurrent = s === stage
@@ -1358,8 +1389,12 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
                         <p className={cn("text-sm font-medium leading-snug", done ? "line-through text-muted-foreground" : "text-foreground")}>
                           {task.label}
                         </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Assign task</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{task.assignee ?? "Assign task"}</p>
                       </div>
+
+                      {fresh.has(task.id) && !done && (
+                        <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xxs font-medium text-primary">New</span>
+                      )}
 
                       {/* Required indicator */}
                       {task.required && !done && (
@@ -1371,7 +1406,7 @@ function TasksTab({ stage, dealId }: { stage: StageValue; status?: DealStatus; d
                             </div>
                           </TooltipTrigger>
                           <TooltipContent side="left" className="max-w-[200px] text-xs">
-                            Must be complete to advance to the next stage
+                            Expected before this stage ends. It does not stop the deal from moving.
                           </TooltipContent>
                         </Tooltip>
                       )}
@@ -3003,6 +3038,8 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   const setRightTab = (v: string) => { setRightTabState(v); onRightTabChange?.(v) }
   const [rightCollapsed, setRightCollapsed] = React.useState(false)
   const stageIdx = ALL_STAGES.indexOf(stage)
+  const [doneMap, setDoneMap] = React.useState<Record<number, boolean>>(() => initialDone(stage))
+  const [fresh, setFresh] = React.useState<Set<number>>(new Set())
 
   if (proposalForm) {
     const editing = proposalForm.round
@@ -3065,6 +3102,31 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
       </Button>
     </>
   )
+  // Moving forward completes the tasks from the stages left behind and adds the new stage's tasks on top.
+  const moveTo = (target: StageValue) => {
+    const to = ALL_STAGES.indexOf(target)
+    if (to > stageIdx) {
+      const left = ALL_STAGES.slice(0, to).flatMap(s => STAGE_TASKS[s]).filter(t => !doneMap[t.id])
+      if (left.length) {
+        setDoneMap(prev => { const next = { ...prev }; left.forEach(t => { next[t.id] = true }); return next })
+        toast.success(`${left.length} ${left.length === 1 ? "task" : "tasks"} from earlier stages marked complete`)
+      }
+      setFresh(new Set(ALL_STAGES.slice(stageIdx + 1, to + 1).flatMap(s => STAGE_TASKS[s]).map(t => t.id)))
+      setStage(target)
+      setRightTab("tasks")
+    } else {
+      setStage(target)
+      setRightTab("updates")
+    }
+  }
+  function requestStage(target: StageValue) {
+    if (target !== stage) moveTo(target)
+  }
+  // Required tasks not done in the stages before the target.
+  const openRequired = (target: StageValue) => {
+    const to = ALL_STAGES.indexOf(target)
+    return ALL_STAGES.slice(0, to).flatMap(s => STAGE_TASKS[s]).filter(t => t.required && !doneMap[t.id]).length
+  }
   const openCashflow = (rounds: CashflowRound[], index: number) => { setCashflowData({ rounds, index }); openForm("cashflow") }
   const rounds = allRounds
   const latest = rounds[rounds.length - 1]
@@ -3091,7 +3153,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
             round={details}
             approval={approval}
             rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
-            tasks={(STAGE_TASKS[stage] ?? []).map(t => ({ label: t.label, done: t.done }))}
+            tasks={(STAGE_TASKS[stage] ?? []).map(t => ({ label: t.label, done: Boolean(doneMap[t.id]) }))}
             onEdit={() => openForm(`proposal-edit:${encodeURIComponent(details.label)}`)}
           />
         )}
@@ -3104,11 +3166,12 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         onSave={values => setDeal(prev => valuesToDeal(values, prev.id, prev))}
       />
 
+
       {/* Financial KPI bar */}
       <FinancialBar deal={deal} stageIdx={stageIdx} onShowTasks={() => setRightTab("tasks")} />
 
       {/* Stage journey */}
-      <StageJourneyBar currentStage={stage} onChange={s => { setStage(s); setRightTab("updates") }} />
+      <StageJourneyBar currentStage={stage} onChange={requestStage} openRequired={openRequired} />
 
       {/* Agent strip */}
 
@@ -3176,7 +3239,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                 <TabsList variant="line" className={cn("mb-4", rightCollapsed && "lg:hidden")}>
                     {[
                       { value: "updates",   label: "Updates" },
-                      { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !t.done).length || undefined, badgeCls: "bg-primary text-primary-foreground" },
+                      { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !doneMap[t.id]).length || undefined, badgeCls: "bg-primary text-primary-foreground" },
                       { value: "encumbrances", label: "Encumbrances", badge: DEAL_ENCUMBRANCES[deal.id]?.length, badgeCls: "bg-destructive text-primary-foreground" },
                       { value: "documents", label: "Docs" },
                       { value: "reminders", label: "Reminders" },
@@ -3190,7 +3253,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
               </div>
               <div className={cn(rightCollapsed && "lg:hidden")}>
                 <TabsContent value="updates"><DealActivityFeed deal={deal} stage={stage} /></TabsContent>
-                <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} /></TabsContent>
+                <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} doneMap={doneMap} setDoneMap={setDoneMap} fresh={fresh} /></TabsContent>
                 <TabsContent value="encumbrances"><EncumbrancesTab deal={deal} /></TabsContent>
                 <TabsContent value="documents"><DocumentsTab stage={stage} /></TabsContent>
                 <TabsContent value="reminders"><Empty><EmptyHeader><EmptyDescription>No reminders set.</EmptyDescription></EmptyHeader></Empty></TabsContent>
