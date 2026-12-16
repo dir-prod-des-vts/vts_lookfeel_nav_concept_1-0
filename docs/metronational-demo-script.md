@@ -1,4 +1,4 @@
-# MetroNational: demo script v4 and pre-call changes
+# MetroNational: demo script v5 and pre-call changes
 
 Internal only. Do not share with the customer.
 
@@ -25,7 +25,7 @@ MetroNational should leave believing VTS can run the whole lease, from LOI to si
 4. **They want AI where the work is.** Lease diffs for leadership, auto lease summaries, "Claude do some of this too", "MCP could solve that problem too".
 5. **Brian is the opening.** He owns MetroNav now but his knowledge is "okay, not great". Persona, its builder, left the Friday before. Harsha knows it. The CEO mandate is "frictionless experiences".
 
-**Already in the prototype:** six persona views (Full overview, Portfolio management, Asset management, Leasing, Finance, Legal), each a to-do list from live data with an Ask VTS button on every row. Action buttons on the agent cards run a worked, step-by-step result in the chat. The deal profile has Proposals, Documents and Approval tabs. There is also an abstraction page with a document viewer and AI chat.
+**Already in the prototype:** six persona views (Full overview, Portfolio management, Asset management, Leasing, Finance, Legal), each a to-do list from live data with an Ask VTS button on every row. Action buttons on the agent cards run a worked, step-by-step result in the chat. The persona cards are sortable tables with Ask VTS on every row, and the top KPIs explain themselves on hover. The deal and lease Docs tabs take uploads, with a type per file. The deal profile has Proposals, Documents and Approval tabs. There is also an abstraction page with a document viewer and AI chat.
 
 **Caveat:** the Deal tag on Rolling leases and the Deals and leases card match by tenant and asset, not a real link. Do not present that as the answer. Beat 4 replaces it.
 
@@ -45,7 +45,7 @@ Open each view in turn: [Legal](https://dir-prod-des-vts.github.io/vts_lookfeel_
 **Ask:** "If legal's list lived here, what would still send them to another tab?" The answers become our build list.
 
 ### 3. The lease, LOI to signature, in one thread (8 min)
-Open a deal at LOI, for example [Pfizer, LOI](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&nav=expanded), then its [Documents tab](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&tab=documents&nav=expanded). Walk the **Lease** workflow on the deal (*not built*, see P0): TI estimate, budget and finance review, approvals by size and type, drafting and redlines, DocuSign, execution.
+Open a deal at LOI, for example [Pfizer, LOI](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&nav=expanded), then its [Documents tab](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&tab=documents&nav=expanded). Show a file going into the Docs tab with **Upload**, which is built. Then walk the **Lease** workflow on the deal (*not built*, see P0): TI estimate, budget and finance review, approvals by size and type, drafting and redlines, DocuSign, execution.
 **Their quote:** "This is the workflow for the lease process… it usually starts after there's a letter of intent."
 **Say:** "Same deal, same record, from proposal to signature. Each team sees its step, and status updates on its own, so a broker never waits for someone to retype it."
 **Ask:** "Which steps do people skip or do out of order today?" ("I want to do five before I do three.") Show steps running in parallel.
@@ -81,7 +81,7 @@ Ordered by how much each helps. The point is to show the post-LOI lease inside V
 1. **Lease workflow on the deal profile (medium to large).** A Lease stage after LOI: TI estimate, budget and finance review, approvals, drafting and redlines, DocuSign, execution, onboarding. Each step has an owner, status, date and comments, and steps can run in parallel. Native, never labelled external.
 2. **Approvals routed by size and type (medium).** Extend the existing Approval tab: approvers change with deal size and type (office or retail, new or expansion), with a comment trail and a generated routing summary.
 3. **Deal becomes lease (small to medium).** On execution, create the lease and abstract from the deal with a "From deal" chip. Replace the tenant and asset heuristic on Rolling leases and Deals and leases with the real link.
-4. **Draft versions and redlines in Documents (medium).** Lease versions with who changed what, an e-signature step with signers and status, and a final copy that files itself. Answers "which one's the latest one depends on how they name it".
+4. **Draft versions and redlines in Documents (medium).** Upload exists on the deal and lease Docs tabs, but files are not saved and have no versions. Add lease versions with who changed what, an e-signature step with signers and status, and a final copy that files itself. Answers "which one's the latest one depends on how they name it".
 5. **TI step with estimate and budget impact (small to medium).** TI allotment, estimate, and the effect on NER on the deal economics.
 6. **Lease diff and lease summary (medium).** First draft to final, ranked for leadership, plus an auto summary for legal. Mock data is fine.
 
@@ -94,15 +94,22 @@ Ordered by how much each helps. The point is to show the post-LOI lease inside V
 6. **Outside broker view (small).** A limited view of the funnel and status, read only.
 
 ### P2, polish and data
-- Fix Rolling leases dates that disagree with months ("Sep 15, 2026" with "1 mo").
+- The Leases page may still show dates that disagree with months remaining. The Rolling leases card now shows months only.
 - Make demo data look like MetroNational: retail and office assets, outside broker firms, realistic deal sizes.
-- Add 6 and 18 month options to the Leases expiry filter.
 - NER vs budget: add a market comparison.
 - One-line description per persona view in the View menu.
+
+### Built since v4
+- Docs tab upload dialog with drop zone, a type per file, progress and a confirmation, on deals and leases.
+- Agent action buttons run a scripted, step-by-step result in the chat (Draft outreach, Plan recovery, Start renewals and others).
+- Persona cards rebuilt as sortable tables, with the Deal monitor row now "Slower than similar deals".
+- Leases page expiry filter now has 6, 12 and 18 month options, matching the Rolling leases card links.
+- Hover hints on the top KPIs and on the asset cards, including the map popups. KPI links no longer open a lease left open earlier.
 
 ### Decide before building
 - **How much is real versus mock?** See the recommendation above.
 - **Deal to lease: one to one or one to many?** A lease can follow several deals. Ask in beat 4.
+- **Rename two persona views?** "Portfolio management" and "Asset management" read like job titles next to Leasing, Finance and Legal. Proposed: "Portfolio" and "Operations". Not applied.
 - **Who attends?** If Harsha does, expect deeper questions on integrations and APIs. Keep the answer that does not commit.
 
 ## 5. Likely questions
