@@ -1,4 +1,4 @@
-# MetroNational: demo script v5 and pre-call changes
+# MetroNational: demo script v6 and pre-call changes
 
 Internal only. Do not share with the customer.
 
@@ -45,7 +45,7 @@ Open each view in turn: [Legal](https://dir-prod-des-vts.github.io/vts_lookfeel_
 **Ask:** "If legal's list lived here, what would still send them to another tab?" The answers become our build list.
 
 ### 3. The lease, LOI to signature, in one thread (8 min)
-Open a deal at LOI, for example [Pfizer, LOI](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&nav=expanded), then its [Documents tab](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&tab=documents&nav=expanded). Show a file going into the Docs tab with **Upload**, which is built. Then walk the **Lease** workflow on the deal (*not built*, see P0): TI estimate, budget and finance review, approvals by size and type, drafting and redlines, DocuSign, execution.
+Open a deal at LOI, for example [Pfizer, LOI](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&nav=expanded), then its [Documents tab](https://dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0/#/deals/hudson-yards?deal=d07&tab=documents&nav=expanded). Show a file going into the Docs tab with **Upload**. Then open the deal's **Tasks** tab: each stage adds its own tasks with an owning team (TI estimate, finance review, lease draft, redlines, e-signature, onboarding), the newest on top. Advance the deal with the stage bar. Earlier stage tasks complete and new ones appear marked New. Later stages show a lock while required tasks are open, and hovering says how many. The deal can still move. A full lease workflow with steps in parallel and status per step is still *not built*, see P0.
 **Their quote:** "This is the workflow for the lease process… it usually starts after there's a letter of intent."
 **Say:** "Same deal, same record, from proposal to signature. Each team sees its step, and status updates on its own, so a broker never waits for someone to retype it."
 **Ask:** "Which steps do people skip or do out of order today?" ("I want to do five before I do three.") Show steps running in parallel.
@@ -78,7 +78,7 @@ Agree one thing: a working session with Harsha and legal using one real MetroNat
 Ordered by how much each helps. The point is to show the post-LOI lease inside VTS. Recommend a convincing clickable mock for P0 steps 1 to 6, using the real data already in the prototype.
 
 ### P0, build before the call
-1. **Lease workflow on the deal profile (medium to large).** A Lease stage after LOI: TI estimate, budget and finance review, approvals, drafting and redlines, DocuSign, execution, onboarding. Each step has an owner, status, date and comments, and steps can run in parallel. Native, never labelled external.
+1. **Lease workflow on the deal profile (medium to large).** *Partly built as tasks with owners, see below.* A Lease stage after LOI: TI estimate, budget and finance review, approvals, drafting and redlines, DocuSign, execution, onboarding. Each step has an owner, status, date and comments, and steps can run in parallel. Native, never labelled external.
 2. **Approvals routed by size and type (medium).** Extend the existing Approval tab: approvers change with deal size and type (office or retail, new or expansion), with a comment trail and a generated routing summary.
 3. **Deal becomes lease (small to medium).** On execution, create the lease and abstract from the deal with a "From deal" chip. Replace the tenant and asset heuristic on Rolling leases and Deals and leases with the real link.
 4. **Draft versions and redlines in Documents (medium).** Upload exists on the deal and lease Docs tabs, but files are not saved and have no versions. Add lease versions with who changed what, an e-signature step with signers and status, and a final copy that files itself. Answers "which one's the latest one depends on how they name it".
@@ -88,8 +88,8 @@ Ordered by how much each helps. The point is to show the post-LOI lease inside V
 ### P1
 1. **Onboarding trigger (small).** On execution: create the tenant for accounting, tell marketing, notify the team.
 2. **Generic legal workflow (small to medium).** The same flow for an NDA, a janitorial contract, a consulting extension.
-3. **Lease steps in persona views (small).** "Needs your approval" and "TI estimate due" on Legal, Finance and Asset management.
-4. **Deal checkpoints (small).** An admin view that can require a suite at proposal.
+3. **Lease steps in persona views (small).** Tasks exist per deal now. Still to do: "TI estimate due" and similar rows on Legal, Finance and Asset management.
+4. **Deal checkpoints.** Covered by required tasks and the stage lock. A legacy style admin page to choose required data per stage is not built.
 5. **Doc vault filing (small).** Executed lease files to the right tenant and building, with a path like their SharePoint structure.
 6. **Outside broker view (small).** A limited view of the funnel and status, read only.
 
@@ -98,6 +98,13 @@ Ordered by how much each helps. The point is to show the post-LOI lease inside V
 - Make demo data look like MetroNational: retail and office assets, outside broker firms, realistic deal sizes.
 - NER vs budget: add a market comparison.
 - One-line description per persona view in the View menu.
+
+### Built since v5
+- **Lease tasks with owners.** LOI, Legal, Lease Out and Executed now include TI estimate, finance review, lease draft, redline confirmation, lease summary, e-signature, lease diff review and onboarding tasks (accounting, marketing, property team, doc vault filing), each with an owning team. This covers P0 item 5 in part and P1 items 1 and 3 as tasks, not as a separate workflow.
+- **Tasks read newest first.** The current stage is on top, earlier stages follow, and the latest task in each stage comes first. Future stages are hidden until the deal reaches them.
+- **A deal starts with its earlier required tasks done.** A deal at LOI shows the Inquiry, Touring and Proposal required tasks complete.
+- **Moving a deal forward completes earlier stage tasks** and adds the new stage's tasks marked New.
+- **Required tasks act as the checkpoints.** Later stages show a lock while required tasks before them are open, with a hover warning that gives the count. Clicking still moves the deal. There is no separate checkpoint list or dialog.
 
 ### Built since v4
 - Docs tab upload dialog with drop zone, a type per file, progress and a confirmation, on deals and leases.
