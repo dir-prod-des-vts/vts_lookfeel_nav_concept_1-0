@@ -9,6 +9,8 @@ import { Download, FileType2, FileSpreadsheet, ChevronDown, Plus, Eye, EyeOff } 
 import { AgentBtn } from "@/components/agent-btn"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { ADDITIONAL_LEASES } from "@/lib/lease-data-new"
+import { generateLeases } from "@/lib/portfolio-fill"
+import { BASE_SPACES } from "@/lib/spaces-data"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -53,7 +55,7 @@ export interface Lease {
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
-export const LEASES: Lease[] = [
+const BASE_LEASES: Lease[] = [
   { id: "l01", tenant: "Blackstone Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 14", suite: "1400",      sf: 10000,  baseRent: 102.50, annualRent: 1025000,  additionalRentPsf: 28.50, grossRentPsf: 131.00, marketRentPsf: 118.00, renewalStatus: "Renewal option",  lastUpdate: "07/10/2026", lcd: "07/01/2020", lxd: "06/30/2030", executionDate: "05/15/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "07/01/2025", tenantAct: "",                 passingRentYr: 1025000,  passingRentPsf: 102.50, nextRent: 107.60, term: 120, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFO"] },
   { id: "l02", tenant: "Blackstone Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 13", suite: "1300",      sf: 18000,  baseRent: 102.50, annualRent: 1845000,  additionalRentPsf: 28.50, grossRentPsf: 131.00, marketRentPsf: 118.00, renewalStatus: "Renewal option",  lastUpdate: "07/10/2026", lcd: "07/01/2020", lxd: "06/30/2030", executionDate: "05/15/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "07/01/2025", tenantAct: "",                 passingRentYr: 1845000,  passingRentPsf: 102.50, nextRent: 107.60, term: 120, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Expansion Option", "ROFO"] },
   { id: "l03", tenant: "Vantage Point Capital LP",  asset: "VTS Tower Headquarters", floor: "Floor 12", suite: "1200",      sf: 18000,  baseRent: 98.35,  annualRent: 1770300,  additionalRentPsf: 26.40, grossRentPsf: 124.75, marketRentPsf: 112.00, renewalStatus: "Negotiating",     lastUpdate: "06/28/2026", lcd: "01/01/2023", lxd: "12/31/2029", executionDate: "11/18/2022", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2026", tenantAct: "",                 passingRentYr: 1770300,  passingRentPsf: 98.35,  nextRent: 103.27, term: 84,  remaining: 40, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
@@ -83,6 +85,9 @@ export const LEASES: Lease[] = [
   { id: "l27", tenant: "Uber Technologies",         asset: "Salesforce Tower",       floor: "Floor 18", suite: "1800A",     sf: 28000,  baseRent: 98.00,  annualRent: 2744000,  additionalRentPsf: 28.00, grossRentPsf: 126.00, marketRentPsf: 116.00, renewalStatus: "Not renewing",    lastUpdate: "07/11/2026", lcd: "09/01/2022", lxd: "08/31/2027", executionDate: "07/15/2022", terminationDate: "",           terminationType: "",              rentReviewDate: "",           tenantAct: "",                 passingRentYr: 2744000,  passingRentPsf: 98.00,  nextRent: 0,      term: 60,  remaining: 12, leaseStatus: "In Place",   status: "Expiring soon", type: "Direct",   options: [] },
   ...(ADDITIONAL_LEASES as unknown as Lease[]),
 ]
+
+// Every asset is filled out with in-place, rolling and expired leases. See portfolio-fill.ts.
+export const LEASES: Lease[] = [...BASE_LEASES, ...generateLeases(BASE_LEASES, BASE_SPACES)]
 
 // ── Column definitions ────────────────────────────────────────────────────────
 

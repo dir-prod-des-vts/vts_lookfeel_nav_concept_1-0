@@ -7,7 +7,7 @@ import { TriangleAlert } from "lucide-react"
 import { useSortState } from "@/components/sortable-table"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { ASSET_KPIS, ASSET_DETAILS } from "@/App"
-import { fmtSf, fmtDelta, parseRsf, vacantSfOf } from "@/lib/asset-kpis"
+import { fmtSf, fmtDelta, vacantSfOf } from "@/lib/asset-kpis"
 import type { Deal } from "@/components/deals-page"
 import type { KpiTarget } from "@/lib/asset-kpis"
 
@@ -141,7 +141,7 @@ const TABLE_COLUMNS: ColumnDef<AssetRow>[] = [
       <span className="font-medium text-foreground">{r.asset.name}</span>
     </div>
   )),
-  assetCol("rsf", "RSF", r => parseRsf(r.kpi.rsf), r => <span className={num}>{r.kpi.rsf}</span>, true),
+  assetCol("rsf", "RSF", r => r.kpi.rsfSf, r => <span className={num}>{r.kpi.rsf}</span>, true),
   assetCol("occupancy", "Occupancy", r => r.kpi.occupancy, r => (
     <div className="flex items-center gap-2">
       <Progress value={r.kpi.occupancy} className={cn("w-16 gap-0", r.kpi.occupancy >= 90 ? "**:data-[slot=progress-indicator]:bg-success" : r.kpi.occupancy >= 75 ? "**:data-[slot=progress-indicator]:bg-warning" : "**:data-[slot=progress-indicator]:bg-destructive")} aria-label={`${r.asset.name} occupancy`} />
@@ -188,7 +188,7 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
         case "name_asc":
         case "name_desc":      av = a.asset.name;                   bv = b.asset.name; break
         case "occupancy":      av = ak.occupancy;                    bv = bk.occupancy; break
-        case "rsf":            av = parseRsf(ak.rsf);                bv = parseRsf(bk.rsf); break
+        case "rsf":            av = ak.rsfSf;                bv = bk.rsfSf; break
         case "vacantSf":       av = vacantSfOf(ak);                  bv = vacantSfOf(bk); break
         case "inPlaceRent":    av = ak.inPlaceRent;                  bv = bk.inPlaceRent; break
         case "uwDelta":        av = ak.uwDelta;                      bv = bk.uwDelta; break

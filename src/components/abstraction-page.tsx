@@ -25,7 +25,7 @@ import {
   buildAbstractionData, docSetStatus, formatTaskId,
   type AbstractionData, type AbstractionTask, type DocSetMeta, type Person, type TaskStatus,
 } from "@/lib/abstraction-tasks-data"
-import { ChevronDown, ChevronRight, Download, Eye, EyeOff, FileText, Layers, ListChecks, Pencil, Send, Upload, Clock, Bell, User } from "lucide-react"
+import { ChevronDown, CircleCheck, HelpCircle, Hourglass, Inbox, MessageSquare, PenLine, Download, Eye, EyeOff, FileText, Layers, ListChecks, Pencil, Send, Upload, Clock, Bell, User } from "lucide-react"
 
 // Abstraction management, modeled on the VTS app's abstraction management page. Doc sets group the
 // documents of one tenant lease. Tasks are the abstraction work on a single document. Opening a task
@@ -124,32 +124,41 @@ const muted = (text: string) => <span className="whitespace-nowrap text-sm text-
 
 // ─── Status summary ───────────────────────────────────────────────────────
 
-// The pipeline in the order a document set moves through it, each stage with its own color.
-const PIPELINE: { status: TaskStatus; bar: string; tile: string; tileOn: string }[] = [
-  { status: "submitted", bar: "bg-muted-foreground/40", tile: "border-muted-foreground/25 bg-muted-foreground/5", tileOn: "border-muted-foreground bg-muted-foreground/10 hover:border-muted-foreground hover:bg-muted-foreground/10" },
-  { status: "work_in_progress", bar: "bg-chart-1", tile: "border-chart-1/25 bg-chart-1/5", tileOn: "border-chart-1 bg-chart-1/10 hover:border-chart-1 hover:bg-chart-1/10" },
-  { status: OPEN_QUESTIONS, bar: "bg-warning", tile: "border-warning/25 bg-warning/5", tileOn: "border-warning bg-warning/10 hover:border-warning hover:bg-warning/10" },
-  { status: "response_to_abg", bar: "bg-chart-2", tile: "border-chart-2/25 bg-chart-2/5", tileOn: "border-chart-2 bg-chart-2/10 hover:border-chart-2 hover:bg-chart-2/10" },
-  { status: "approval_requested", bar: "bg-chart-3", tile: "border-chart-3/25 bg-chart-3/5", tileOn: "border-chart-3 bg-chart-3/10 hover:border-chart-3 hover:bg-chart-3/10" },
-  { status: "abstract_completed", bar: "bg-success", tile: "border-success/25 bg-success/5", tileOn: "border-success bg-success/10 hover:border-success hover:bg-success/10" },
+// The pipeline in the order a document set moves through it. Laid out like the Deals summary: one card of
+// cells, each with an icon, a label and a count. Click one to filter the table, click again to clear.
+const PIPELINE: { status: TaskStatus; icon: React.ElementType; tone: string; bar: string }[] = [
+  { status: "submitted", icon: Inbox, tone: "bg-muted-foreground/10 text-muted-foreground", bar: "bg-muted-foreground/40" },
+  { status: "work_in_progress", icon: PenLine, tone: "bg-chart-1/10 text-chart-1", bar: "bg-chart-1" },
+  { status: OPEN_QUESTIONS, icon: HelpCircle, tone: "bg-warning/10 text-warning-text", bar: "bg-warning" },
+  { status: "response_to_abg", icon: MessageSquare, tone: "bg-chart-2/10 text-chart-2", bar: "bg-chart-2" },
+  { status: "approval_requested", icon: Hourglass, tone: "bg-chart-3/10 text-chart-3", bar: "bg-chart-3" },
+  { status: "abstract_completed", icon: CircleCheck, tone: "bg-success/10 text-success-text", bar: "bg-success" },
+]
+
+// Segment widths follow the counts. Tailwind needs whole class names, so the share of the bar is rounded to
+// 1/40ths and looked up here instead of being set with an inline style.
+const GROW = [
+  "grow-0", "grow-1", "grow-2", "grow-3", "grow-4", "grow-5", "grow-6", "grow-7", "grow-8", "grow-9",
+  "grow-10", "grow-11", "grow-12", "grow-13", "grow-14", "grow-15", "grow-16", "grow-17", "grow-18", "grow-19",
+  "grow-20", "grow-21", "grow-22", "grow-23", "grow-24", "grow-25", "grow-26", "grow-27", "grow-28", "grow-29",
+  "grow-30", "grow-31", "grow-32", "grow-33", "grow-34", "grow-35", "grow-36", "grow-37", "grow-38", "grow-39", "grow-40",
 ]
 
 function PipelineSummary({ counts, selected, onSelect }: { counts: Record<TaskStatus, number>; selected: TaskStatus | null; onSelect: (s: TaskStatus | null) => void }) {
   const total = PIPELINE.reduce((sum, p) => sum + (counts[p.status] ?? 0), 0)
-  const done = counts.abstract_completed ?? 0
-  // Hovering a segment of the bar lights its tile, and hovering a tile lights its segment.
+  // Hovering a segment lights its cell, and hovering a cell lights its segment. The others fade.
   const [hovered, setHovered] = React.useState<TaskStatus | null>(null)
   return (
-    <section className={cn(cardBase, "flex min-w-0 flex-col gap-3")}>
-      <div className="flex items-center justify-between gap-3">
+    <div className={cn(cardBase, "flex flex-col overflow-hidden !p-0")}>
+      <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <h2 className="text-xl font-semibold text-foreground">Abstraction status</h2>
-        <span className="text-sm text-muted-foreground">{total ? Math.round((done / total) * 100) : 0}% completed</span>
+        <span className="text-sm text-muted-foreground">{total ? Math.round(((counts.abstract_completed ?? 0) / total) * 100) : 0}% completed</span>
       </div>
-      <div className="flex gap-1" aria-hidden="true">
+      <div className="flex gap-1 border-b border-border/60 px-4 py-3" aria-hidden="true">
         {PIPELINE.filter(p => counts[p.status]).map(p => (
           <span
             key={p.status}
-            className={cn("h-2 flex-1 cursor-pointer rounded-full transition-opacity", p.bar, hovered && hovered !== p.status && "opacity-40")}
+            className={cn("h-2 basis-0 cursor-pointer rounded-full transition-opacity", GROW[Math.max(1, Math.round(((counts[p.status] ?? 0) / total) * 40))], p.bar, ((hovered ?? selected) && (hovered ?? selected) !== p.status) && "opacity-40")}
             onMouseEnter={() => setHovered(p.status)}
             onMouseLeave={() => setHovered(null)}
             onClick={() => onSelect(selected === p.status ? null : p.status)}
@@ -157,40 +166,31 @@ function PipelineSummary({ counts, selected, onSelect }: { counts: Record<TaskSt
         ))}
         {total === 0 && <span className="h-2 flex-1 rounded-full bg-muted" />}
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-6">
-        {PIPELINE.map((p, i) => {
-          const count = counts[p.status] ?? 0
-          const pressed = selected === p.status
-          return (
-            <div key={p.status} className="relative flex">
-              <Button
-                variant="outline"
-                aria-pressed={pressed}
-                onClick={() => onSelect(pressed ? null : p.status)}
-                onMouseEnter={() => setHovered(p.status)}
-                onMouseLeave={() => setHovered(null)}
-                className={cn(
-                  "h-auto min-h-full w-full flex-col items-stretch gap-1 rounded-xl px-4 py-3 text-left whitespace-normal text-foreground",
-                  p.tile,
-                  count === 0 && "border-dashed opacity-60",
-                  (pressed || hovered === p.status) && p.tileOn,
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-base font-medium">{STATUS_LABEL[p.status]}</span>
-                  <span className="text-2xl font-semibold tabular-nums">{count}</span>
-                </span>
-              </Button>
-              {i < PIPELINE.length - 1 && (
-                <span className="pointer-events-none absolute -right-6 top-1/2 hidden w-6 -translate-y-1/2 justify-center text-muted-foreground lg:flex" aria-hidden="true">
-                  <ChevronRight className="h-4 w-4" />
-                </span>
-              )}
-            </div>
-          )
-        })}
+      <div className="grid grid-cols-2 divide-border/60 sm:grid-cols-3 lg:grid-cols-6 lg:divide-x [&>button]:border-b [&>button]:border-border/60 lg:[&>button]:border-b-0">
+      {PIPELINE.map(p => {
+        const count = counts[p.status] ?? 0
+        const on = selected === p.status
+        const Icon = p.icon
+        return (
+          <button
+            key={p.status}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onSelect(on ? null : p.status)}
+            onMouseEnter={() => setHovered(p.status)}
+            onMouseLeave={() => setHovered(null)}
+            className={cn("flex items-center gap-3 px-4 py-4 text-left transition-colors", (on || hovered === p.status) && "bg-muted/60")}
+          >
+            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", count > 0 ? p.tone : "bg-muted text-muted-foreground")}>
+              <Icon className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1 text-sm font-medium text-foreground">{STATUS_LABEL[p.status]}</span>
+            <span className="min-w-6 text-right text-2xl font-semibold leading-none tabular-nums text-foreground">{count}</span>
+          </button>
+        )
+      })}
       </div>
-    </section>
+    </div>
   )
 }
 

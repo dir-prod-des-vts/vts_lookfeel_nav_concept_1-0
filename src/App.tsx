@@ -25,7 +25,7 @@ import { AgentPrinciples } from "@/components/agent-principles"
 import { SitePlan } from "@/components/site-plan"
 import { hasSitePlan, sitePlanAvailability } from "@/lib/site-plan-data"
 import { StackingPlan, type StackingPlanSpaceRef, type StackingPlanHandle, type StackingPlanCommand } from "@/components/stacking-plan"
-import { SpacesPage, type Space as SpacesPageSpace } from "@/components/spaces-page"
+import { SpacesPage, SPACES, type Space as SpacesPageSpace } from "@/components/spaces-page"
 import { SpaceDetailPage, type SpaceRef, type SpaceStatus } from "@/components/space-detail-page"
 import { PageBreadcrumb } from "@/components/page-breadcrumb"
 import { LeasesPage, LEASES, type Lease } from "@/components/leases-page"
@@ -113,6 +113,7 @@ function SidePushMain({ children, fullPage }: { children: React.ReactNode; fullP
   const { sidePushOpen } = useChatPattern()
   return (
     <div
+      data-page-scroll=""
       className={cn(
         "transition-all duration-300 ease-in-out h-full pr-4 pb-4 pt-4 flex flex-col overflow-y-auto overflow-x-clip",
         fullPage ? "pl-4 md:px-6" : "pl-4",
@@ -512,12 +513,17 @@ const CRITICAL_DATES: CriticalDate[] = [
   { tenant: "JPMorgan Chase",      asset: "Willis Tower",           type: "Expansion Option Deadline",     space: "Floor 6",      sf: 55800,  date: "Jun 30, 2027", monthsOut: 11, category: "options"  },
 ]
 
-const VACANT_SPACES: VacantSpace[] = [
-  { space: "Suite 2100",  sf: 34200, daysVacant: 210 },
-  { space: "Suite 1800",  sf: 33000, daysVacant: 145 },
-  { space: "Suite 500",   sf: 43000, daysVacant: 62  },
-  { space: "Floors 9–10", sf: 88000, daysVacant: 30  },
-]
+/** Occupied and vacant area for some assets, and their largest vacant suites, from the leases and spaces lists. */
+function availabilityFor(assetNames: string[]) {
+  const names = new Set(assetNames)
+  const occupiedSf = LEASES.filter(l => names.has(l.asset) && l.leaseStatus === "In Place").reduce((t, l) => t + l.sf, 0)
+  const open = SPACES.filter(sp => names.has(sp.asset) && sp.status === "Available")
+  return {
+    occupiedSf,
+    vacantSf: open.reduce((t, sp) => t + sp.sf, 0),
+    vacantSpaces: [...open].sort((a, b) => b.sf - a.sf).slice(0, 4).map<VacantSpace>(sp => ({ space: sp.space, sf: sp.sf, daysVacant: sp.days })),
+  }
+}
 
 // Captured before React mounts so StrictMode double-mount doesn't read a cleaned URL
 const _initNavClosed = new URLSearchParams(
@@ -535,7 +541,7 @@ const pageKeyOf = (hash: string) => {
   return [path, ...["deal", "tenant", "budget", "edit", "agent", "form"].map(k => params.get(k) ?? "")].join("|")
 }
 function scrollMainTo(top: number) {
-  const main = document.querySelector("main")
+  const main = document.querySelector<HTMLElement>("[data-page-scroll]") ?? document.querySelector("main")
   if (!main) return
   let tries = 0
   // The new page may not be tall enough yet, so keep trying for a few frames.
@@ -546,6 +552,14 @@ function scrollMainTo(top: number) {
   requestAnimationFrame(step)
 }
 let lastPageKey = pageKeyOf(window.location.hash)
+// The pages visited so far. Landing on the page just before this one (a back button, breadcrumb or closing a detail)
+// is a "back": it returns to the saved scroll. Anything else is a new page and opens at the top.
+const pageStack: string[] = [lastPageKey]
+function enterPage(key: string): boolean {
+  if (pageStack.length > 1 && pageStack[pageStack.length - 2] === key) { pageStack.pop(); return true }
+  pageStack.push(key)
+  return false
+}
 
 export default function App() {
   const [navCollapsed, setNavCollapsed] = React.useState(_initNavClosed)
@@ -660,14 +674,14 @@ export default function App() {
       const nextPageKey = pageKeyOf(`#${base}`)
       if (nextPageKey !== lastPageKey) {
         lastPageKey = nextPageKey
-        scrollMainTo(0)
+        scrollMainTo(enterPage(nextPageKey) ? scrollByRoute[routeKey(`#${base}`)] ?? 0 : 0)
       }
     }
   }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
 
   React.useEffect(() => {
     const onScroll = (e: Event) => {
-      if ((e.target as HTMLElement | null)?.tagName === "MAIN") scrollByRoute[routeKey(window.location.hash)] = (e.target as HTMLElement).scrollTop
+      if ((e.target as HTMLElement | null)?.hasAttribute?.("data-page-scroll")) scrollByRoute[routeKey(window.location.hash)] = (e.target as HTMLElement).scrollTop
     }
     document.addEventListener("scroll", onScroll, true)
     return () => document.removeEventListener("scroll", onScroll, true)
@@ -678,6 +692,7 @@ export default function App() {
       if (programmaticNav.current) { programmaticNav.current = false; return }
       // Back, forward or a pasted link: return to where this page was left, or the top.
       lastPageKey = pageKeyOf(window.location.hash)
+      enterPage(lastPageKey)
       scrollMainTo(scrollByRoute[routeKey(window.location.hash)] ?? 0)
       const { page, asset, dealId, tenant, budget, edit, agentId, comp, nav, pvView, pvSort, pvDisplay, ovView, tab: hashTab, pane: hashPane, form: hashForm } = parseHash()
       if (nav === "collapsed") setNavCollapsed(true)
@@ -744,6 +759,7 @@ export default function App() {
   const selectedPortfolio = PORTFOLIOS.find(p => p.id === selectedAssetId)
   const selectedAsset = ASSETS.find(a => a.id === selectedAssetId)
   const sitePlanAvail = selectedAsset && hasSitePlan(selectedAsset.id) ? sitePlanAvailability(selectedAsset.id) : undefined
+  const assetAvail = availabilityFor(selectedAsset ? [selectedAsset.name] : ASSETS.map(a => a.name))
   const isMultiAsset = selectedAssetId === "all" || !!selectedPortfolio
 
   // Asset names currently in scope — used to scope asset filter options on list pages
@@ -987,10 +1003,8 @@ export default function App() {
         const cls = `${colSpan} rounded-2xl`
         switch (id) {
           case "availability":    {
-            const totalSf = 1368054 * visibleAssets.length
-            const occupiedSf = visibleAssets.reduce((s, a) => { const k = ASSET_KPIS[a.id]; return s + (k ? Math.round(1368054 * k.occupancy / 100) : 0) }, 0)
-            const vacantSf = totalSf - occupiedSf
-            return <AvailabilityOverview key={id} className={cls} occupiedSf={occupiedSf} vacantSf={vacantSf} vacantSpaces={VACANT_SPACES} deals={portfolioDeals} onViewStackingPlan={() => setCurrentPage("spaces")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available" }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
+            const avail = availabilityFor(visibleAssets.map(a => a.name))
+            return <AvailabilityOverview key={id} className={cls} occupiedSf={avail.occupiedSf} vacantSf={avail.vacantSf} vacantSpaces={avail.vacantSpaces} deals={portfolioDeals} onViewStackingPlan={() => setCurrentPage("spaces")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available" }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
           }
           case "financial":       return <FinancialPerformance key={id} className={cls} criticalDates={portfolioDates} deals={portfolioDeals} onViewReport={() => setCurrentPage("leases")} onNavigate={setCurrentPage} />
           case "leasing":         return <LeasingActivity key={id} className={cls} deals={portfolioDeals} onViewAll={() => setCurrentPage("deals")} onDealClick={(d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") }} />
@@ -1595,7 +1609,7 @@ export default function App() {
             const cls = stretched === 3 ? "md:col-span-3" : stretched === 2 ? "md:col-span-2" : ""
             switch (id) {
               case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean), dealCounts(selectedAsset ? new Set([selectedAsset.name]) : selectedPortfolio ? new Set(ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id)).map(a => a.name)) : undefined), openKpi)} className={cls} />
-              case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={sitePlanAvail ? sitePlanAvail.occupiedSf : 957638} vacantSf={sitePlanAvail ? sitePlanAvail.vacantSf : 410416} vacantSpaces={sitePlanAvail ? sitePlanAvail.vacantSpaces : VACANT_SPACES} planLabel={sitePlanAvail ? "View site plan" : undefined} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
+              case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={assetAvail.occupiedSf} vacantSf={assetAvail.vacantSf} vacantSpaces={assetAvail.vacantSpaces} planLabel={sitePlanAvail ? "View site plan" : undefined} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
               case "financial":       return <FinancialPerformance key={id} className={cls} criticalDates={overviewDates} deals={overviewDeals} onViewReport={() => setCurrentPage("leases")} onNavigate={setCurrentPage} />
               case "leasing":         return <LeasingActivity key={id} className={cls} deals={overviewDeals} onViewAll={() => setCurrentPage("deals")} onDealClick={(d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") }} />
               case "deal-actions":    return <DealActions key={id} deals={overviewDeals} className={cls} />
