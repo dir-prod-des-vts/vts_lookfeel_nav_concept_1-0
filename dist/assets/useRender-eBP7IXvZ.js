@@ -1,0 +1,1 @@
+import{g as e}from"./button-Bie5E2HI.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
