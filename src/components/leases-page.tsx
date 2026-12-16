@@ -254,7 +254,7 @@ const FILTER_DEFS = [
   { key: "leaseStatus", label: "Lease status", options: (["In Place", "Committed", "Subleased", "Expired"] as Lease["leaseStatus"][]).map(v => ({ label: v, value: v })) },
   { key: "type",        label: "Asset type",   options: (["Direct", "Sublease"] as Lease["type"][]).map(v => ({ label: v, value: v })) },
   { key: "asset",       label: "Asset",        options: UNIQUE_ASSETS.map(v => ({ label: v, value: v })) },
-  { key: "expiry",      label: "Expiry",       options: [{ label: "Within 12 months", value: "12" }] },
+  { key: "expiry",      label: "Expiry",       options: [{ label: "Within 6 months", value: "6" }, { label: "Within 12 months", value: "12" }, { label: "Within 18 months", value: "18" }] },
 ]
 
 // ── Main component ────────────────────────────────────────────────────────────
