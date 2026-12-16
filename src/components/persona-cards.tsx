@@ -230,15 +230,15 @@ export function ApprovalsCard({ deals, nav, className }: PersonaCardProps) {
     .map(d => ({ d, approval: dealMeta(d).approval }))
     .filter(x => x.approval === "Your approval" || x.approval === "In approval")
     .sort((a, b) => (a.approval === "Your approval" ? 0 : 1) - (b.approval === "Your approval" ? 0 : 1) || daysSince(b.d.lastUpdated) - daysSince(a.d.lastUpdated)), [deals])
-  const [scope, setScope] = React.useState("all")
+  const [scope, setScope] = React.useState("mine")
   const mine = pending.filter(x => x.approval === "Your approval")
-  const others = pending.length - mine.length
-  const rows = scope === "mine" ? mine : scope === "others" ? pending.filter(x => x.approval !== "Your approval") : pending
+  const others = pending.filter(x => x.approval !== "Your approval")
+  const rows = scope === "mine" ? mine : others
   const list = useShown(rows)
   return (
-    <ActionCard className={className} scroll={list.scroll} eyebrow="Needs your approval" title="Approvals" action="View approvals" onAction={() => nav.open("deals", { approval: ["Your approval", "In approval"] })}
+    <ActionCard className={className} scroll={list.scroll} eyebrow="Needs your approval" title="Approvals" action="View approvals" onAction={() => nav.open("deals", { approval: [scope === "mine" ? "Your approval" : "In approval"] })}
       stats={[]}
-      tabs={<Tabs value={scope} onChange={setScope} items={[{ label: "All", value: "all", count: pending.length }, { label: "Your approval", value: "mine", count: mine.length }, { label: "In approval", value: "others", count: others }]} />}>
+      tabs={<Tabs value={scope} onChange={setScope} items={[{ label: "Your approval", value: "mine", count: mine.length }, { label: "In approval", value: "others", count: others.length }]} />}>
       <DataTable rows={list.shown} sort="approval" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty="No deals are waiting on approval."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
@@ -412,7 +412,9 @@ export function EncumbrancesCard({ deals, assetNames, nav, className }: PersonaC
     .map(l => {
       const rights = l.options.filter(o => RIGHTS.includes(o))
       const blocked = open.find(d => d.asset === l.asset && (sig(d.space) === sig(l.suite) || (d.floor && l.floor && d.floor === l.floor)))
-      return { l, rights, blocked }
+      // The deal whose encumbrances tab explains the right: the one it blocks, else a deal with the same tenant at the asset.
+      const deal = blocked ?? deals.find(d => d.asset === l.asset && d.tenant === l.tenant)
+      return { l, rights, blocked, deal }
     })
     .sort((a, b) => (b.blocked ? 1 : 0) - (a.blocked ? 1 : 0) || b.rights.length - a.rights.length || a.l.remaining - b.l.remaining), [assetNames, open])
   const [scope, setScope] = React.useState("all")
@@ -425,7 +427,7 @@ export function EncumbrancesCard({ deals, assetNames, nav, className }: PersonaC
     <ActionCard className={className} scroll={list.scroll} eyebrow="Options and rights" title="Encumbrances to clear" action="View options and rights" onAction={() => nav.open("options-rights")}
       stats={[]}
       tabs={<Tabs value={scope} onChange={setScope} items={[{ label: "All", value: "all", count: held.length }, { label: "Blocking", value: "blocking", count: blocking }, { label: "Notice", value: "notice", count: notice.length }]} />}>
-      <DataTable rows={list.shown} sort="status" rowKey={h => h.l.id} entity="Lease" label={h => h.l.tenant} onRow={h => (h.blocked ? nav.deal(h.blocked, "encumbrances") : nav.lease(h.l))} empty="No rights need clearing."
+      <DataTable rows={list.shown} sort="status" rowKey={h => h.l.id} entity="Lease" label={h => h.l.tenant} onRow={h => (h.deal ? nav.deal(h.deal, "encumbrances") : nav.lease(h.l))} empty="No rights need clearing."
         cols={[
           { key: "tenant", label: "Tenant", value: h => h.l.tenant, cell: h => <TenantCell name={h.l.tenant} /> },
           { key: "where", label: showAsset ? "Asset" : "Suite", value: h => (showAsset ? h.l.asset : h.l.suite), cell: h => (showAsset ? h.l.asset : h.l.suite) },

@@ -1,13 +1,14 @@
 import * as React from "react"
 import { AiActionButton } from "@/components/ai-action-button"
 import { Spinner } from "@/components/ui/spinner"
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { toast } from "sonner"
 import { createPortal } from "react-dom"
 import { cn, cardBase } from "@/lib/utils"
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { DocUploadDialog } from "@/components/doc-upload-dialog"
+import { TenantCoordinationTab, StartTenantCoordinationDialog, type CoordinationProject } from "@/components/tenant-coordination"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
@@ -38,6 +39,7 @@ import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AGENTS } from "@/components/agents-page"
 import { DEALS, type Deal } from "@/components/deals-page"
+import { LEASES } from "@/components/leases-page"
 import { TENANT_LOGO } from "@/components/tenant-avatar"
 import { TENANT_DOMAIN } from "@/lib/tenant-data"
 import { KpiBar } from "@/components/kpi-bar"
@@ -1429,6 +1431,29 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
 
 // ─── Encumbrances tab ─────────────────────────────────────────────────────────
 
+const RIGHT_TYPES = ["ROFO", "ROFR", "Expansion Option", "Termination Option", "Contraction Option"]
+const digits = (v: string) => v.replace(/\D/g, "")
+
+/** Rights that affect a deal: the hand-written ones, else the rights held in leases on its space or floor, or by the same tenant at the asset. */
+function dealEncumbrances(deal: Deal): EncumbranceItem[] {
+  const fixed = DEAL_ENCUMBRANCES[deal.id]
+  if (fixed) return fixed
+  const items: EncumbranceItem[] = []
+  LEASES.filter(l => l.asset === deal.asset && l.leaseStatus === "In Place" && l.options.some(o => RIGHT_TYPES.includes(o))
+    && ((digits(l.suite) && digits(l.suite) === digits(deal.space)) || (l.floor && l.floor === deal.floor) || l.tenant === deal.tenant))
+    .forEach(l => l.options.filter(o => RIGHT_TYPES.includes(o)).forEach(o => items.push({
+      optionType: o,
+      holder: l.tenant,
+      suite: l.suite ? (/^\d/.test(l.suite) ? `Suite ${l.suite}` : l.suite) : l.floor,
+      floor: l.floor,
+      sf: l.sf,
+      priority: items.length + 1,
+      expiry: new Date(l.lxd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      notes: `Held under the in-place lease for ${l.tenant}.`,
+    })))
+  return items
+}
+
 type EncumbranceItem = {
   optionType: string
   holder: string
@@ -1482,7 +1507,7 @@ const REC_ACTION: Record<string, string> = {
 }
 
 function EncumbrancesTab({ deal }: { deal: Deal }) {
-  return <EncumbranceClearing dealId={deal.id} items={DEAL_ENCUMBRANCES[deal.id] ?? []} />
+  return <EncumbranceClearing dealId={deal.id} items={dealEncumbrances(deal)} />
 }
 
 // ─── Documents tab ────────────────────────────────────────────────────────────
@@ -1859,7 +1884,8 @@ function getStageFeeds(stage: StageValue): FeedEntry[] {
 }
 
 export function getEncumbranceCount(dealId: string): number {
-  return (DEAL_ENCUMBRANCES[dealId] ?? []).length
+  const deal = DEALS.find(d => d.id === dealId)
+  return deal ? dealEncumbrances(deal).length : (DEAL_ENCUMBRANCES[dealId] ?? []).length
 }
 
 // Encumbrances that affect a specific space (keyed by space ID from spaces-page)
@@ -3090,15 +3116,19 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
     onFullScreenChange?.(fullScreen)
     return () => onFullScreenChange?.(false)
   }, [fullScreen, onFullScreenChange])
+  // Tenant coordination starts from the deal at any stage and adds its own tab.
+  const [coordination, setCoordination] = React.useState<CoordinationProject | null>(null)
+  const [startOpen, setStartOpen] = React.useState(false)
   const [stage, setStage]           = React.useState<StageValue>(deal.stage as StageValue)
   const [internalStatus, setInternalStatus] = React.useState<DealStatus>(deal.status as DealStatus)
   const status    = statusProp ?? internalStatus
   const _setStatus = onStatusChange ?? setInternalStatus; void _setStatus
   const [tabState, setTabState]    = React.useState<string | null>(null)
-  const [rightTabState, setRightTabState] = React.useState(initialTab === "tasks" ? "tasks" : "updates")
+  const [rightTabState, setRightTabState] = React.useState(initialTab === "tasks" || initialTab === "encumbrances" ? initialTab : "updates")
   // Deals at Proposal or later open on Proposals, and on Approval while an approval is pending or approved.
   const defaultTab = approval && (approval.status === "pending" || approval.status === "approved") ? "approval" : ALL_STAGES.indexOf(stage) >= 2 ? "proposals" : "info"
-  const tab = tabProp === "encumbrances" ? defaultTab : (tabProp ?? tabState ?? defaultTab)
+  const requestedTab = tabProp === "encumbrances" ? defaultTab : (tabProp ?? tabState ?? defaultTab)
+  const tab = requestedTab
   const rightTab = rightTabProp ?? (tabProp === "encumbrances" ? "encumbrances" : rightTabState)
   const setTab = (v: string) => { setTabState(v); onTabChange?.(v) }
   const setRightTab = (v: string) => { setRightTabState(v); onRightTabChange?.(v) }
@@ -3108,6 +3138,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   const [fresh, setFresh] = React.useState<Set<number>>(new Set())
   // Updates made in this session, newest first.
   const [liveFeed, setLiveFeed] = React.useState<FeedEntry[]>([])
+
   const log = (entry: Omit<FeedEntry, "timestamp" | "initials" | "name"> & { initials?: string; name?: string }) =>
     setLiveFeed(prev => [{ initials: "ME", name: "You", ...entry, timestamp: "Just now" }, ...prev])
 
@@ -3226,7 +3257,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
             deal={deal}
             round={details}
             approval={approval}
-            rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
+            rights={dealEncumbrances(deal).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
             tasks={(STAGE_TASKS[stage] ?? []).map(t => ({ label: t.label, done: Boolean(doneMap[t.id]) }))}
             onEdit={() => openForm(`proposal-edit:${encodeURIComponent(details.label)}`)}
           />
@@ -3240,6 +3271,17 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         onSave={values => setDeal(prev => valuesToDeal(values, prev.id, prev))}
       />
 
+
+      <StartTenantCoordinationDialog
+        open={startOpen}
+        onOpenChange={setStartOpen}
+        onStart={project => {
+          setCoordination(project)
+          setTab("tenant-coordination")
+          log({ kind: "update", message: `Started tenant coordination with the ${project.setting.toLowerCase()} setting.` })
+          toast.success("Tenant coordination started", { description: `${project.setting} for ${deal.tenant}.` })
+        }}
+      />
 
       {/* Financial KPI bar */}
       <FinancialBar deal={deal} stageIdx={stageIdx} onShowTasks={() => setRightTab("tasks")} />
@@ -3262,6 +3304,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                   { value: "info",         label: "Info" },
                   { value: "proposals",    label: "Proposals" },
                   ...(approval ? [{ value: "approval", label: "Approval" }] : []),
+                  { value: "tenant-coordination", label: "Tenant coordination" },
                 ].map(({ value, label }) => (
                   <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
                 ))}
@@ -3270,6 +3313,30 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
               </div>
               <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} /></TabsContent>
               <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} /></TabsContent>
+              <TabsContent value="tenant-coordination">
+                {coordination ? (
+                  <TenantCoordinationTab
+                    project={coordination}
+                    onChange={setCoordination}
+                    onLog={message => log({ kind: "update", message })}
+                    onComplete={() => {
+                      setCoordination(null)
+                      log({ kind: "update", message: "Completed tenant coordination." })
+                      toast.success("Tenant coordination completed")
+                    }}
+                  />
+                ) : (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>No tenant coordination yet</EmptyTitle>
+                      <EmptyDescription>Track buildout milestones against the rent commencement date once the lease is moving.</EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <Button onClick={() => setStartOpen(true)}><Plus />Start tenant coordination</Button>
+                    </EmptyContent>
+                  </Empty>
+                )}
+              </TabsContent>
               {approval && (
                 <TabsContent value="approval">
                   <ApprovalTab
@@ -3277,7 +3344,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                     approval={approval}
                     onChange={next => { setApproval(next); if (next === null) setTab("info") }}
                     highlights={highlights}
-                    rights={(DEAL_ENCUMBRANCES[deal.id] ?? []).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
+                    rights={dealEncumbrances(deal).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
                     proposalSlot={latest
                       ? <ProposalCard round={latest} sf={deal.sf} measure="psf-yr" onCashflow={() => openCashflow(rounds, rounds.length - 1)} onDetails={() => setDetails(latest)} />
                       : <p className="text-sm text-muted-foreground">No proposal yet.</p>}
@@ -3314,7 +3381,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                     {[
                       { value: "updates",   label: "Updates" },
                       { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !doneMap[t.id]).length || undefined, badgeCls: "bg-primary text-primary-foreground" },
-                      { value: "encumbrances", label: "Encumbrances", badge: DEAL_ENCUMBRANCES[deal.id]?.length, badgeCls: "bg-destructive text-primary-foreground" },
+                      { value: "encumbrances", label: "Encumbrances", badge: dealEncumbrances(deal).length || undefined, badgeCls: "bg-destructive text-primary-foreground" },
                       { value: "documents", label: "Docs" },
                       { value: "reminders", label: "Reminders" },
                     ].map(({ value, label, badge, badgeCls }) => (
