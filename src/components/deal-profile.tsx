@@ -7,6 +7,7 @@ import { createPortal } from "react-dom"
 import { cn, cardBase } from "@/lib/utils"
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
+import { DocUploadDialog } from "@/components/doc-upload-dialog"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
@@ -22,7 +23,7 @@ import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
-  ChevronDown, Check, FileText, Download,
+  ChevronDown, Check, FileText, Download, Upload,
   Building2, User, MapPin, Ruler, Tag, Calendar,
   CheckCircle2, Clock, AlertTriangle, HeartPulse, Zap, Dot,
   LayoutGrid, Table2, ArrowUpDown, Eye, GripVertical,
@@ -1496,13 +1497,32 @@ function DocumentsTab({ stage }: { stage: StageValue }) {
 
 /** Documents grouped by type, as shown in the Docs tab of the deal and lease profiles. */
 export function DocumentList({ docs }: { docs: DocItem[] }) {
-  const byType = docs.reduce<Record<string, DocItem[]>>((acc, d) => {
+  const [added, setAdded] = React.useState<DocItem[]>([])
+  const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [dropped, setDropped] = React.useState<File[]>([])
+  const [dragging, setDragging] = React.useState(false)
+  const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  const byType = [...added, ...docs].reduce<Record<string, DocItem[]>>((acc, d) => {
     ;(acc[d.type] = acc[d.type] ?? []).push(d)
     return acc
   }, {})
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className={cn("flex flex-col gap-4 rounded-lg", dragging && "ring-2 ring-primary/40")}
+      onDragOver={e => { e.preventDefault(); setDragging(true) }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={e => { e.preventDefault(); setDragging(false); setDropped(Array.from(e.dataTransfer.files)); setDialogOpen(true) }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{added.length + docs.length} documents</p>
+        <Button variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => { setDropped([]); setDialogOpen(true) }}>
+          <Upload className="h-3.5 w-3.5" />
+          Upload
+        </Button>
+      </div>
+      <DocUploadDialog open={dialogOpen} onOpenChange={setDialogOpen} initialFiles={dropped}
+        onUpload={list => setAdded(prev => [...list.map(d => ({ ...d, date })), ...prev])} />
       {Object.entries(byType).map(([type, items]) => (
         <div key={type}>
           <p className="text-xs font-semibold text-muted-foreground mb-2">{type}</p>
