@@ -8,6 +8,7 @@ import {
   BellRing,
   Calculator,
   ClipboardCheck,
+  NotebookText,
   FileText,
   Handshake,
   Layers,
@@ -51,6 +52,8 @@ interface Asset {
   name: string
   address: string
 }
+
+import { DOCS_ONLY } from "@/lib/docs-only"
 
 const ICON = "size-4"
 
@@ -257,6 +260,10 @@ export function AppFrame({
           ...base.slice(1),
         ]
       : base
+    if (DOCS_ONLY) {
+      const vault = NAV.find(item => item.id === "doc-vault")!
+      return { items: [{ ...vault, items: undefined }, { id: "abstraction", label: "Abstraction management", icon: <NotebookText className={ICON} />, href: "#/nav/abstraction" }], footer: [] }
+    }
     return {
       items: [...items, ASK_VTS, ...(hideAgentsPage ? [] : [VTS_AGENTS])],
       footer: FOOTER,

@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useChatPattern, type TransferMessage, type ChatCommand } from "@/contexts/chat-pattern"
 import { ChatPopoverContent } from "@/components/chat-popover"
 import { setAddDealOpen } from "@/lib/add-deal"
+import { DOCS_ONLY } from "@/lib/docs-only"
 import { PageHeader } from "@/components/blocks/page-header"
 
 interface BuildingHeaderProps {
@@ -112,9 +113,11 @@ function BuildingHeader({ image, name, pageName, address, city, badges, actions,
               <Search className="h-3.5 w-3.5" />
             </Button>
           </ButtonGroup>
-          <Button variant="highlight" size="icon-xl" shape="pill" aria-label="Add deal" className="ms-4" onClick={() => setAddDealOpen(true)}>
-            <Plus />
-          </Button>
+          {!DOCS_ONLY && (
+            <Button variant="highlight" size="icon-xl" shape="pill" aria-label="Add deal" className="ms-4" onClick={() => setAddDealOpen(true)}>
+              <Plus />
+            </Button>
+          )}
         </div>
       </div>
     </div>

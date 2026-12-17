@@ -315,7 +315,7 @@ export function RollingLeasesCard({ deals, assetNames, nav, className }: Persona
           { key: "tenant", label: "Tenant", value: l => l.tenant, cell: l => <TenantCell name={l.tenant} /> },
           { key: "where", label: showAsset ? "Asset" : "Suite", value: l => (showAsset ? l.asset : l.suite), cell: l => (showAsset ? l.asset : l.suite) },
           { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Pill tone={l.remaining <= 6 ? "urgent" : l.remaining <= 12 ? "soon" : "info"}>{l.remaining} mo</Pill> },
-          { key: "deal", label: "Deal", value: l => dealFor.get(`${l.tenant}|${l.asset}`)?.stage ?? "~", cell: l => { const deal = dealFor.get(`${l.tenant}|${l.asset}`); return deal ? <Badge variant="secondary">{deal.stage}</Badge> : <Badge variant="outline">No deal</Badge> } },
+          { key: "deal", label: "Renewing", value: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? 1 : 0), cell: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? <Badge variant="secondary">Yes</Badge> : <Badge variant="outline">No</Badge>) },
         ]} />
     </ActionCard>
   )

@@ -63,6 +63,7 @@ import { PlanningPage } from "@/components/planning-page"
 import { DealTasksPage } from "@/components/deal-tasks-page"
 import { DocVaultPage } from "@/components/doc-vault-page"
 import { AbstractionPage } from "@/components/abstraction-page"
+import { DOCS_ONLY, DOCS_ONLY_PAGES } from "@/lib/docs-only"
 import { AbstractPage } from "@/components/abstract-page"
 import { leaseForTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
@@ -609,7 +610,7 @@ export default function App() {
   }
 
   const programmaticNav = React.useRef(false)
-  const [currentPage, setCurrentPage] = React.useState(() => parseHash().page)
+  const [currentPage, setCurrentPage] = React.useState(() => (DOCS_ONLY && !DOCS_ONLY_PAGES.includes(parseHash().page) ? "doc-vault" : parseHash().page))
   const [selectedAssetId, setSelectedAssetId] = React.useState(() => parseHash().asset)
   // A KPI click opens the page that explains the number, with the filters that reproduce it.
   const [kpiView, setKpiView] = React.useState<{ page: string; filters: Record<string, string[]> } | null>(null)
@@ -696,6 +697,7 @@ export default function App() {
     else if (currentPage === "budgets" && selectedBudget) params.push(`budget=${selectedBudget.id}`, ...(editingBudget ? ["edit=1"] : []))
     if (currentPage === "ai" && agentView === "grid") params.push("view=grid")
     params.push(navCollapsed ? "nav=collapsed" : "nav=expanded")
+    if (DOCS_ONLY) params.push("mode=docs")
     const isPortfolioPage = currentPage === "dashboard" && (selectedAssetId === "all" || PORTFOLIOS.some(p => p.id === selectedAssetId))
     if (isPortfolioPage) {
       params.push(`pvSort=${portfolioCardSort}`)
