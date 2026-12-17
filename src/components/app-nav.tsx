@@ -7,13 +7,17 @@ import {
   Archive,
   BellRing,
   Calculator,
+  CalendarCheck,
   ClipboardCheck,
   NotebookText,
   FileText,
+  Grid2x2,
   Handshake,
+  KeyRound,
   Layers,
   LayoutGrid,
   ListChecks,
+  ListTodo,
   Scale,
   Settings2,
   Sparkle,
@@ -33,6 +37,7 @@ import { AppShell as DsAppShell } from "@/components/layouts/app-shell"
 import { hasSitePlan } from "@/lib/site-plan-data"
 import { LogoMenuContent } from "@/components/logo-menu-content"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   SidebarGroup,
   SidebarMenu,
@@ -65,7 +70,7 @@ const NAV: AppNavItem[] = [
     label: "Stacking plan",
     icon: <Layers className={ICON} />,
     href: "#/nav/stacking",
-    items: [{ id: "spaces", label: "Spaces", href: "#/nav/spaces" }],
+    items: [{ id: "spaces", label: "Spaces", icon: <Grid2x2 className={ICON} />, href: "#/nav/spaces" }],
   },
   {
     id: "deals",
@@ -73,8 +78,8 @@ const NAV: AppNavItem[] = [
     icon: <Handshake className={ICON} />,
     href: "#/nav/deals",
     items: [
-      { id: "deal-tasks", label: "Deal tasks", href: "#/nav/deal-tasks" },
-      { id: "tenant-coord", label: "Tenant coordination", href: "#/nav/tenant-coord" },
+      { id: "deal-tasks", label: "Deal tasks", icon: <ListTodo className={ICON} />, href: "#/nav/deal-tasks" },
+      { id: "tenant-coord", label: "Tenant coordination", icon: <CalendarCheck className={ICON} />, href: "#/nav/tenant-coord" },
     ],
   },
   {
@@ -83,7 +88,7 @@ const NAV: AppNavItem[] = [
     icon: <FileText className={ICON} />,
     href: "#/nav/leases",
     items: [
-      { id: "options-rights", label: "Options & rights", href: "#/nav/options-rights" },
+      { id: "options-rights", label: "Options & rights", icon: <KeyRound className={ICON} />, href: "#/nav/options-rights" },
     ],
   },
   { id: "tenants", label: "Tenants", icon: <Users className={ICON} />, href: "#/nav/tenants" },
@@ -96,7 +101,7 @@ const NAV: AppNavItem[] = [
     label: "Doc vault",
     icon: <Archive className={ICON} />,
     href: "#/nav/doc-vault",
-    items: [{ id: "abstraction", label: "Abstraction", href: "#/nav/abstraction" }],
+    items: [{ id: "abstraction", label: "Abstraction", icon: <NotebookText className={ICON} />, href: "#/nav/abstraction" }],
   },
 ]
 
@@ -166,8 +171,11 @@ function PrototypeSettingsMenu({
   onToggleDark,
   onNavigate,
   align,
+  tooltip,
 }: {
   trigger: React.ReactElement
+  /** Name shown on hover, for triggers that have no visible label. */
+  tooltip?: string
   isDark: boolean
   onToggleDark: () => void
   onNavigate: (id: string) => void
@@ -176,7 +184,14 @@ function PrototypeSettingsMenu({
   const [open, setOpen] = React.useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={trigger} />
+      {tooltip ? (
+        <Tooltip>
+          <TooltipTrigger render={<PopoverTrigger render={trigger} />} />
+          <TooltipContent side="right" align="center" hidden={open}>{tooltip}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <PopoverTrigger render={trigger} />
+      )}
       <PopoverContent side="right" align={align} className="w-64 overflow-hidden p-0">
         <LogoMenuContent
           isDark={isDark}
@@ -233,6 +248,10 @@ export function AppFrame({
 }: AppFrameProps) {
   // The design system renders links through the provider. Nav links carry a `#/nav/<id>` marker
   // that the app routes by id, so the prototype's own page state stays in charge.
+  // Keep the link component's identity stable. A new component type on every render would remount
+  // each link, and a remount closes any tooltip that is trying to open on it.
+  const navItemClickRef = React.useRef(onNavItemClick)
+  navItemClickRef.current = onNavItemClick
   const NavLink = React.useCallback(
     ({ href, onClick, ...props }: VtsLinkProps) => (
       <a
@@ -242,12 +261,12 @@ export function AppFrame({
           onClick?.(event)
           if (href.startsWith(NAV_HREF) && !event.metaKey && !event.ctrlKey) {
             event.preventDefault()
-            onNavItemClick(href.slice(NAV_HREF.length))
+            navItemClickRef.current(href.slice(NAV_HREF.length))
           }
         }}
       />
     ),
-    [onNavItemClick],
+    [],
   )
 
   const isPortfolioOrAll = selectedAssetId === "all" || portfolios.some((p) => p.id === selectedAssetId)
@@ -302,6 +321,7 @@ export function AppFrame({
             onToggleDark={onToggleDark}
             onNavigate={onNavItemClick}
             align="start"
+            tooltip="Prototype settings"
             trigger={
               <button
                 type="button"

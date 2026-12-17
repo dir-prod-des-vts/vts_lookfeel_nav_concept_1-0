@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/layouts/app-shell.tsx). Edit only to fix imports. Modified: nav logo centered and larger, no solid page background so the body gradient shows (variant requests for the design system), 24px gap between logo and asset selector, renderLogo prop to wrap the logo.
+// Synced from reimagined @ 149b3d52 (design-system/src/layouts/app-shell.tsx). Edit only to fix imports. Modified: nav logo centered and larger, no solid page background so the body gradient shows (variant requests for the design system), 24px gap between logo and asset selector, renderLogo prop to wrap the logo, tooltip on the nav toggle.
 import { type TrackingId } from "@/components/analytics/interaction-tracking";
 import { Logo, LogoMark } from "@/components/foundations/logo";
 import { defineMessages, useMessages } from "@/components/foundations/vts-provider";
@@ -6,6 +6,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { useDirection } from "@/components/ui/direction";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sidebar, SidebarHeader, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { ChevronLeftIcon, MenuIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -14,6 +15,8 @@ import type { ReactNode } from "react";
 const MESSAGES = defineMessages("app_shell", {
   aside: "Side panel",
   toggle_nav: "Navigation",
+  collapse_nav: "Collapse navigation",
+  expand_nav: "Expand navigation",
   open_nav: "Open navigation",
 });
 
@@ -157,17 +160,26 @@ function NavToggle() {
   if (isMobile) return null;
 
   return (
-    <button
-      type="button"
-      aria-label={m("toggle_nav")}
-      aria-expanded={open}
-      className="bg-sidebar text-sidebar-foreground ring-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-sidebar-ring absolute -end-1 top-7 z-20 flex size-6 items-center justify-center rounded-full border border-transparent bg-clip-padding ring-1 outline-none focus-visible:ring-2"
-      onClick={toggleSidebar}
-    >
-      <ChevronLeftIcon
-        className={open ? "size-3.5 rtl:rotate-180" : "size-3.5 rotate-180 rtl:rotate-0"}
-      />
-    </button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={m("toggle_nav")}
+            aria-expanded={open}
+            className="bg-sidebar text-sidebar-foreground ring-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-sidebar-ring absolute -end-1 top-7 z-20 flex size-6 items-center justify-center rounded-full border border-transparent bg-clip-padding ring-1 outline-none focus-visible:ring-2"
+            onClick={toggleSidebar}
+          />
+        }
+      >
+        <ChevronLeftIcon
+          className={open ? "size-3.5 rtl:rotate-180" : "size-3.5 rotate-180 rtl:rotate-0"}
+        />
+      </TooltipTrigger>
+      <TooltipContent side="right" align="center">
+        {open ? m("collapse_nav") : m("expand_nav")}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
