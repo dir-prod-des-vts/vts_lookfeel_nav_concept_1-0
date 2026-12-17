@@ -17,7 +17,7 @@ import {
   allFields, buildAbstract, docPages, fmtDate, isAbstracted,
   type AbstractField, type Citation, type ViewerDoc,
 } from "@/lib/abstract-data"
-import { ArrowUp, Eye, ChevronDown, Clock, Download, FileText, PanelRightClose, PanelRightOpen, Search, Sparkle } from "lucide-react"
+import { ArrowUp, AudioLines, Eye, Mic, Plus, ChevronDown, Clock, Download, FileText, PanelRightClose, Search, Sparkle, X } from "lucide-react"
 
 // Document viewer, modeled on the VTS app's document viewer modal: a navigation panel on the left
 // (the abstract for abstracted documents, text search for the rest), the document in the middle and
@@ -110,37 +110,36 @@ function ChatPanel({ lease, doc, abstracted, fields, pages, onCite, onCollapse }
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2.5">
-        <div className="flex items-center gap-1.5">
-          <Sparkle className="h-3.5 w-3.5 text-primary" />
+    <div className="flex h-full min-h-0 flex-col bg-card/70">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5">
+        <div className="flex items-center gap-2">
+          <Sparkle className="h-4 w-4 text-primary" />
           <span className="text-sm font-semibold text-foreground">Ask VTS</span>
         </div>
         <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Collapse chat" onClick={onCollapse}>
-          <PanelRightClose className="h-3.5 w-3.5" />
+          <PanelRightClose className="h-4 w-4" />
         </Button>
       </div>
 
       {messages.length === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-4">
-          <p className="mb-1 text-xs font-semibold text-foreground">Ask about {catLabel(doc.category)}</p>
-          <p className="mb-1 text-xs text-muted-foreground">
-            {abstracted ? "Answers come from the verified abstract and cite the page they were read from." : "This document is not abstracted. Answers come from the document text."}
-          </p>
-          {suggestions.map(s => (
-            <button key={s} onClick={() => send(s)}
-              className="w-full rounded-md border border-primary bg-transparent px-3 py-2 text-left text-xs leading-snug text-primary transition-colors hover:bg-primary/10">
-              {s}
-            </button>
-          ))}
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 pb-4">
+          <p className="text-center text-lg font-semibold text-foreground">Ask about {catLabel(doc.category)}</p>
+          <div className="flex w-full flex-col gap-2">
+            {suggestions.map(sg => (
+              <button key={sg} onClick={() => send(sg)}
+                className="w-full rounded-md border border-primary bg-transparent px-3 py-2 text-left text-xs leading-snug text-primary transition-colors hover:bg-primary/10">
+                {sg}
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
           {messages.map(msg => {
             const isUser = msg.role === "user"
             return (
               <div key={msg.id} className={cn("flex", isUser && "justify-end")}>
-                <div className={cn("max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed", isUser ? "bg-primary/10 text-foreground" : "bg-muted/50 text-foreground")}>
+                <div className={cn("max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed", isUser ? "bg-primary/10 text-foreground" : "bg-muted/50 text-foreground")}>
                   {msg.content.split("\n").map((line, i) => <p key={i} className={i > 0 ? "mt-1" : ""}>{renderBold(line)}</p>)}
                   {msg.cites && msg.cites.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
@@ -157,19 +156,45 @@ function ChatPanel({ lease, doc, abstracted, fields, pages, onCite, onCollapse }
         </div>
       )}
 
-      <div className="shrink-0 border-t border-border px-3 py-2.5">
-        <div className="flex items-end gap-2">
-          <Textarea
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input) } }}
-            placeholder={messages.length === 0 ? "Ask about this document…" : "Follow up…"}
-            className="min-h-0 flex-1 resize-none border-none bg-transparent p-0 text-xs shadow-none focus-visible:ring-0"
-            rows={1}
-          />
-          <Button size="icon" className="h-6 w-6 shrink-0" disabled={!input.trim()} onClick={() => send(input)} aria-label="Send">
-            <ArrowUp className="h-3 w-3" />
+      {messages.length > 0 && messages[messages.length - 1].role === "assistant" && messages[messages.length - 1].content !== "Thinking…" && (
+        <div className="flex shrink-0 flex-col gap-1.5 px-4 pb-3">
+          {suggestions.filter(sg => !messages.some(m => m.role === "user" && m.content === sg)).slice(0, 3).map(sg => (
+            <button key={sg} onClick={() => send(sg)}
+              className="w-full rounded-md border border-primary bg-transparent px-3 py-2 text-left text-xs leading-snug text-primary transition-colors hover:bg-primary/10">
+              {sg}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="shrink-0 border-t border-border px-4 py-3">
+        <Textarea
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input) } }}
+          placeholder={messages.length === 0 ? "Ask about this document…" : "Ask a follow-up…"}
+          className="min-h-0 w-full resize-none border-none bg-transparent p-0 text-sm shadow-none focus-visible:ring-0"
+          rows={1}
+        />
+        <div className="mt-2 flex items-center justify-between">
+          <Button variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-muted-foreground">
+            <Plus className="h-3.5 w-3.5" />
+            Add
           </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="Dictate">
+              <Mic className="h-3.5 w-3.5" />
+            </Button>
+            {input.trim() ? (
+              <Button size="icon" className="h-7 w-7" onClick={() => send(input)} aria-label="Send">
+                <ArrowUp className="h-3.5 w-3.5" />
+              </Button>
+            ) : (
+              <Button size="icon" className="h-7 w-7" aria-label="Voice">
+                <AudioLines className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -379,8 +404,8 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none" showCloseButton>
-        <DialogHeader className="flex shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3 pr-12">
+      <DialogContent className="flex h-dvh w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 ring-0 sm:max-w-none" showCloseButton={false}>
+        <DialogHeader className="flex shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3">
           {lease && <TenantAvatar name={lease.tenant} />}
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-lg font-semibold">{lease?.tenant ?? assetName ?? "Building documents"}</DialogTitle>
@@ -408,12 +433,10 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
               <TooltipContent>Download</TooltipContent>
             </Tooltip>
             {!chatOpen && (
-              <Tooltip>
-                <TooltipTrigger render={<Button variant="outline" size="icon" aria-label="Open chat" onClick={() => setChatOpen(true)} />}><PanelRightOpen /></TooltipTrigger>
-                <TooltipContent>Open Ask VTS</TooltipContent>
-              </Tooltip>
+              <Button variant="outline" onClick={() => setChatOpen(true)}><Sparkle data-icon="inline-start" />Ask VTS</Button>
             )}
           </TooltipProvider>
+          <Button variant="ghost" size="icon" className="shrink-0" aria-label="Close and go back" onClick={() => onOpenChange(false)}><X /></Button>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1">
@@ -423,11 +446,11 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
           <div className="flex min-w-0 flex-1 flex-col">
             <DocumentPane doc={doc} pages={pages} highlight={highlight} fieldsByPara={fieldsByPara} />
           </div>
-          {chatOpen && (
-            <div className="hidden w-80 shrink-0 border-l border-border lg:block">
+          <div className={cn("hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-linear lg:block", chatOpen ? "w-80" : "w-0")} inert={!chatOpen}>
+            <div className="h-full w-80 border-l border-border">
               <ChatPanel lease={lease} doc={doc} abstracted={abstracted} fields={fields} pages={pages} onCite={goTo} onCollapse={() => setChatOpen(false)} />
             </div>
-          )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

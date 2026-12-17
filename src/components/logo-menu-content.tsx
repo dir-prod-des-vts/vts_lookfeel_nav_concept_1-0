@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Sun, Moon, ChevronRight } from "lucide-react"
 
+import { DOCS_ONLY, DOCS_ONLY_HASH, FULL_HASH } from "@/lib/docs-only"
 import { useChatPattern, type ChatPattern, type AgentsView } from "@/contexts/chat-pattern"
 
 interface LogoMenuContentProps {
@@ -59,12 +60,6 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
             <Moon className="h-3.5 w-3.5" /> Dark
           </Button>
         </div>
-        <div className="border-t border-border my-2 -mx-3" />
-        <button onClick={() => navigate("#/dashboard")}
-          className="flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 transition-colors text-left">
-          <span className="text-sm font-semibold text-primary-foreground">Asset overview</span>
-          <ChevronRight className="h-3.5 w-3.5 text-primary-foreground" />
-        </button>
       </div>
       {/* Agents */}
       <div className="px-3 py-2.5 border-b border-border">
@@ -113,6 +108,22 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
               {link.label}
               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
             </button>
+          ))}
+        </div>
+      </div>
+      {/* Versions */}
+      <div className="px-3 py-2.5 border-b border-border">
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Versions</p>
+        <div className="flex flex-col gap-1">
+          {[
+            { label: "Complete prototype", hash: FULL_HASH, current: !DOCS_ONLY },
+            { label: "Doc vault and Abstraction only", hash: DOCS_ONLY_HASH, current: DOCS_ONLY },
+          ].map(({ label, hash, current }) => (
+            <a key={hash} href={hash} target="_blank" rel="noreferrer"
+              className={`flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors hover:bg-muted/60 ${current ? "bg-primary/10" : ""}`}>
+              <span className={`text-sm ${current ? "text-primary font-medium" : "text-foreground"}`}>{label}</span>
+              <span className={`h-2 w-2 rounded-full transition-colors ${current ? "bg-primary" : "bg-muted-foreground/25"}`} />
+            </a>
           ))}
         </div>
       </div>
