@@ -482,6 +482,30 @@ export function MoveInsOutsCard({ deals, assetNames, nav, className }: PersonaCa
   )
 }
 
+// ── Tenant coordination ────────────────────────────────────────────────────────
+
+export function TenantCoordinationCard({ deals, assetNames, nav, className }: PersonaCardProps) {
+  // Buildout and move-in planning starts from the deal. These are the new and expansion deals close enough to need it.
+  const rows = React.useMemo(() => inScope(deals, assetNames).filter(d => d.dealType !== "Renewal" && MOVE_STAGES.includes(d.stage))
+    .sort((a, b) => MOVE_STAGES.indexOf(b.stage) - MOVE_STAGES.indexOf(a.stage) || b.sf - a.sf), [deals, assetNames])
+  const list = useShown(rows)
+  const sf = rows.reduce((n, d) => n + d.sf, 0)
+  const showAsset = multi(assetNames, rows)
+  return (
+    <ActionCard className={className} scroll={list.scroll} eyebrow="Property operations" title="Tenant coordination" action="View deals"
+      onAction={() => nav.open("deals", { stage: ["Legal", "Lease Out", "Executed"] })}
+      stats={[{ label: "ready to coordinate", value: String(rows.length) }, { label: "of space", value: fmtSf(sf) }]}>
+      <DataTable rows={list.shown} sort="stage" dir="desc" rowKey={d => d.id} entity="Deal" label={d => d.tenant} onRow={d => nav.deal(d, "tenant-coordination")} empty="No deals are ready for tenant coordination."
+        cols={[
+          { key: "tenant", label: "Tenant", value: d => d.tenant, cell: d => <TenantCell name={d.tenant} sub={d.dealType} /> },
+          { key: "where", label: showAsset ? "Asset" : "Space", value: d => (showAsset ? d.asset : d.space || d.floor), cell: d => (showAsset ? d.asset : d.space || d.floor || "TBD") },
+          { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <StagePill stage={d.stage} /> },
+          { key: "coord", label: "Coordination", right: true, value: d => MOVE_STAGES.indexOf(d.stage), cell: () => <Pill tone="info">Not started</Pill> },
+        ]} />
+    </ActionCard>
+  )
+}
+
 // ── Deals versus budget ────────────────────────────────────────────────────────
 
 export function DealsVsBudgetCard({ deals, nav, className }: PersonaCardProps) {

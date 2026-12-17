@@ -3123,7 +3123,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   const [internalStatus, setInternalStatus] = React.useState<DealStatus>(deal.status as DealStatus)
   const status    = statusProp ?? internalStatus
   const _setStatus = onStatusChange ?? setInternalStatus; void _setStatus
-  const [tabState, setTabState]    = React.useState<string | null>(null)
+  const [tabState, setTabState]    = React.useState<string | null>(initialTab === "tenant-coordination" ? initialTab : null)
   const [rightTabState, setRightTabState] = React.useState(initialTab === "tasks" || initialTab === "encumbrances" ? initialTab : "updates")
   // Deals at Proposal or later open on Proposals, and on Approval while an approval is pending or approved.
   const defaultTab = approval && (approval.status === "pending" || approval.status === "approved") ? "approval" : ALL_STAGES.indexOf(stage) >= 2 ? "proposals" : "info"
