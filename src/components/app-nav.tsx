@@ -262,7 +262,7 @@ export function AppFrame({
       : base
     if (DOCS_ONLY) {
       const vault = NAV.find(item => item.id === "doc-vault")!
-      return { items: [{ ...vault, items: undefined }, { id: "abstraction", label: "Abstraction management", icon: <NotebookText className={ICON} />, href: "#/nav/abstraction" }], footer: [] }
+      return { items: [{ ...vault, items: undefined }, { id: "abstraction", label: "Abstraction", icon: <NotebookText className={ICON} />, href: "#/nav/abstraction" }], footer: [] }
     }
     return {
       items: [...items, ASK_VTS, ...(hideAgentsPage ? [] : [VTS_AGENTS])],
