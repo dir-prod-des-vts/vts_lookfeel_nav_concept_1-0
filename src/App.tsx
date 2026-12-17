@@ -67,7 +67,7 @@ import { DOCS_ONLY, DOCS_ONLY_PAGES } from "@/lib/docs-only"
 import { AbstractPage } from "@/components/abstract-page"
 import { leaseForTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
-import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, type PersonaNav } from "@/components/persona-cards"
+import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, MoveInsOutsCard, type PersonaNav } from "@/components/persona-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
@@ -136,7 +136,7 @@ import buildingImg from "@/assets/building.jpg"
 // ── Overview view switcher ─────────────────────────────────────────────────────
 
 type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "deal-monitor" | "deal-hygiene"
-  | "approvals" | "idle-deals" | "rolling-leases" | "largest-vacancies" | "encumbrances" | "deals-vs-budget" | "reconciliation" | "deals-in-legal" | "broker-activity" | "monitor-agent" | "hygiene-agent" | "tenants-in-market"
+  | "approvals" | "idle-deals" | "rolling-leases" | "largest-vacancies" | "encumbrances" | "deals-vs-budget" | "reconciliation" | "deals-in-legal" | "broker-activity" | "monitor-agent" | "hygiene-agent" | "tenants-in-market" | "move-ins-outs"
 
 interface OverviewView {
   id: string
@@ -172,6 +172,7 @@ const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 1.5 | 2
   { id: "monitor-agent",     label: "Deal monitor",         span: 1 },
   { id: "hygiene-agent",     label: "Deal hygiene",         span: 1.5 },
   { id: "tenants-in-market", label: "Requirements",         span: 1.5 },
+  { id: "move-ins-outs",     label: "Move-ins and move-outs", span: 2 },
 ]
 
 /** The grid has 6 columns so a card can take half a row. Spans are in thirds, so 1.5 is half. */
@@ -185,6 +186,7 @@ const PERSONA_VIEWS: { id: string; name: string; cards: OverviewCardId[] }[] = [
   { id: "leasing", name: "Leasing", cards: ["tenants-in-market", "largest-vacancies", "idle-deals", "monitor-agent", "leasing", "deal-actions"] },
   { id: "finance", name: "Finance", cards: ["deals-vs-budget", "reconciliation", "rolling-leases", "approvals", "financial", "action-levers"] },
   { id: "legal", name: "Legal", cards: ["encumbrances", "deals-in-legal", "reconciliation", "hygiene-agent", "critical-dates"] },
+  { id: "property", name: "Property management", cards: ["availability", "move-ins-outs", "critical-dates", "rolling-leases", "largest-vacancies"] },
 ]
 
 const BUILT_IN_VIEWS: OverviewView[] = PERSONA_VIEWS.map((v, i) => ({
@@ -1071,6 +1073,7 @@ export default function App() {
           case "monitor-agent":     return <MonitorAgentCard key={`${id}-${selectedAssetId}`} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "hygiene-agent":     return <HygieneAgentCard key={`${id}-${selectedAssetId}`} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "tenants-in-market": return <TenantsInMarketCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "move-ins-outs":     return <MoveInsOutsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           default: return null
         }
       }
@@ -1688,6 +1691,7 @@ export default function App() {
               case "monitor-agent":     return <MonitorAgentCard key={`${id}-${selectedAssetId}`} {...pcard(overviewDeals,overviewNames)} className={cls} />
               case "hygiene-agent":     return <HygieneAgentCard key={`${id}-${selectedAssetId}`} {...pcard(overviewDeals,overviewNames)} className={cls} />
           case "tenants-in-market": return <TenantsInMarketCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+          case "move-ins-outs":     return <MoveInsOutsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
             }
           }
 

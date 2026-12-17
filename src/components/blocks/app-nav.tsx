@@ -1,4 +1,5 @@
 // Synced from reimagined @ 149b3d52 (design-system/src/blocks/app-nav.tsx). Edit only to fix imports.
+// Local change: sub-items take an optional icon, and an open group stays visible as icons in the collapsed rail.
 import { defineMessages, useMessages, VtsLink } from "@/components/foundations/vts-provider";
 import {
   Collapsible,
@@ -56,6 +57,8 @@ export interface AppNavLink {
   label: string;
   /** Route path. The item renders as a link, so cmd-click opens a new tab. */
   href?: string;
+  /** Sub-item icon, shown beside the label and on its own in the collapsed rail. */
+  icon?: ReactNode;
 }
 
 export interface AppNavItem extends AppNavLink {
@@ -156,7 +159,7 @@ export function AppNav({ data, activeId, onNavigate }: AppNavProps) {
     const iconClass = size === "sm" ? SMALL_ICON : undefined;
 
     if (item.items?.length) {
-      const open = expanded.has(item.id) && !collapsed;
+      const open = expanded.has(item.id);
       const containsActive = item.items.some((link) => link.id === activeId);
 
       const chevron = (
@@ -246,6 +249,7 @@ export function AppNav({ data, activeId, onNavigate }: AppNavProps) {
                     aria-current={link.id === activeId ? "page" : undefined}
                     onClick={() => navigate(link)}
                   >
+                    {link.icon}
                     <span>{link.label}</span>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>

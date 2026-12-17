@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/blocks/inventory/asset-selector.tsx). Edit only to fix imports. Modified: asset and portfolio names wrap instead of truncating.
+// Synced from reimagined @ 149b3d52 (design-system/src/blocks/inventory/asset-selector.tsx). Edit only to fix imports. Modified: asset and portfolio names wrap instead of truncating; a tooltip names the current asset in the collapsed rail.
 import {
   defineMessages,
   useMessages,
@@ -29,6 +29,8 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { Building2, Check, ChevronDown, ChevronLeft, Layers3, Plus, Search, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
@@ -209,6 +211,7 @@ function SwitcherContainer({
   children: ReactNode;
 }) {
   const isMobile = useIsMobile();
+  const { state } = useSidebar();
   const m = useMessages(MESSAGES);
   const ariaLabel = m("trigger", { current: count ? `${text} (${count})` : text });
 
@@ -266,9 +269,18 @@ function SwitcherContainer({
 
   return (
     <Popover>
-      <PopoverTrigger aria-label={ariaLabel} className={TRIGGER_CLASS_NAME}>
-        {trigger}
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger aria-label={ariaLabel} className={TRIGGER_CLASS_NAME}>
+              {trigger}
+            </PopoverTrigger>
+          }
+        />
+        <TooltipContent side="right" align="center" hidden={state !== "collapsed"}>
+          {text}
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent
         align="start"
         // Fixed height, not max-height: the two views (switcher, new-portfolio)

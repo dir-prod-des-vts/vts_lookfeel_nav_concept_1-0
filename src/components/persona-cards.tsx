@@ -14,6 +14,7 @@ import { SPACES, type Space } from "@/components/spaces-page"
 import { REQUIREMENTS, STATUS_OPTIONS } from "@/components/requirements-page"
 import { dealMeta } from "@/lib/deals-meta"
 import { fmtSf } from "@/lib/asset-kpis"
+import { fmtDate } from "@/lib/abstract-data"
 import { ASSETS, ASSET_KPIS } from "@/App"
 import { buildStallRows, STALE_ITEMS, DUPLICATES, EXPIRED_LEASES } from "@/components/pipeline-review-cards"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, SortableHead, useSortState, type SortDir } from "@/components/sortable-table"
@@ -434,6 +435,49 @@ export function EncumbrancesCard({ deals, assetNames, nav, className }: PersonaC
           { key: "option", label: "Option", value: h => h.rights[0], cell: h => (RIGHT_SHORT[h.rights[0]] ?? h.rights[0]) + (h.rights.length > 1 ? ` +${h.rights.length - 1}` : "") },
           { key: "status", label: "Status", value: h => (h.blocked ? 0 : 1) * 10 - h.rights.length, cell: h => (h.blocked ? <Pill tone="urgent">Blocking</Pill> : <Badge variant="outline">{plural(h.rights.length, "option")}</Badge>) },
         ]} />
+    </ActionCard>
+  )
+}
+
+// ── Move-ins and move-outs: what the property team has to prepare for ─────────
+
+const MOVE_STAGES = ["Legal", "Lease Out", "Executed"]
+
+export function MoveInsOutsCard({ deals, assetNames, nav, className }: PersonaCardProps) {
+  const [side, setSide] = React.useState("in")
+  // New and expansion deals that are past the offer, so the space is spoken for and needs readying.
+  const ins = React.useMemo(() => inScope(deals, assetNames).filter(d => d.dealType !== "Renewal" && MOVE_STAGES.includes(d.stage) && d.stage !== "Executed" && d.status !== "executed")
+    .sort((a, b) => MOVE_STAGES.indexOf(b.stage) - MOVE_STAGES.indexOf(a.stage) || b.sf - a.sf), [deals, assetNames])
+  // Leases whose tenant is not renewing, soonest first.
+  const outs = React.useMemo(() => inScope(LEASES, assetNames).filter(l => l.leaseStatus === "In Place" && l.renewalStatus === "Not renewing").sort((a, b) => a.remaining - b.remaining), [assetNames])
+  const inSf = ins.reduce((n, d) => n + d.sf, 0)
+  const outSf = outs.reduce((n, l) => n + l.sf, 0)
+  const showAsset = multi(assetNames, [...ins, ...outs])
+  return (
+    <ActionCard className={className} scroll={(side === "in" ? ins : outs).length > VISIBLE_ROWS} eyebrow="Property operations" title="Move-ins and move-outs"
+      action={side === "in" ? "View deals" : "View leases"}
+      onAction={() => (side === "in" ? nav.open("deals", { stage: ["Legal", "Lease Out"] }) : nav.open("leases", { leaseStatus: ["In Place"] }))}
+      stats={side === "in"
+        ? [{ label: "tenants moving in", value: String(ins.length) }, { label: "to ready", value: fmtSf(inSf) }]
+        : [{ label: "tenants leaving", value: String(outs.length) }, { label: "to turn over", value: fmtSf(outSf) }]}
+      tabs={<Tabs value={side} onChange={setSide} items={[{ label: "Move-ins", value: "in", count: ins.length }, { label: "Move-outs", value: "out", count: outs.length }]} />}>
+      {side === "in" ? (
+        <DataTable rows={ins} sort="stage" dir="desc" rowKey={d => d.id} entity="Deal" label={d => d.tenant} onRow={d => nav.deal(d)} empty="No tenants are close to moving in."
+          cols={[
+            { key: "tenant", label: "Tenant", value: d => d.tenant, cell: d => <TenantCell name={d.tenant} /> },
+            { key: "where", label: showAsset ? "Asset" : "Space", value: d => (showAsset ? d.asset : d.space || d.floor), cell: d => (showAsset ? d.asset : d.space || d.floor || "TBD") },
+            { key: "sf", label: "Size", right: true, value: d => d.sf, cell: d => fmtSf(d.sf) },
+            { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <StagePill stage={d.stage} /> },
+          ]} />
+      ) : (
+        <DataTable rows={outs} sort="time" rowKey={l => l.id} entity="Lease" label={l => l.tenant} onRow={l => nav.lease(l)} empty="No tenants are leaving."
+          cols={[
+            { key: "tenant", label: "Tenant", value: l => l.tenant, cell: l => <TenantCell name={l.tenant} /> },
+            { key: "where", label: showAsset ? "Asset" : "Suite", value: l => (showAsset ? l.asset : l.suite), cell: l => (showAsset ? l.asset : l.suite) },
+            { key: "out", label: "Expires", value: l => l.remaining, cell: l => fmtDate(l.lxd) },
+            { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Pill tone={l.remaining <= 6 ? "urgent" : l.remaining <= 12 ? "soon" : "info"}>{l.remaining} mo</Pill> },
+          ]} />
+      )}
     </ActionCard>
   )
 }
