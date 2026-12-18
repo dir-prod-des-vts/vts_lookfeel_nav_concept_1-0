@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { ArrowLeft, Activity } from "lucide-react"
 
 // ─── VTS Logo ─────────────────────────────────────────────────────────────────
@@ -149,12 +149,8 @@ function EmailCard({ actionLabel, from, recipients, subject, date, asset, childr
 
 // ─── Status badge ─────────────────────────────────────────────────────────────
 
-function StatusBadge({ status, color }: { status: string; color: "green" | "red" | "amber" }) {
-  const cls =
-    color === "green" ? "bg-green-100 text-green-700 hover:bg-green-100 text-xs" :
-    color === "red"   ? "bg-red-100 text-red-700 hover:bg-red-100 text-xs" :
-                        "bg-amber-100 text-amber-700 hover:bg-amber-100 text-xs"
-  return <Badge className={cls}>{status}</Badge>
+function RowStatus({ status, color }: { status: string; color: "green" | "red" | "amber" }) {
+  return <Badge variant={color === "green" ? "success" : color === "red" ? "destructive" : "warning"}>{status}</Badge>
 }
 
 // ─── 1. AmPipelineEmailPage ────────────────────────────────────────────────────
@@ -217,7 +213,7 @@ export function AmPipelineEmailPage() {
                   <td className="px-3 py-2.5 text-gray-600">{row.stage}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.days}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.ner}</td>
-                  <td className="px-3 py-2.5"><StatusBadge status={row.status} color={row.color} /></td>
+                  <td className="px-3 py-2.5"><RowStatus status={row.status} color={row.color} /></td>
                 </tr>
               ))}
             </tbody>
@@ -257,17 +253,17 @@ export function BrokerActionEmailPage() {
         <div className="flex flex-col gap-4">
           {[
             {
-              id: "d02", name: "Apex Capital", priority: "Urgent", priorityColor: "bg-red-100 text-red-700 hover:bg-red-100",
+              id: "d02", name: "Apex Capital", priority: "Urgent", priorityTone: "destructive" as BadgeTone,
               detail: "Counter-proposal response overdue. 18 days since last activity.",
               note: "Act before end of week to prevent deal loss",
             },
             {
-              id: "d00", name: "Amazon", priority: "High", priorityColor: "bg-amber-100 text-amber-700 hover:bg-amber-100",
+              id: "d00", name: "Amazon", priority: "High", priorityTone: "warning" as BadgeTone,
               detail: "Encumbrance on Suite 0800 must be resolved before deal can advance to Proposal",
               note: "Coordinate with legal to clear the encumbrance this week",
             },
             {
-              id: "d07", name: "Pfizer", priority: "High", priorityColor: "bg-amber-100 text-amber-700 hover:bg-amber-100",
+              id: "d07", name: "Pfizer", priority: "High", priorityTone: "warning" as BadgeTone,
               detail: "LOI counter expires Aug 31. Confirm terms with tenant rep before deadline.",
               note: "4 days remaining to execute",
             },
@@ -275,7 +271,7 @@ export function BrokerActionEmailPage() {
             <div key={card.id} className="rounded-xl border border-border overflow-hidden">
               <div className="px-4 py-3 bg-muted/30 border-b border-border flex items-center justify-between">
                 <span className="font-semibold text-sm text-gray-900"><DealLink id={card.id}>{card.name}</DealLink></span>
-                <Badge className={`${card.priorityColor} text-xs`}>{card.priority}</Badge>
+                <Badge variant={card.priorityTone}>{card.priority}</Badge>
               </div>
               <div className="px-4 py-3 bg-white">
                 <p className="text-sm text-gray-700">{card.detail}</p>
@@ -453,7 +449,7 @@ export function OwnerUpdateEmailPage() {
                   <td className="px-3 py-2.5 text-gray-600">{row.stage}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.sf}</td>
                   <td className="px-3 py-2.5 text-gray-600">{row.ner}</td>
-                  <td className="px-3 py-2.5"><StatusBadge status={row.status} color={row.color} /></td>
+                  <td className="px-3 py-2.5"><RowStatus status={row.status} color={row.color} /></td>
                 </tr>
               ))}
             </tbody>

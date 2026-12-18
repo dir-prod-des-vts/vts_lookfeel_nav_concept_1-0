@@ -17,7 +17,7 @@ const LEASE_STATUS_CONFIG: Record<LeaseStatus, { cls: string; dot: string }> = {
 
 const ALL_STATUSES: LeaseStatus[] = ["Active", "Expiring soon", "Expired", "Pending"]
 
-export function LeaseStatusBadge({ status, onChange }: { status: LeaseStatus; onChange: (s: LeaseStatus) => void }) {
+export function LeaseStatusSelect({ status, onChange }: { status: LeaseStatus; onChange: (s: LeaseStatus) => void }) {
   const [open, setOpen] = React.useState(false)
   const cfg = LEASE_STATUS_CONFIG[status] ?? LEASE_STATUS_CONFIG["Active"]
   return (

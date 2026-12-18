@@ -3,7 +3,7 @@ import { CalendarClock, FileText, HandCoins, Layers, Percent, Receipt, Sparkle, 
 import { type ColumnDef } from "@tanstack/react-table"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
 import { cn, cardBase } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table"
@@ -370,7 +370,7 @@ function CashFlowTab({ d }: { d: BudgetDetail }) {
 function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal: Deal) => void }) {
   const c = d.comparison
   if (!c) return <p className="text-sm text-muted-foreground">No priced deals at {d.asset} to compare yet.</p>
-  const spreadTone = (v: number) => (Math.abs(v) < 0.5 ? "bg-muted text-muted-foreground" : v >= 0 ? "bg-success/10 text-success-text" : "bg-destructive/10 text-destructive-text")
+  const spreadTone = (v: number): BadgeTone => (Math.abs(v) < 0.5 ? "neutral" : v >= 0 ? "success" : "destructive")
   const spreadLabel = (v: number) => (Math.abs(v) < 0.5 ? "On budget" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`)
   return (
     <div className="flex flex-col gap-4">
@@ -397,7 +397,7 @@ function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className="text-sm font-semibold tabular-nums text-foreground">{psf(deal.ner)}</span>
-                <Badge className={cn("h-4 px-1.5 tabular-nums", spreadTone(leasingSpread))}>{spreadLabel(leasingSpread)}</Badge>
+                <Badge variant={spreadTone(leasingSpread)} className="h-4 px-1.5 tabular-nums">{spreadLabel(leasingSpread)}</Badge>
               </span>
             </Button>
           </li>
@@ -410,7 +410,7 @@ function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal
 function DetailsTab({ d }: { d: BudgetDetail }) {
   const b = d.budget
   const rows = [
-    { label: "Status", value: <Badge className={b.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"}>{b.archived ? "Archived" : "Active"}</Badge> },
+    { label: "Status", value: <Badge variant={b.archived ? "neutral" : "success"}>{b.archived ? "Archived" : "Active"}</Badge> },
     { label: "Label", value: b.label },
     { label: "Asset", value: d.asset },
     { label: "Floor", value: b.floor },

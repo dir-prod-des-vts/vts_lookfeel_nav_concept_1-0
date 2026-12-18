@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -111,7 +112,7 @@ const LeasingActivity = React.forwardRef<HTMLDivElement, LeasingActivityProps>(
                       <TenantAvatar name={d.tenant} />
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <span className="text-sm font-medium text-foreground truncate">{d.tenant}</span>
-                        <span className="inline-flex self-start items-center rounded px-1.5 py-0.5 text-xs font-medium bg-muted text-muted-foreground">{d.dealType}</span>
+                        <Badge variant="neutral" className="self-start">{d.dealType}</Badge>
                       </div>
                     </div>
                   </TableCell>
@@ -127,9 +128,9 @@ const LeasingActivity = React.forwardRef<HTMLDivElement, LeasingActivityProps>(
                   {/* Health badge */}
                   <TableCell className="py-3 pl-4 w-[96px]" onClick={e => e.stopPropagation()}>
                     <DealHealthPopover dealId={d.id} stage={d.stage as any} onShowTasks={() => onDealClick?.(d, "tasks")}>
-                      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border cursor-pointer hover:opacity-80 transition-opacity", healthCfg.cls)}>
+                      <Badge variant={healthCfg.tone} className="cursor-pointer hover:opacity-80">
                         {healthCfg.label}
-                      </span>
+                      </Badge>
                     </DealHealthPopover>
                   </TableCell>
 

@@ -465,7 +465,7 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
           const cfg = getDealHealth(d.id, d.stage as never)
           return (
             <DealHealthPopover dealId={d.id} stage={d.stage as never} onShowTasks={() => onDealClick?.(d, "tasks")}>
-              <span className={cn("inline-flex cursor-pointer items-center rounded-full border px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80", cfg.cls)}>{cfg.label}</span>
+              <Badge variant={cfg.tone} className="cursor-pointer hover:opacity-80">{cfg.label}</Badge>
             </DealHealthPopover>
           )
         },
@@ -563,7 +563,7 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
         cell: ({ row }) => {
           const count = getEncumbranceCount(row.original.id)
           if (count === 0) return <NumCell><Dash /></NumCell>
-          return <NumCell><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-destructive px-2 text-sm font-bold text-white">{count}</span></NumCell>
+          return <NumCell><Badge variant="destructive" className="h-6 min-w-6 px-2 text-sm font-bold">{count}</Badge></NumCell>
         },
       },
       {

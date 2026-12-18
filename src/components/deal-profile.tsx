@@ -20,7 +20,7 @@ import type { CashflowRound } from "@/components/deal-cashflow-page"
 const ProposalFormPage = React.lazy(() => import("@/components/proposal-form-page").then(m => ({ default: m.ProposalFormPage })))
 const ProposalDetailsDialog = React.lazy(() => import("@/components/proposal-details-dialog").then(m => ({ default: m.ProposalDetailsDialog })))
 const CashflowPage = React.lazy(() => import("@/components/deal-cashflow-page").then(m => ({ default: m.CashflowPage })))
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
@@ -94,7 +94,7 @@ const STATUS_CONFIG: Record<DealStatus, { label: string; Icon: React.ElementType
   executed:  { label: "Executed", Icon: CheckCircle2,  cls: "text-success-text bg-success/10 border-success/20",         dot: "bg-success" },
 }
 
-export function StatusBadge({ status, onChange }: { status: DealStatus; onChange: (s: DealStatus) => void }) {
+export function DealStatusMenu({ status, onChange }: { status: DealStatus; onChange: (s: DealStatus) => void }) {
   const [open, setOpen] = React.useState(false)
   const cfg = STATUS_CONFIG[status]
   const options: DealStatus[] = ["active", "stalled", "at-risk"]
@@ -522,14 +522,14 @@ function buildLines(r: ProposalRound, sf: number, measure: ProposalMeasure): Fin
   ]
 }
 
-const PARTY_CONFIG: Record<ProposalRound["party"], { divider: string; pill: string; pillText: string }> = {
-  prior:       { divider: "border-b-2 border-b-border",        pill: "bg-muted text-muted-foreground",  pillText: "Budget"      },
-  landlord:    { divider: "border-b-2 border-b-primary",       pill: "bg-primary/10 text-primary",      pillText: "Landlord"    },
-  tenant:      { divider: "border-b-2 border-b-foreground/30", pill: "bg-muted text-foreground",        pillText: "Tenant"      },
-  agreed:      { divider: "border-b-2 border-b-success",       pill: "bg-success/10 text-success-text",      pillText: "Agreed"      },
-  comp:        { divider: "border-b-2 border-b-primary",        pill: "bg-primary/10 text-primary",        pillText: "Market comp" },
-  "prior-lease": { divider: "border-b-2 border-b-warning",     pill: "bg-warning/10 text-warning-text",        pillText: "Prior lease" },
-  appraisal:   { divider: "border-b-2 border-b-declined",      pill: "bg-declined/10 text-declined-text",      pillText: "Appraisal"   },
+const PARTY_CONFIG: Record<ProposalRound["party"], { divider: string; tone: BadgeTone | "secondary"; pillText: string }> = {
+  prior:       { divider: "border-b-2 border-b-border",        tone: "neutral",  pillText: "Budget"      },
+  landlord:    { divider: "border-b-2 border-b-primary",       tone: "info",      pillText: "Landlord"    },
+  tenant:      { divider: "border-b-2 border-b-foreground/30", tone: "secondary",        pillText: "Tenant"      },
+  agreed:      { divider: "border-b-2 border-b-success",       tone: "success",      pillText: "Agreed"      },
+  comp:        { divider: "border-b-2 border-b-primary",        tone: "info",        pillText: "Market comp" },
+  "prior-lease": { divider: "border-b-2 border-b-warning",     tone: "warning",        pillText: "Prior lease" },
+  appraisal:   { divider: "border-b-2 border-b-declined",      tone: "declined",      pillText: "Appraisal"   },
 }
 
 function fmtDate(d: string): string {
@@ -597,9 +597,9 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
             {compare?.onCheck && !compare.isBaseline && (
               <Checkbox checked={Boolean(compare.checked)} onCheckedChange={c => compare.onCheck?.(Boolean(c))} aria-label={`Compare ${round.label}`} className="size-3.5" />
             )}
-            <span className={cn("text-xxs font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide", cfg.pill)}>
+            <Badge variant={cfg.tone} className="uppercase tracking-wide">
               {cfg.pillText}
-            </span>
+            </Badge>
           </span>
           <span className="text-xs text-muted-foreground">{fmtDate(round.date)}</span>
         </div>
@@ -921,9 +921,9 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             />} />}>
               <Plus className="h-3.5 w-3.5" />
               {selectedRefs.size > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-primary text-xxs font-bold text-primary-foreground">
+                <Badge className="absolute -right-1.5 -top-1.5 size-4 px-0 text-xxs font-bold">
                   {selectedRefs.size}
-                </span>
+                </Badge>
               )}
             </TooltipTrigger>
             <TooltipContent>Add reference</TooltipContent>
@@ -973,9 +973,9 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             <TooltipTrigger render={<PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Choose proposals to show"
               className={cn("relative", ICON_BTN_CLS, picked.size > 0 && "bg-primary/10")} />} />}>
               <Eye className="h-3.5 w-3.5" />
-              <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xxs font-bold text-primary-foreground">
+              <Badge className="absolute -right-1.5 -top-1.5 h-4 min-w-4 px-1 text-xxs font-bold">
                 {visible.length}
-              </span>
+              </Badge>
             </TooltipTrigger>
             <TooltipContent>Showing {visible.length} of {ordered.length}</TooltipContent>
           </Tooltip>
@@ -1145,7 +1145,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                     {visible.map((c, i) => {
                       const r = c.round
                       const cfg = PARTY_CONFIG[r.party]
-                      const textCls = cfg.pill.includes("primary") ? "text-primary" : cfg.pill.includes("success") ? "text-success" : "text-muted-foreground"
+                      const textCls = cfg.tone === "info" ? "text-primary" : cfg.tone === "success" ? "text-success" : "text-muted-foreground"
                       return (
                         <TableHead key={c.key} className="text-right whitespace-nowrap py-4">
                           <div className="font-semibold text-foreground">{r.label}</div>
@@ -1335,10 +1335,7 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
                   <p className="text-sm font-semibold text-foreground leading-none">Deal Health</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{health.label}</p>
                 </div>
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-                  <Zap className="h-2.5 w-2.5 text-primary" />
-                  <span className="text-xs font-medium text-primary">Agent</span>
-                </div>
+                <Badge variant="info"><Zap data-icon="inline-start" />Agent</Badge>
               </div>
               <div className="flex flex-col gap-1.5 pl-[42px]">
                 {healthRecs.map(r => {
@@ -1369,7 +1366,7 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
                 <div className="flex items-center gap-2 px-0.5 pb-1">
                   <span className={cn("text-sm font-semibold", isCurrent ? "text-foreground" : "text-muted-foreground")}>{s}</span>
                   {isCurrent && (
-                    <span className="text-xxs font-medium bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">Current</span>
+                    <Badge variant="info">Current</Badge>
                   )}
                 </div>
                 {filtered.map(task => {
@@ -1400,7 +1397,7 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
                       </div>
 
                       {fresh.has(task.id) && !done && (
-                        <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xxs font-medium text-primary">New</span>
+                        <Badge variant="info" className="mt-0.5 shrink-0">New</Badge>
                       )}
 
                       {/* Required indicator */}
@@ -1545,15 +1542,15 @@ function getDocuments(stage: StageValue): DocItem[] {
   return docs
 }
 
-const DOC_TYPE_STYLE: Record<string, string> = {
-  "Correspondence": "bg-primary/10 text-primary border-primary/20",
-  "Floor plan":     "bg-chart-1/10 text-chart-1 border-chart-1/20",
-  "Proposal":       "bg-warning/10 text-warning-text border-warning/20",
-  "LOI":            "bg-warning/10 text-warning-text border-warning/20",
-  "Legal":          "bg-primary/10 text-primary border-primary/20",
-  "Executed":       "bg-success/10 text-success-text border-success/20",
-  "Market data":    "bg-chart-2/10 text-chart-2 border-chart-2/20",
-  "Due diligence":  "bg-destructive/10 text-destructive-text border-destructive/20",
+const DOC_TYPE_TONE: Record<string, BadgeTone> = {
+  "Correspondence": "info",
+  "Floor plan":     "declined",
+  "Proposal":       "warning",
+  "LOI":            "warning",
+  "Legal":          "info",
+  "Executed":       "success",
+  "Market data":    "neutral",
+  "Due diligence":  "destructive",
 }
 
 function DocumentsTab({ stage }: { stage: StageValue }) {
@@ -1599,7 +1596,7 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
                   <p className="text-sm font-medium text-foreground truncate">{doc.name}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{doc.date}</p>
                 </div>
-                <Badge variant="outline" className={cn("text-xxs shrink-0 border", DOC_TYPE_STYLE[doc.type] ?? "")}>{type}</Badge>
+                <Badge variant={DOC_TYPE_TONE[doc.type] ?? "outline"} className="shrink-0">{type}</Badge>
                 <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
                   <Download className="h-3.5 w-3.5" />
                 </Button>
@@ -1984,11 +1981,11 @@ function DealActivityFeed({ deal, stage, live }: { deal: Deal; stage: StageValue
 
 type HealthScore = "strong" | "on-track" | "caution" | "at-risk"
 
-const HEALTH_SCORE_CONFIG: Record<HealthScore, { label: string; cls: string; textCls: string; bgCls: string }> = {
-  "strong":   { label: "Strong",   cls: "text-success-text bg-success/10 border-success/20",             textCls: "text-success",     bgCls: "bg-success/8"      },
-  "on-track": { label: "On track", cls: "text-primary bg-primary/10 border-primary/20",             textCls: "text-primary",     bgCls: ""                  },
-  "caution":  { label: "Critical",  cls: "text-warning-text bg-warning/10 border-warning/20",             textCls: "text-warning",     bgCls: "bg-warning/8"      },
-  "at-risk":  { label: "At risk",  cls: "text-destructive-text bg-destructive/10 border-destructive/20", textCls: "text-destructive", bgCls: "bg-destructive/8"  },
+const HEALTH_SCORE_CONFIG: Record<HealthScore, { label: string; tone: BadgeTone; cls: string; textCls: string; bgCls: string }> = {
+  "strong":   { label: "Strong",   tone: "success", cls: "text-success-text bg-success/10 border-success/20",             textCls: "text-success",     bgCls: "bg-success/8"      },
+  "on-track": { label: "On track", tone: "info", cls: "text-primary bg-primary/10 border-primary/20",             textCls: "text-primary",     bgCls: ""                  },
+  "caution":  { label: "Critical",  tone: "warning", cls: "text-warning-text bg-warning/10 border-warning/20",             textCls: "text-warning",     bgCls: "bg-warning/8"      },
+  "at-risk":  { label: "At risk",  tone: "destructive", cls: "text-destructive-text bg-destructive/10 border-destructive/20", textCls: "text-destructive", bgCls: "bg-destructive/8"  },
 }
 
 type HealthEntry = {
@@ -3054,11 +3051,11 @@ const HEALTH_OVERRIDES: Record<string, HealthEntry> = {
   },
 }
 
-export function getDealHealth(dealId: string | undefined, stage: StageValue, defaultScore: HealthScore = "on-track"): HealthEntry & { label: string; cls: string; textCls: string; bgCls: string } {
+export function getDealHealth(dealId: string | undefined, stage: StageValue, defaultScore: HealthScore = "on-track"): HealthEntry & { label: string; tone: BadgeTone; cls: string; textCls: string; bgCls: string } {
   const override = dealId ? HEALTH_OVERRIDES[dealId] : undefined
   const entry = override ?? HEALTH_BY_STAGE[stage][defaultScore]
   const scoreCfg = HEALTH_SCORE_CONFIG[entry.score]
-  return { ...entry, label: scoreCfg.label, cls: scoreCfg.cls, textCls: scoreCfg.textCls, bgCls: scoreCfg.bgCls }
+  return { ...entry, label: scoreCfg.label, tone: scoreCfg.tone, cls: scoreCfg.cls, textCls: scoreCfg.textCls, bgCls: scoreCfg.bgCls }
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -3380,14 +3377,14 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                 <TabsList variant="line" className={cn("mb-4", rightCollapsed && "lg:hidden")}>
                     {[
                       { value: "updates",   label: "Updates" },
-                      { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !doneMap[t.id]).length || undefined, badgeCls: "bg-primary text-primary-foreground" },
-                      { value: "encumbrances", label: "Encumbrances", badge: dealEncumbrances(deal).length || undefined, badgeCls: "bg-destructive text-primary-foreground" },
+                      { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !doneMap[t.id]).length || undefined, badgeTone: "default" as const },
+                      { value: "encumbrances", label: "Encumbrances", badge: dealEncumbrances(deal).length || undefined, badgeTone: "destructive" as const },
                       { value: "documents", label: "Docs" },
                       { value: "reminders", label: "Reminders" },
-                    ].map(({ value, label, badge, badgeCls }) => (
+                    ].map(({ value, label, badge, badgeTone }) => (
                       <TabsTrigger key={value} value={value}>
                         {label}
-                        {badge ? <span className={cn("ml-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-xxs font-bold", badgeCls ?? "bg-destructive text-primary-foreground")}>{badge}</span> : null}
+                        {badge ? <Badge variant={badgeTone ?? "destructive"} className="ml-1 h-4 min-w-4 px-1 text-xxs font-bold">{badge}</Badge> : null}
                       </TabsTrigger>
                     ))}
                   </TabsList>

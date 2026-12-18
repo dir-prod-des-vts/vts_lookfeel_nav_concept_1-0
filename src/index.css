@@ -45,6 +45,7 @@
     --color-success-text: color-mix(in oklch, var(--success) 78%, var(--foreground));
     --color-warning-text: color-mix(in oklch, var(--warning) 72%, var(--foreground));
     --color-declined-text: color-mix(in oklch, var(--declined) 78%, var(--foreground));
+    --color-fuchsia-text: color-mix(in oklch, var(--fuchsia) 78%, var(--foreground));
     --color-destructive-text: color-mix(in oklch, var(--destructive) 78%, var(--foreground));
     --color-destructive: var(--destructive);
     --color-success: var(--success);
@@ -52,6 +53,7 @@
     --color-highlight: var(--highlight);
     --color-highlight-foreground: var(--highlight-foreground);
     --color-declined: var(--declined);
+    --color-fuchsia: var(--fuchsia);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -106,6 +108,7 @@
     --highlight: oklch(0.86 0.17 95);
     --highlight-foreground: oklch(0.25 0.05 95);
     --declined: oklch(0.53 0.18 295);
+    --fuchsia: oklch(0.55 0.2 330);
 
     --border: oklch(0.88 0.008 258);
     --input: oklch(0.88 0.008 258);
@@ -162,6 +165,7 @@
     --highlight: oklch(0.82 0.16 95);
     --highlight-foreground: oklch(0.25 0.05 95);
     --declined: oklch(0.65 0.17 298);
+    --fuchsia: oklch(0.68 0.18 330);
 
     --border: oklch(0.32 0.006 258);
     --input: oklch(0.32 0.006 258);
@@ -205,6 +209,7 @@
     --highlight: oklch(0.80 0.15 95);
     --highlight-foreground: oklch(0.25 0.05 95);
     --declined: oklch(0.49 0.14 295);
+    --fuchsia: oklch(0.5 0.15 330);
     --border: oklch(0.88 0.008 258);
     --input: oklch(0.88 0.008 258);
     --ring: oklch(0.50 0.14 278);

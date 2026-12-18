@@ -2,7 +2,7 @@ import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { getSpaceEncumbranceCount } from "@/components/deal-profile"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuRange } from "@/components/blocks/filter-menu"
 import { FileText, Download, FileType2, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
@@ -64,20 +64,14 @@ function fmtSf(n: number) {
   return n >= 1000 ? `${(n / 1000).toFixed(0)}K sf` : `${n} sf`
 }
 
-const STATUS_CLS: Record<SpaceStatus, string> = {
-  Available:   "bg-success/10 text-success-text",
-  Unavailable: "bg-muted text-muted-foreground",
-  Archived:    "bg-muted/60 text-muted-foreground/60",
-}
-
 /** Availability and status are two separate facts; the single stored status is split into both. */
 const availabilityOf = (s: Space) => (s.status === "Available" ? "Available" : "Not available")
 const lifecycleOf = (s: Space) => (s.status === "Archived" ? "Archived" : "Active")
 
-const LISTING_CLS: Record<ListingStatus, string> = {
-  Active:   "bg-primary/10 text-primary",
-  Draft:    "bg-warning/10 text-warning-text",
-  Inactive: "bg-muted text-muted-foreground",
+const LISTING_TONE: Record<ListingStatus, BadgeTone> = {
+  Active:   "info",
+  Draft:    "warning",
+  Inactive: "neutral",
 }
 
 function Dash() {
@@ -130,7 +124,7 @@ function lcol(
 const ALL_COLUMNS: ColumnDef<Space>[] = [
   {
     id: "active", accessorFn: s => lifecycleOf(s), header: textHeader("Status"),
-    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Archived" ? "Archived" : "Available"]}>{lifecycleOf(row.original)}</Badge>,
+    cell: ({ row }) => <Badge variant={row.original.status === "Archived" ? "faded" : "success"}>{lifecycleOf(row.original)}</Badge>,
     meta: { label: "Status" },
   },
   {
@@ -150,7 +144,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
   },
   {
     id: "available", accessorFn: s => availabilityOf(s), header: textHeader("Availability"),
-    cell: ({ row }) => <Badge variant="secondary" className={STATUS_CLS[row.original.status === "Available" ? "Available" : "Unavailable"]}>{availabilityOf(row.original)}</Badge>,
+    cell: ({ row }) => <Badge variant={row.original.status === "Available" ? "success" : "neutral"}>{availabilityOf(row.original)}</Badge>,
     meta: { label: "Availability" },
   },
   {
@@ -168,7 +162,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
   lcol("lxd", "LXD", l => l.lxd),
   {
     id: "listingStatus", accessorFn: s => s.listingStatus, header: textHeader("Listing status"),
-    cell: ({ row }) => <Badge variant="secondary" className={LISTING_CLS[row.original.listingStatus]}>{LISTING_LABEL[row.original.listingStatus]}</Badge>,
+    cell: ({ row }) => <Badge variant={LISTING_TONE[row.original.listingStatus]}>{LISTING_LABEL[row.original.listingStatus]}</Badge>,
     meta: { label: "Listing status" },
   },
   {
@@ -490,25 +484,26 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
   const pct = (n: number, of = area) => (of ? `${((n / of) * 100).toFixed(1)}%` : "—")
   const horizon = new Date(); horizon.setMonth(horizon.getMonth() + 18)
   const leaseOfSpace = new Map(live.map(s => [s.id, leaseOf(s)] as const))
+  // Leased counts in-place tenants and committed leases. Physical counts only tenants already in place.
   const isLeased = (s: Space) => s.status === "Unavailable"
+  const isOccupied = (s: Space) => isLeased(s) && leaseOfSpace.get(s.id)?.leaseStatus !== "Committed"
   const isAvailable = (s: Space) => s.status === "Available"
   const rolls = (s: Space) => { const l = leaseOfSpace.get(s.id); return !!l && new Date(l.lxd) <= horizon }
   const subleased = (s: Space) => leaseOfSpace.get(s.id)?.type === "Sublease"
-  const isVacant = (s: Space) => !isLeased(s)
+  const isVacant = (s: Space) => !isOccupied(s)
 
   const leased = sizeOf(live.filter(isLeased))
+  const occupied = sizeOf(live.filter(isOccupied))
   const vacant = sizeOf(live.filter(isVacant))
   const available = sizeOf(live.filter(isAvailable))
   const roll = sizeOf(live.filter(rolls))
   const sub = sizeOf(live.filter(subleased))
 
-  // Like VTS: the five biggest groups, then the rest rolled into one row. Grouped by asset when
-  // several are shown, otherwise by floor.
-  const multi = new Set(live.map(s => s.asset)).size > 1
+  // Like VTS: the five biggest space types, then the rest rolled into one row.
   function breakdown(title: string, part: string, test: (s: Space) => boolean) {
     const groups = new Map<string, { part: number; total: number }>()
     for (const s of live) {
-      const key = multi ? s.asset : s.floor
+      const key = FILTER_VALUE.spaceType(s)
       const g = groups.get(key) ?? { part: 0, total: 0 }
       g.total += s.sf
       if (test(s)) g.part += s.sf
@@ -519,7 +514,7 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
     const head = sorted.slice(0, 5).map(([label, g]) => row(label, g))
     const rest = sorted.slice(5)
     if (rest.length) head.push(row(`${rest.length} remaining`, { part: rest.reduce((a, [, g]) => a + g.part, 0), total: rest.reduce((a, [, g]) => a + g.total, 0) }))
-    return { title, columns: [multi ? "Asset" : "Floor", part, "Total", "Share"], rows: head }
+    return { title, columns: ["Space type", part, "Total", "Share"], rows: head }
   }
 
   const kpis: KpiProps[] = [
@@ -528,9 +523,9 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
       { label: "Leased occupancy", value: pct(leased), subtext: fmtSf(leased),
         info: "Leased occupancy represents the percentage of size in your assets that currently have either in-place tenants or committed leases.",
         breakdown: breakdown("Leased occupancy", "Leased", isLeased) },
-      { label: "Physical occupancy", value: pct(leased), subtext: fmtSf(leased),
+      { label: "Physical occupancy", value: pct(occupied), subtext: fmtSf(occupied),
         info: "Physical occupancy represents the percentage of size in your assets that currently have in-place tenants.",
-        breakdown: breakdown("Physical occupancy", "Occupied", isLeased) },
+        breakdown: breakdown("Physical occupancy", "Occupied", isOccupied) },
       { label: "Physical vacancy", value: pct(vacant), subtext: fmtSf(vacant),
         info: "Physical vacancy represents the percentage of size that does not currently have an in-place tenant.",
         breakdown: breakdown("Physical vacancy", "Vacant", isVacant) },
@@ -548,11 +543,17 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
   ]
 
   return (
-    <Card className="gap-0 py-0">
-      <KpiGroup className="@6xl:grid-cols-8">
-        {kpis.map(k => <Kpi key={k.label} {...k} />)}
-      </KpiGroup>
-    </Card>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h2 className="text-sm font-medium text-foreground">Portfolio totals:</h2>
+        <p className="text-xs text-muted-foreground">Keyword search and filters do not apply.</p>
+      </div>
+      <Card className="gap-0 py-0">
+        <KpiGroup className="@6xl:grid-cols-8">
+          {kpis.map(k => <Kpi key={k.label} {...k} />)}
+        </KpiGroup>
+      </Card>
+    </div>
   )
 }
 
@@ -608,8 +609,27 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
     return r
   }, [filterValue, isMultiAsset, assets, search, lifecycles])
 
+  // As in VTS, the metrics follow the filters but not the keyword search or the availability and status tabs, so they always describe the whole portfolio in scope.
+  const kpiSpaces = React.useMemo(() => {
+    let r = [...SPACES].filter(sp => !assets?.length || assets.some(a => a.name === sp.asset))
+    for (const [key, v] of Object.entries(filterValue)) {
+      if (key === SEARCH_ID || key === "availability" || key === "lifecycle") continue
+      if (key === "size") {
+        const { min, max } = v as FilterMenuRange
+        r = r.filter(sp => sp.sf >= min && (max >= SIZE_MAX || sp.sf <= max))
+        continue
+      }
+      const values = v as string[]
+      if (!values.length) continue
+      r = r.filter(sp => values.includes(FILTER_VALUE[key]?.(sp) ?? String(sp[key as keyof Space])))
+    }
+    return r
+  }, [filterValue, assets])
+
   return (
     <div className="space-y-4">
+      <SpacesKpi spaces={kpiSpaces} />
+
       <div className="flex flex-wrap items-center gap-2">
         <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
           <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
@@ -639,8 +659,6 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
           )}
         </div>
       </div>
-
-      <SpacesKpi spaces={filtered} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable

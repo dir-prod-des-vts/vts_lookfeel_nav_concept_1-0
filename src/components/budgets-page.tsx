@@ -1,6 +1,7 @@
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import { type BudgetInputs } from "@/lib/budget-profile-data"
-import { cn, cardBase } from "@/lib/utils"
+import { cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { Button } from "@/components/ui/button"
 import { AiActionButton } from "@/components/ai-action-button"
@@ -170,11 +171,7 @@ function col(
 
 const COLUMNS: ColumnDef<Budget>[] = [
   col("status", "Status", b => (b.archived ? "Archived" : "Active"), b => (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-      b.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"
-    )}>
-      {b.archived ? "Archived" : "Active"}
-    </span>
+    <Badge variant={b.archived ? "neutral" : "success"}>{b.archived ? "Archived" : "Active"}</Badge>
   )),
   col("label", "Label", b => b.label.toLowerCase(), b => b.label ? <span className="text-foreground">{b.label}</span> : <Dash />, { search: true }),
   col("asset", "Asset", b => b.asset.toLowerCase(), b => <Muted>{b.asset}</Muted>, { search: true }),

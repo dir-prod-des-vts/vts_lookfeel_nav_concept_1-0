@@ -1,3 +1,4 @@
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -44,10 +45,10 @@ function urgency(months: number): "urgent" | "soon" | "later" {
   return "later"
 }
 
-const PILL: Record<ReturnType<typeof urgency>, string> = {
-  urgent: "bg-destructive/10 text-destructive-text",
-  soon:   "bg-warning/10 text-warning-text",
-  later:  "bg-primary/10 text-sidebar-primary",
+const PILL_TONE: Record<ReturnType<typeof urgency>, BadgeTone> = {
+  urgent: "destructive",
+  soon:   "warning",
+  later:  "info",
 }
 
 function fmtMonths(n: number) {
@@ -135,9 +136,7 @@ const CriticalDates = React.forwardRef<HTMLDivElement, CriticalDatesProps>(
                     {d.date}
                   </TableCell>
                   <TableCell className="py-2.5 pl-3 text-right whitespace-nowrap">
-                    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums", PILL[u])}>
-                      {fmtMonths(d.monthsOut)}
-                    </span>
+                    <Badge variant={PILL_TONE[u]} className="tabular-nums">{fmtMonths(d.monthsOut)}</Badge>
                   </TableCell>
                   <TableCell className="py-2.5 pl-2 text-right whitespace-nowrap">
                     <AgentBtn entity="Event" label={`${d.tenant} — ${d.type} · ${d.space}, ${d.sf.toLocaleString()} sf · ${d.date} (${fmtMonths(d.monthsOut)} out)`} onClick={e => e.stopPropagation()} />

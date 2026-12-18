@@ -1,5 +1,5 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/badge.tsx). Edit only to fix imports.
-// Source: shadcn/ui "badge" (base-nova), added 2026-10-26. Modified: none.
+// Synced from reimagined @ 149b3d52 (design-system/src/ui/badge.tsx).
+// Source: shadcn/ui "badge" (base-nova), added 2026-10-26. Modified: status tone variants (success, info, warning, declined, fuchsia, neutral, faded) added, and destructive text uses the accessible destructive-text token. This is the only badge component; every variant uses theme tokens only.
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -12,8 +12,15 @@ const badgeVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+        success: "bg-success/10 text-success-text [a]:hover:bg-success/20",
+        info: "bg-primary/10 text-primary [a]:hover:bg-primary/20",
+        warning: "bg-warning/10 text-warning-text [a]:hover:bg-warning/20",
+        declined: "bg-declined/10 text-declined-text [a]:hover:bg-declined/20",
+        fuchsia: "bg-fuchsia/10 text-fuchsia-text [a]:hover:bg-fuchsia/20",
+        neutral: "bg-muted text-muted-foreground [a]:hover:bg-muted/70",
+        faded: "bg-muted/60 text-muted-foreground/60 [a]:hover:bg-muted/80",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "bg-destructive/10 text-destructive-text focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
         outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
@@ -24,6 +31,9 @@ const badgeVariants = cva(
     },
   },
 );
+
+/** The variants that name a status or a category color. Pick by meaning: success = live or good, info = in progress, warning = needs attention, destructive = overdue, at risk or failed, neutral = inactive, faded = archived. */
+export type BadgeTone = Exclude<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, "default" | "secondary" | "outline" | "ghost" | "link">
 
 function Badge({
   className,

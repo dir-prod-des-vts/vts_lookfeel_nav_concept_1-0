@@ -1,3 +1,4 @@
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
@@ -234,21 +235,21 @@ const Dash = () => <span className="text-muted-foreground/50">-</span>
 
 // ── Badge styles ──────────────────────────────────────────────────────────────
 
-const TYPE_CLS: Record<DateCategory, string> = {
-  "Expiring":          "bg-destructive/10 text-destructive-text",
-  "Renewal":           "bg-primary/10 text-primary",
-  "Option":            "bg-declined/10 text-declined-text",
-  "Rent commencement": "bg-success/10 text-success-text",
-  "TI deadline":       "bg-warning/10 text-warning-text",
-  "Inspection":        "bg-muted text-muted-foreground",
-  "Notice":            "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400",
+const TYPE_TONE: Record<DateCategory, BadgeTone> = {
+  "Expiring":          "destructive",
+  "Renewal":           "info",
+  "Option":            "declined",
+  "Rent commencement": "success",
+  "TI deadline":       "warning",
+  "Inspection":        "neutral",
+  "Notice":            "fuchsia",
 }
 
-const STATUS_CLS: Record<ActionStatus, string> = {
-  "Pending":           "bg-muted text-muted-foreground",
-  "Notice sent":       "bg-primary/10 text-primary",
-  "Awaiting response": "bg-warning/10 text-warning-text",
-  "Resolved":          "bg-success/10 text-success-text",
+const STATUS_TONE: Record<ActionStatus, BadgeTone> = {
+  "Pending":           "neutral",
+  "Notice sent":       "info",
+  "Awaiting response": "warning",
+  "Resolved":          "success",
 }
 
 // ── Activity log dialog ───────────────────────────────────────────────────────
@@ -507,9 +508,7 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
         accessorFn: r => r.dateType.toLowerCase(),
         header: header("Date type"),
         cell: ({ row }) => (
-          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", TYPE_CLS[row.original.dateType])}>
-            {row.original.dateType}
-          </span>
+          <Badge variant={TYPE_TONE[row.original.dateType]}>{row.original.dateType}</Badge>
         ),
       },
       {
@@ -517,9 +516,7 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
         accessorFn: r => r.status.toLowerCase(),
         header: header("Status"),
         cell: ({ row }) => (
-          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", STATUS_CLS[row.original.status])}>
-            {row.original.status}
-          </span>
+          <Badge variant={STATUS_TONE[row.original.status]}>{row.original.status}</Badge>
         ),
       },
       {

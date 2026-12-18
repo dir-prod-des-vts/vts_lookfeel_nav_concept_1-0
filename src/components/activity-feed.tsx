@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { AGENT_ICON_MAP } from "@/components/agents-page"
 
@@ -35,6 +35,12 @@ const SENTIMENT_TAG: Record<FeedSentiment, string> = {
   positive: "bg-success/10 text-success-text",
   neutral: "bg-warning/15 text-warning-text",
   negative: "bg-destructive/10 text-destructive-text",
+}
+
+const SENTIMENT_TONE: Record<FeedSentiment, BadgeTone> = {
+  positive: "success",
+  neutral: "warning",
+  negative: "destructive",
 }
 
 const SENTIMENT_TEXT: Record<FeedSentiment, string> = {
@@ -69,7 +75,7 @@ function FeedFooterMeta({ meta }: { meta: FeedMeta }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {meta.sentiment && (
-        <Badge className={cn("h-4 px-1.5 font-normal", SENTIMENT_TAG[meta.sentiment])}>{SENTIMENT_LABEL[meta.sentiment]}</Badge>
+        <Badge variant={SENTIMENT_TONE[meta.sentiment]} className="h-4 px-1.5 font-normal">{SENTIMENT_LABEL[meta.sentiment]}</Badge>
       )}
       {meta.asset && (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="h-3 w-3" />{meta.asset}</span>

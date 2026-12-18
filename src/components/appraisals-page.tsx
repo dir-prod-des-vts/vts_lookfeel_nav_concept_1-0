@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import { cn, cardBase } from "@/lib/utils"
@@ -147,11 +148,7 @@ const COLUMNS: ColumnDef<Appraisal>[] = [
     meta: { label: "Status" },
     enableSorting: false,
     cell: ({ row }) => (
-      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        row.original.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"
-      )}>
-        {row.original.archived ? "Archived" : "Active"}
-      </span>
+      <Badge variant={row.original.archived ? "neutral" : "success"}>{row.original.archived ? "Archived" : "Active"}</Badge>
     ),
   },
   { accessorKey: "label", header: textHeader("Label"), meta: { label: "Label" }, cell: ({ row }) => <TextCell strong>{row.original.label || <Dash />}</TextCell> },

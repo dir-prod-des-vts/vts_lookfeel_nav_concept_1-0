@@ -1,10 +1,10 @@
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import {
@@ -276,12 +276,9 @@ function AgentRail({
                     {agent.schedule}
                   </p>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <span className={cn(
-                      "text-xxs px-1.5 py-0.5 rounded-full font-medium",
-                      agent.status === "active" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"
-                    )}>
+                    <Badge variant={agent.status === "active" ? "success" : "warning"}>
                       {agent.status === "active" ? "Active" : "Paused"}
-                    </span>
+                    </Badge>
                     <span className={cn("text-xxs", activeAgentId === agent.id ? "text-primary/70" : "text-muted-foreground")}>
                       {agent.lastRun}
                     </span>
@@ -512,18 +509,12 @@ function AgentSettingsPanel({
             className="text-sm font-medium border-transparent shadow-none bg-transparent focus-visible:border-input focus-visible:bg-card h-7 px-1.5 min-w-0 flex-1"
           />
           {agent && !isCustomRule && (
-            <Badge
-              variant="secondary"
-              className={cn(
-                "text-xs h-7 px-2.5 shrink-0",
-                agent.status === "active" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"
-              )}
-            >
+            <Badge variant={agent.status === "active" ? "success" : "warning"} className="h-7 px-2.5 shrink-0">
               {agent.status === "active" ? "Active" : "Paused"}
             </Badge>
           )}
           {(isNew || typeData || isCustomRule) && (
-            <Badge variant="secondary" className="text-xs h-7 px-2.5 shrink-0 bg-muted text-muted-foreground">
+            <Badge variant="neutral" className="h-7 px-2.5 shrink-0">
               {isCustomRule ? "Waiting for approval" : "Draft"}
             </Badge>
           )}
@@ -671,7 +662,7 @@ function AgentSettingsPanel({
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox checked={emailSummary} onCheckedChange={v => setEmailSummary(!!v)} />
             <span className="text-sm text-foreground">Also email me a summary with a link to the list</span>
-            <Badge variant="secondary" className="text-xxs h-5 px-1.5 bg-muted text-muted-foreground">Later</Badge>
+            <Badge variant="neutral">Later</Badge>
           </label>
         </div>
 
