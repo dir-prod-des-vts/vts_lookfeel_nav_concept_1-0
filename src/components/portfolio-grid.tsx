@@ -43,7 +43,7 @@ export function AssetCard({ asset, deals, onClick, onStatClick, body }: { asset:
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
         {kpi.alert && (
           <div className="absolute right-3 top-3">
-            <Badge className="bg-destructive text-white"><TriangleAlert />{kpi.alert}</Badge>
+            <Badge variant="destructive"><TriangleAlert data-icon="inline-start" />{kpi.alert}</Badge>
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 px-4 pb-3">

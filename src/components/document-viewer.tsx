@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { DocStatusBadge } from "@/components/doc-status-badge"
+import { DocStatusLabel } from "@/components/doc-status-label"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -411,7 +411,7 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
             <DialogTitle className="truncate text-lg font-semibold">{lease?.tenant ?? assetName ?? "Building documents"}</DialogTitle>
             <DialogDescription className="truncate">{lease ? `${lease.asset}, Suite ${lease.suite}` : "Building document"}</DialogDescription>
           </div>
-          <DocStatusBadge status={doc.status} />
+          <DocStatusLabel status={doc.status} />
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" className="max-w-64" />}>
               <FileText />

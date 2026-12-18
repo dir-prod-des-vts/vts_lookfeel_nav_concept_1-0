@@ -74,7 +74,7 @@ const STATUS_CLASS: Record<LeaseRow["status"], string> = {
   Negotiating: "bg-declined/15 text-declined border-transparent",
 }
 
-function StatusBadge({ status }: { status: LeaseRow["status"] }) {
+function LeaseStatusLabel({ status }: { status: LeaseRow["status"] }) {
   return <Badge className={STATUS_CLASS[status]}>{status}</Badge>
 }
 
@@ -146,7 +146,7 @@ const COLUMNS: ColumnDef<LeaseRow>[] = [
   {
     accessorKey: "status",
     header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Status" enableColumnPinning enableColumnOrdering />,
-    cell: ({ row }) => <StatusBadge status={row.getValue("status")} />,
+    cell: ({ row }) => <LeaseStatusLabel status={row.getValue("status")} />,
     filterFn: "includesString",
   },
   {
@@ -185,7 +185,7 @@ const BASIC_COLUMNS: ColumnDef<LeaseRow>[] = [
   {
     accessorKey: "status",
     header: "Status",
-    cell: ({ row }) => <StatusBadge status={row.getValue("status")} />,
+    cell: ({ row }) => <LeaseStatusLabel status={row.getValue("status")} />,
   },
 ]
 
@@ -306,7 +306,7 @@ const GROUPING_COLUMNS: ColumnDef<LeaseRow>[] = [
   {
     accessorKey: "status",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
-    cell: ({ row }) => <StatusBadge status={row.getValue("status")} />,
+    cell: ({ row }) => <LeaseStatusLabel status={row.getValue("status")} />,
     enableGrouping: false,
   },
 ]

@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef } from "@/components/ui/data-table"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
-import { DocStatusBadge, DocSetStatusBadge, DOC_STATUS_LABEL } from "@/components/doc-status-badge"
+import { DocStatusLabel, DocSetStatusLabel, DOC_STATUS_LABEL } from "@/components/doc-status-label"
 import { Building2, CircleCheck, Eye, FileText, FolderOpen, Layers, Lock, Pencil, Plus, Search, ShieldCheck, Sparkles, Upload, Users, X } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -507,11 +507,11 @@ export function DocVaultPage({ className, assetName = DEFAULT_ASSET, enabled = t
     { id: "space", aggregatedCell: () => null, accessorFn: d => d.spaces ?? "Whole building", header: head("Space"), cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.spaces ?? "Whole building"}</span> },
     { id: "type", aggregatedCell: () => null, accessorFn: d => TYPE_LABEL[d.scope], header: head("Type"), cell: ({ row }) => <Badge variant="outline" className="font-medium">{row.original.scope === "tenant" ? "Tenant" : "Building"}</Badge> },
     { accessorKey: "modified", aggregatedCell: () => null, header: head("Modified"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{fmtDate(row.original.modified)}</span> },
-    { accessorKey: "status", header: head("Status"), cell: ({ row }) => <DocStatusBadge status={row.original.status} />,
+    { accessorKey: "status", header: head("Status"), cell: ({ row }) => <DocStatusLabel status={row.original.status} />,
       // A tenant row shows the status of its whole document set; category rows and building documents show none.
       aggregatedCell: ({ row }) => {
         const leaves = row.getLeafRows().map(r => r.original)
-        return row.depth === 0 && leaves.length > 0 && leaves.every(d => d.scope === "tenant") ? <DocSetStatusBadge docs={leaves} /> : null
+        return row.depth === 0 && leaves.length > 0 && leaves.every(d => d.scope === "tenant") ? <DocSetStatusLabel docs={leaves} /> : null
       } },
     { id: "abstract", enableSorting: false, meta: { label: "Abstract" }, header: () => null,
       cell: ({ row }) => <AbstractCell docs={[row.original]} onView={onViewAbstract} />,

@@ -1,5 +1,6 @@
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import * as React from "react"
-import { cn, cardBase } from "@/lib/utils"
+import { cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { Button } from "@/components/ui/button"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
@@ -209,18 +210,18 @@ function buildRows(spaces: LeasedSpace[], asset: AssetRef): OptionRow[] {
 const fmtDate = (d: Date | null) => !d ? "-" : `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`
 const Muted = ({ children }: { children: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>
 
-const TYPE_CLS: Record<OptionType, string> = {
-  "Renewal option":     "bg-primary/15 text-primary",
-  "Expansion option":   "bg-success/15 text-success-text",
-  "Termination option": "bg-destructive/15 text-destructive-text",
-  "Contraction option": "bg-warning/15 text-warning-text",
-  "ROFO":               "bg-declined/15 text-declined-text",
-  "ROFR":               "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400",
+const TYPE_TONE: Record<OptionType, BadgeTone> = {
+  "Renewal option":     "info",
+  "Expansion option":   "success",
+  "Termination option": "destructive",
+  "Contraction option": "warning",
+  "ROFO":               "declined",
+  "ROFR":               "fuchsia",
 }
 
-const STATUS_CLS: Record<OptionRow["rightsStatus"], string> = {
-  "Active":  "bg-success/15 text-success-text",
-  "Expired": "bg-muted text-muted-foreground",
+const STATUS_TONE: Record<OptionRow["rightsStatus"], BadgeTone> = {
+  "Active":  "success",
+  "Expired": "neutral",
 }
 
 function col(
@@ -254,14 +255,10 @@ const ALL_COLUMNS: ColumnDef<OptionRow>[] = [
   },
   col("asset", "Asset", r => r.asset.toLowerCase(), r => <Muted>{r.asset}</Muted>),
   col("optionType", "Type", r => r.optionType, r => (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", TYPE_CLS[r.optionType])}>
-      {r.optionType}
-    </span>
+    <Badge variant={TYPE_TONE[r.optionType]}>{r.optionType}</Badge>
   )),
   col("rightsStatus", "Status", r => r.rightsStatus, r => (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", STATUS_CLS[r.rightsStatus])}>
-      {r.rightsStatus}
-    </span>
+    <Badge variant={STATUS_TONE[r.rightsStatus]}>{r.rightsStatus}</Badge>
   )),
   col("targets", "Targets", r => r.targets.toLowerCase(), r => r.targets),
   col("noticeStart", "Notice start", r => r.noticeStart?.getTime() ?? Number.MAX_SAFE_INTEGER, r => <Muted>{fmtDate(r.noticeStart)}</Muted>),

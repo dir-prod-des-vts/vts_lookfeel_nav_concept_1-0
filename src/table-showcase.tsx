@@ -27,7 +27,7 @@ const STATUS_STYLES: Record<string, string> = {
   Expired: "bg-muted text-muted-foreground",
 }
 
-function StatusBadge({ status }: { status: string }) {
+function LeaseStatusLabel({ status }: { status: string }) {
   return (
     <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${STATUS_STYLES[status] ?? STATUS_STYLES.Expired}`}>
       {status}
@@ -111,7 +111,7 @@ function App() {
                     <TableCell className="text-muted-foreground">{l.start}</TableCell>
                     <TableCell>{l.exp}</TableCell>
                     <TableCell className="font-medium">${l.ner}/SF</TableCell>
-                    <TableCell><StatusBadge status={l.status} /></TableCell>
+                    <TableCell><LeaseStatusLabel status={l.status} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -153,7 +153,7 @@ function App() {
                     <TableCell className="text-muted-foreground">{l.building}</TableCell>
                     <TableCell>{l.exp}</TableCell>
                     <TableCell className="font-medium">${l.ner}/SF</TableCell>
-                    <TableCell><StatusBadge status={l.status} /></TableCell>
+                    <TableCell><LeaseStatusLabel status={l.status} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -200,7 +200,7 @@ function App() {
                     <TableCell className="text-muted-foreground">{l.building}</TableCell>
                     <TableCell>{l.exp}</TableCell>
                     <TableCell className="font-medium">${l.ner}/SF</TableCell>
-                    <TableCell><StatusBadge status={l.status} /></TableCell>
+                    <TableCell><LeaseStatusLabel status={l.status} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -258,7 +258,7 @@ function App() {
                     <TableCell className="py-1 text-xs text-muted-foreground">{l.building}</TableCell>
                     <TableCell className="py-1 text-xs">{l.exp}</TableCell>
                     <TableCell className="py-1 text-xs font-medium">${l.ner}</TableCell>
-                    <TableCell className="py-1"><StatusBadge status={l.status} /></TableCell>
+                    <TableCell className="py-1"><LeaseStatusLabel status={l.status} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

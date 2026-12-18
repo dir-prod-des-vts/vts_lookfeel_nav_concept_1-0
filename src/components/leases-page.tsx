@@ -1,3 +1,4 @@
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
@@ -100,11 +101,11 @@ const shortDate = (s: string) => (s ? `${s.slice(0, 6)}${s.slice(8, 10)}` : "")
 /** MM/DD/YYYY to a sortable YYYYMMDD string. Empty dates sort first. */
 function dateKey(s: string) { return s ? `${s.slice(6, 10)}${s.slice(0, 2)}${s.slice(3, 5)}` : "" }
 
-const LEASE_STATUS_CLS: Record<Lease["leaseStatus"], string> = {
-  "In Place":  "bg-success/15 text-success-text",
-  "Committed": "bg-primary/15 text-primary",
-  "Subleased": "bg-warning/15 text-warning-text",
-  "Expired":   "bg-muted text-muted-foreground",
+const LEASE_STATUS_TONE: Record<Lease["leaseStatus"], BadgeTone> = {
+  "In Place":  "success",
+  "Committed": "info",
+  "Subleased": "warning",
+  "Expired":   "neutral",
 }
 
 const Dash = () => <span className="text-muted-foreground/40">{"-"}</span>
@@ -148,9 +149,7 @@ const COLUMNS: ColumnDef<Lease>[] = [
   col("suite", "Spaces", l => l.suite, l => l.suite, { search: true }),
   col("sf", "Total lease size", l => l.sf, l => <Num className="font-medium text-foreground">{fmtSf(l.sf)}</Num>, { right: true }),
   col("leaseStatus", "Lease status", l => l.leaseStatus, l => (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", LEASE_STATUS_CLS[l.leaseStatus])}>
-      {l.leaseStatus}
-    </span>
+    <Badge variant={LEASE_STATUS_TONE[l.leaseStatus]}>{l.leaseStatus}</Badge>
   )),
   col("lcd", "LCD", l => dateKey(l.lcd), l => <Muted>{shortDate(l.lcd)}</Muted>),
   col("lxd", "LXD", l => dateKey(l.lxd), l => <Muted>{shortDate(l.lxd)}</Muted>),

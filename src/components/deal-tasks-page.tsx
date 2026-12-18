@@ -1,7 +1,7 @@
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -143,16 +143,16 @@ const ALL_ROWS = buildRows()
 
 // ── Badge styles ──────────────────────────────────────────────────────────────
 
-const TASK_STATUS_CLS: Record<TaskStatus, string> = {
-  "Pending":  "bg-muted text-muted-foreground",
-  "Complete": "bg-success/10 text-success-text",
-  "Overdue":  "bg-destructive/10 text-destructive-text",
+const TASK_STATUS_TONE: Record<TaskStatus, BadgeTone> = {
+  "Pending":  "neutral",
+  "Complete": "success",
+  "Overdue":  "destructive",
 }
 
-const DEAL_STATUS_CLS: Record<string, string> = {
-  "active":   "bg-success/10 text-success-text",
-  "stalled":  "bg-warning/10 text-warning-text",
-  "at-risk":  "bg-destructive/10 text-destructive-text",
+const DEAL_STATUS_TONE: Record<string, BadgeTone> = {
+  "active":   "success",
+  "stalled":  "warning",
+  "at-risk":  "destructive",
 }
 
 const STAGE_ORDER: StageValue[] = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out", "Executed"]
@@ -243,7 +243,7 @@ function buildColumns(doneSet: Set<string>, toggleDone: (id: string) => void): C
     {
       id: "dealStatus", accessorFn: r => r.dealStatus, header: textHeader("Deal status"),
       cell: ({ row }) => (
-        <Badge variant="secondary" className={cn("capitalize", DEAL_STATUS_CLS[row.original.dealStatus] ?? "bg-muted text-muted-foreground")}>
+        <Badge variant={DEAL_STATUS_TONE[row.original.dealStatus] ?? "neutral"} className="capitalize">
           {row.original.dealStatus === "at-risk" && <AlertTriangle />}
           {row.original.dealStatus}
         </Badge>
@@ -274,7 +274,7 @@ function buildColumns(doneSet: Set<string>, toggleDone: (id: string) => void): C
       cell: ({ row }) => {
         const status = effectiveStatusOf(row.original, doneSet.has(row.original.id))
         return (
-          <Badge variant="secondary" className={TASK_STATUS_CLS[status]}>
+          <Badge variant={TASK_STATUS_TONE[status]}>
             {status === "Complete" && <CheckCircle2 />}
             {status === "Overdue" && <AlertTriangle />}
             {status}

@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
-import { DocStatusBadge } from "@/components/doc-status-badge"
+import { DocStatusLabel } from "@/components/doc-status-label"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -200,7 +200,7 @@ function DocumentsTab({ docs, onOpen }: { docs: ViewerDoc[]; onOpen: (t: ViewerT
                           <ItemDescription>Uploaded {fmtDate(d.uploaded)}</ItemDescription>
                         </ItemContent>
                         <ItemActions>
-                          <DocStatusBadge status={d.status} />
+                          <DocStatusLabel status={d.status} />
                           <Button variant="outline" size="sm" onClick={() => onOpen({ docId: d.id })}><Eye />View document</Button>
                         </ItemActions>
                       </Item>
@@ -262,8 +262,8 @@ function CriticalDatesTab({ dates, onOpenSource }: { dates: CriticalDate[]; onOp
     { id: "when", enableSorting: false, header: () => "Status", cell: ({ row }) => {
       const d = dayDiff(row.original.date)
       return d < 0
-        ? <Badge variant="outline" className="border-border bg-muted font-medium text-muted-foreground">Past</Badge>
-        : <Badge variant="outline" className={cn("font-medium", d <= 365 ? "border-warning/20 bg-warning/10 text-warning-text" : "border-success/20 bg-success/10 text-success-text")}>{d <= 365 ? `In ${d} days` : "Upcoming"}</Badge>
+        ? <Badge variant="neutral">Past</Badge>
+        : <Badge variant={d <= 365 ? "warning" : "success"}>{d <= 365 ? `In ${d} days` : "Upcoming"}</Badge>
     } },
     { accessorKey: "note", header: () => "Note", cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.note}</span> },
     { id: "source", enableSorting: false, header: () => null, cell: ({ row }) => <div className="flex justify-end"><Button variant="outline" size="sm" onClick={() => onOpenSource(row.original)}><FileText />Source</Button></div> },

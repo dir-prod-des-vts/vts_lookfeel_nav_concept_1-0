@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import { PieChart, Pie, Cell } from "recharts"
 import { cn, cardBase } from "@/lib/utils"
@@ -114,18 +115,11 @@ const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOvervi
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {dealCount > 0 && (
-                        <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success-text">
+                        <Badge variant="success">
                           {dealCount} {dealCount === 1 ? "deal" : "deals"}
-                        </span>
+                        </Badge>
                       )}
-                      <span className={cn(
-                        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-                        v.daysVacant > 180
-                          ? "bg-destructive/10 text-destructive-text"
-                          : v.daysVacant > 90
-                            ? "bg-warning/10 text-warning-text"
-                            : "bg-primary/10 text-primary"
-                      )}>{v.daysVacant} d</span>
+                      <Badge variant={v.daysVacant > 180 ? "destructive" : v.daysVacant > 90 ? "warning" : "info"} className="tabular-nums">{v.daysVacant} d</Badge>
                       <AgentBtn entity="Space" label={`${v.space} — ${v.sf.toLocaleString()} sf vacant · ${v.daysVacant} days on market`} onClick={e => e.stopPropagation()} />
                     </div>
                   </div>

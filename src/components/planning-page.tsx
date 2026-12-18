@@ -1,3 +1,4 @@
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { KpiBar } from "@/components/kpi-bar"
@@ -271,10 +272,10 @@ interface ActivityItem {
   category: "Budget" | "Appraisal" | "Comp"
 }
 
-const CATEGORY_CLS: Record<ActivityItem["category"], string> = {
-  "Budget":    "bg-primary/10 text-primary",
-  "Appraisal": "bg-success/10 text-success-text",
-  "Comp":      "bg-warning/10 text-warning-text",
+const CATEGORY_TONE: Record<ActivityItem["category"], BadgeTone> = {
+  "Budget":    "info",
+  "Appraisal": "success",
+  "Comp":      "warning",
 }
 
 function buildActivityItems(
@@ -404,9 +405,7 @@ function RecentActivityFeed({ items, className }: { items: ActivityItem[]; class
               </div>
               <div className="flex items-center gap-2 shrink-0 w-40 justify-end">
                 <span className="text-xs text-muted-foreground w-10 text-right shrink-0">{item.time}</span>
-                <span className={cn("text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap shrink-0", CATEGORY_CLS[item.category])}>
-                  {item.category}
-                </span>
+                <Badge variant={CATEGORY_TONE[item.category]} className="shrink-0">{item.category}</Badge>
                 <AgentBtn entity={item.category} label={item.title} />
               </div>
             </div>

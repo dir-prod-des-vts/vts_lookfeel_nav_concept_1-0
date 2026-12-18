@@ -29,7 +29,7 @@ import { SpacesPage, SPACES, type Space as SpacesPageSpace } from "@/components/
 import { SpaceDetailPage, type SpaceRef, type SpaceStatus } from "@/components/space-detail-page"
 import { PageBreadcrumb } from "@/components/page-breadcrumb"
 import { LeasesPage, LEASES, type Lease } from "@/components/leases-page"
-import { LeaseDetailPage, LeaseStatusBadge, type LeaseStatus } from "@/components/lease-detail-page"
+import { LeaseDetailPage, LeaseStatusSelect, type LeaseStatus } from "@/components/lease-detail-page"
 import { EmailFlow } from "@/components/email-flow"
 import { CompEmailFlow } from "@/components/comp-email-flow"
 import { AskVTSPage } from "@/components/ask-vts"
@@ -1268,7 +1268,7 @@ export default function App() {
           image: <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-full overflow-hidden border border-border/30 shadow-sm"><TenantLogoImage name={selectedLease.tenant} /></div>,
           actions: (
             <div className="flex items-center gap-2">
-              <LeaseStatusBadge status={selectedLeaseStatus} onChange={setSelectedLeaseStatus} />
+              <LeaseStatusSelect status={selectedLeaseStatus} onChange={setSelectedLeaseStatus} />
             </div>
           ),
         }

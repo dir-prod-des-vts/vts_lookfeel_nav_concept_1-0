@@ -29,7 +29,7 @@ const SPACE_STATUS_CONFIG: Record<SpaceStatus, { cls: string; dot: string }> = {
 
 const ALL_STATUSES: SpaceStatus[] = ["Available", "Occupied", "Unavailable", "Vacant", "Archived"]
 
-export function SpaceStatusBadge({ status, onChange }: { status: SpaceStatus; onChange: (s: SpaceStatus) => void }) {
+export function SpaceStatusSelect({ status, onChange }: { status: SpaceStatus; onChange: (s: SpaceStatus) => void }) {
   const [open, setOpen] = React.useState(false)
   const cfg = SPACE_STATUS_CONFIG[status] ?? SPACE_STATUS_CONFIG["Unavailable"]
   return (
@@ -72,7 +72,7 @@ export function SpaceDetailPage({ space, status, onStatusChange }: SpaceDetailPa
     <SpaceProfile
       spaceRef={space}
       className="flex-1"
-      statusControl={status && onStatusChange ? <SpaceStatusBadge status={status} onChange={onStatusChange} /> : undefined}
+      statusControl={status && onStatusChange ? <SpaceStatusSelect status={status} onChange={onStatusChange} /> : undefined}
     />
   )
 }

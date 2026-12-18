@@ -1663,7 +1663,7 @@ export function AgentDetailPanel({ agent }: { agent: AgentDef }) {
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-xl font-semibold text-foreground">{agent.name}</p>
             {agent.active && (
-              <Badge className="bg-success/15 text-success-text border-success/20 text-xs h-5 px-2">Active</Badge>
+              <Badge variant="success">Active</Badge>
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">{agent.tagline}</p>
@@ -1801,7 +1801,7 @@ function AgentGridCard({ agent, onClick }: { agent: AgentDef; onClick: () => voi
           <Icon className="h-5 w-5 text-primary" />
         </div>
         {agent.active && (
-          <Badge className="bg-success/15 text-success-text border-success/20 text-xs h-5 px-2 shrink-0">Active</Badge>
+          <Badge variant="success" className="shrink-0">Active</Badge>
         )}
         {!agent.available && (
           <Badge variant="secondary" className="text-xs h-5 px-2 shrink-0 gap-1">
@@ -1850,7 +1850,7 @@ function AgentModal({ agent, onClose }: { agent: AgentDef; onClose: () => void }
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-base font-semibold text-foreground">{agent.name}</p>
-                {agent.active && <Badge className="bg-success/15 text-success-text border-success/20 text-xs h-5 px-2">Active</Badge>}
+                {agent.active && <Badge variant="success">Active</Badge>}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">{agent.tagline}</p>
             </div>

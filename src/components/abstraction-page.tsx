@@ -2,7 +2,7 @@ import * as React from "react"
 import { toast } from "sonner"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar"
@@ -38,14 +38,14 @@ type View = "doc_sets" | "tasks"
 const TODAY = "2026-12-15"
 const OPEN_QUESTIONS: TaskStatus = "question_to_client"
 
-const STATUS_CLS: Record<TaskStatus, string> = {
-  submitted: "border-primary/20 bg-primary/10 text-primary",
-  work_in_progress: "border-primary/20 bg-primary/10 text-primary",
-  response_to_abg: "border-primary/20 bg-primary/10 text-primary",
-  approval_requested: "border-primary/20 bg-primary/10 text-primary",
-  question_to_client: "border-warning/20 bg-warning/10 text-warning-text",
-  abstract_completed: "border-success/20 bg-success/10 text-success-text",
-  do_not_process: "border-border bg-muted text-muted-foreground",
+const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
+  submitted: "info",
+  work_in_progress: "info",
+  response_to_abg: "info",
+  approval_requested: "info",
+  question_to_client: "warning",
+  abstract_completed: "success",
+  do_not_process: "neutral",
 }
 
 const initials = (name: string) => name.split(" ").map(w => w[0]).join("").slice(0, 2)
@@ -90,12 +90,12 @@ const peopleFor = (ids: string[]) => ids.map(id => PEOPLE.find(p => p.id === id)
 
 // ─── Small pieces ─────────────────────────────────────────────────────────────
 
-function StatusBadge({ status, docSet = false }: { status: TaskStatus; docSet?: boolean }) {
+function TaskStatusLabel({ status, docSet = false }: { status: TaskStatus; docSet?: boolean }) {
   const tip = (docSet ? DOC_SET_STATUS_TOOLTIP[status] : undefined) ?? TASK_STATUS_TOOLTIP[status]
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="inline-flex" />}>
-        <Badge variant="outline" className={cn("font-medium", STATUS_CLS[status])}>{STATUS_LABEL[status]}</Badge>
+        <Badge variant={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">{tip}</TooltipContent>
     </Tooltip>
@@ -311,7 +311,7 @@ function TaskPane({ row, hasAbstract, onClose, onViewAbstract, onViewFile, onApp
           <p className="eyebrow text-xs text-muted-foreground">Task details</p>
           <SheetTitle className="text-xl font-semibold">{live.taskId}</SheetTitle>
           <SheetDescription className="sr-only">Details for task {live.taskId}</SheetDescription>
-          <div className="mt-2"><StatusBadge status={task.status} /></div>
+          <div className="mt-2"><TaskStatusLabel status={task.status} /></div>
         </SheetHeader>
 
         {task.status === "approval_requested" && (
@@ -582,7 +582,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
   const taskActions = (r: TaskRow) => <Button variant="outline" size="sm" onClick={() => setTaskId(r.id)}><ListChecks />View task</Button>
 
   const docSetColumns = React.useMemo<ColumnDef<DocSetRow, unknown>[]>(() => [
-    { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} docSet /> },
+    { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} docSet /> },
     { accessorKey: "tenant", header: head("Tenant"), cell: ({ row }) => (
       <div className="flex items-center gap-2.5">
         <TenantAvatar name={row.original.tenant} />
@@ -601,7 +601,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
   ], [multiAsset, onViewAbstract])
 
   const taskColumns = React.useMemo<ColumnDef<TaskRow, unknown>[]>(() => [
-    { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+    { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} /> },
     ...(multiAsset ? [{ accessorKey: "asset", header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.asset}</span> } as ColumnDef<TaskRow, unknown>] : []),
     { accessorKey: "tenant", header: head("Tenant"), cell: ({ row }) => <div className="flex items-center gap-2.5"><TenantAvatar name={row.original.tenant} /><span className="text-sm">{row.original.tenant}</span></div> },
     { accessorKey: "assigneeNames", header: head("Assignees"), cell: ({ row }) => <Assignees people={row.original.assignees} /> },
@@ -615,7 +615,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
   ], [multiAsset])
 
   const subColumns = React.useMemo<ColumnDef<AbstractionTask, unknown>[]>(() => [
-    { accessorKey: "status", header: head("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+    { accessorKey: "status", header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} /> },
     { accessorKey: "documentType", header: head("Document type"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.documentType}</span> },
     { accessorKey: "id", header: head("Task ID"), cell: ({ row }) => muted(formatTaskId(row.original.id)) },
     { accessorKey: "createdOn", header: head("Created on"), cell: ({ row }) => muted(fmtDate(day(row.original.createdOn))) },

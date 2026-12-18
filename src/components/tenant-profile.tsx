@@ -16,7 +16,7 @@ import { cn, cardBase, sidebarBtn } from "@/lib/utils"
 import { KpiBar, type Kpi } from "@/components/kpi-bar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -926,9 +926,9 @@ function criticalDates(insights: LeaseInsight[]): CriticalDate[] {
 }
 
 function urgency(months: number) {
-  if (months <= 6) return { badge: "bg-destructive/10 text-destructive-text", text: "text-destructive" }
-  if (months <= 12) return { badge: "bg-warning/15 text-warning-text", text: "text-warning" }
-  return { badge: "bg-muted text-muted-foreground", text: "text-foreground" }
+  if (months <= 6) return { tone: "destructive" as BadgeTone, text: "text-destructive" }
+  if (months <= 12) return { tone: "warning" as BadgeTone, text: "text-warning" }
+  return { tone: "neutral" as BadgeTone, text: "text-foreground" }
 }
 
 function CriticalDatesCard({ insights, onJump }: { insights: LeaseInsight[]; onJump: (leaseId: string) => void }) {
@@ -963,7 +963,7 @@ function CriticalDatesCard({ insights, onJump }: { insights: LeaseInsight[]; onJ
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-semibold text-foreground group-hover:text-primary">{d.kind}</span>
-                    <Badge className={cn("h-4 px-1.5", u.badge)}>{d.months === 0 ? "This month" : `In ${d.months} ${d.months === 1 ? "month" : "months"}`}</Badge>
+                    <Badge variant={u.tone} className="h-4 px-1.5">{d.months === 0 ? "This month" : `In ${d.months} ${d.months === 1 ? "month" : "months"}`}</Badge>
                     {d.deal && <Badge variant="secondary" className="h-4 px-1.5">{dealTypeLabel(d.deal.dealType)} in {d.deal.stage}</Badge>}
                   </span>
                   <span className="text-xs text-muted-foreground">{d.lease.tenant}, {d.lease.asset}, {leaseUnit(d.lease)}</span>
@@ -1034,11 +1034,11 @@ function ChangesCard({ changes, onOpen }: { changes: ChangeItem[]; onOpen: (c: C
 const SIGNAL_KIND = {
   risk: {
     Icon: ShieldAlert, iconCls: "bg-destructive/10 text-destructive-text", subtitle: "Most urgent first",
-    tag: (s: Signal) => s.severity === "critical" ? { label: "Critical", cls: "bg-destructive/10 text-destructive-text" } : s.severity === "warning" ? { label: "Watch", cls: "bg-warning/15 text-warning-text" } : { label: "Info", cls: "bg-primary/10 text-primary" },
+    tag: (s: Signal) => s.severity === "critical" ? { label: "Critical", tone: "destructive" as BadgeTone } : s.severity === "warning" ? { label: "Watch", tone: "warning" as BadgeTone } : { label: "Info", tone: "info" as BadgeTone },
   },
   opportunity: {
     Icon: TrendingUp, iconCls: "bg-success/10 text-success-text", subtitle: "Biggest upside first",
-    tag: (_s: Signal): { label: string; cls: string } | null => null,
+    tag: (_s: Signal): { label: string; tone: BadgeTone } | null => null,
   },
 }
 
@@ -1084,11 +1084,11 @@ function SignalCard({ kind, title, empty, signals, onJump, embedded }: {
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-semibold text-foreground group-enabled:group-hover:text-primary">{s.title}</span>
-                    {tag && <Badge className={cn("h-4 px-1.5", tag.cls)}>{tag.label}</Badge>}
+                    {tag && <Badge variant={tag.tone} className="h-4 px-1.5">{tag.label}</Badge>}
                   </span>
                   <span className="text-xs text-muted-foreground">{s.detail}</span>
                 </span>
-                {s.due && <Badge variant="secondary" className="shrink-0 bg-muted font-normal text-muted-foreground">{s.due}</Badge>}
+                {s.due && <Badge variant="neutral" className="shrink-0 font-normal">{s.due}</Badge>}
                 {linked && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />}
               </Button>
             </li>
@@ -1192,9 +1192,9 @@ function StageTracker({ stage }: { stage: string }) {
   )
 }
 
-function DealStatusBadge({ deal }: { deal: Deal }) {
+function DealStatusLabel({ deal }: { deal: Deal }) {
   if (deal.status === "at-risk") return <Badge variant="destructive">At risk</Badge>
-  if (deal.status === "stalled") return <Badge className="bg-warning/15 text-warning-text border-transparent">Stalled</Badge>
+  if (deal.status === "stalled") return <Badge variant="warning">Stalled</Badge>
   return null
 }
 
@@ -1219,7 +1219,7 @@ function DealsTable({ deals, dead, onDealClick }: { deals: Deal[]; dead: ReturnT
         if (r.dead) {
           return (
             <div className="whitespace-normal">
-              <div className="flex flex-wrap items-center gap-1.5"><span className="text-muted-foreground">{r.dead.stageReached}</span><Badge variant="secondary" className="bg-muted text-muted-foreground">Dead</Badge></div>
+              <div className="flex flex-wrap items-center gap-1.5"><span className="text-muted-foreground">{r.dead.stageReached}</span><Badge variant="neutral">Dead</Badge></div>
               <p className="text-xs tabular-nums text-muted-foreground">Lost {fmtShort(r.dead.lostOn).replace(/, \d{4}$/, "")}</p>
             </div>
           )
@@ -1227,7 +1227,7 @@ function DealsTable({ deals, dead, onDealClick }: { deals: Deal[]; dead: ReturnT
         const d = r.deal
         return (
           <div className="whitespace-normal">
-            <div className="flex flex-wrap items-center gap-1.5"><span>{d.stage}</span><DealStatusBadge deal={d} /></div>
+            <div className="flex flex-wrap items-center gap-1.5"><span>{d.stage}</span><DealStatusLabel deal={d} /></div>
             <p className={cn("text-xs tabular-nums", d.stalledDays ? "text-warning" : "text-muted-foreground")}>
               {d.stalledDays ? `Stalled ${d.stalledDays} days` : `Updated ${fmtShort(d.lastUpdated).replace(/, \d{4}$/, "")}`}
             </p>
@@ -1308,7 +1308,7 @@ function DealsTab({ deals, dead, where, view, onViewChange, assets, onDealClick,
           const stalled = d.status === "stalled" || d.status === "at-risk"
           return (
             <EntityCard key={d.id} id={`deal-${d.id}`} tone={stalled ? "warning" : undefined}>
-              <EntityHeader avatar={d.tenant} title={d.tenant} sub={`${dealTypeLabel(d.dealType)} at ${d.asset}${d.space ? `, ${d.space}` : ""}`} badges={!(d.status === "stalled" && d.stalledDays) && <DealStatusBadge deal={d} />} />
+              <EntityHeader avatar={d.tenant} title={d.tenant} sub={`${dealTypeLabel(d.dealType)} at ${d.asset}${d.space ? `, ${d.space}` : ""}`} badges={!(d.status === "stalled" && d.stalledDays) && <DealStatusLabel deal={d} />} />
               <StageTracker stage={d.stage} />
               <StatStrip stats={[
                 { label: "Size", value: `${fmtCompact(d.sf)} sf`, hint: d.term ? `${Math.round(d.term / 12)} yr term` : "Term pending" },
@@ -1334,7 +1334,7 @@ function DealsTab({ deals, dead, where, view, onViewChange, assets, onDealClick,
               avatar={d.tenant}
               title={d.tenant}
               sub={`${dealTypeLabel(d.dealType)} at ${d.asset}`}
-              badges={<Badge variant="secondary" className="bg-muted text-muted-foreground">Dead</Badge>}
+              badges={<Badge variant="neutral">Dead</Badge>}
             />
             <p className="text-sm text-muted-foreground">{d.reason}</p>
             <StatStrip stats={[
@@ -1435,10 +1435,10 @@ function RequirementCards({ requirements, onDealClick, onTask }: { requirements:
           ]} />
           <div className="flex flex-wrap gap-1">
             <Badge variant="secondary">{r.floors}</Badge>
-            {r.mustHaves.slice(0, 3).map(m => <Badge key={m} variant="secondary" className="bg-muted font-normal text-muted-foreground">{m}</Badge>)}
+            {r.mustHaves.slice(0, 3).map(m => <Badge key={m} variant="neutral" className="font-normal">{m}</Badge>)}
             {r.mustHaves.length > 3 && (
               <Tooltip>
-                <TooltipTrigger render={<span />}><Badge variant="secondary" className="bg-muted font-normal text-muted-foreground">+{r.mustHaves.length - 3}</Badge></TooltipTrigger>
+                <TooltipTrigger render={<span />}><Badge variant="neutral" className="font-normal">+{r.mustHaves.length - 3}</Badge></TooltipTrigger>
                 <TooltipContent>{r.mustHaves.slice(3).join(", ")}</TooltipContent>
               </Tooltip>
             )}
@@ -1510,8 +1510,8 @@ function OptionChips({ options }: { options: string[] }) {
       {options.map(o => (
         <Badge
           key={o}
-          variant={o.startsWith("Termination") || o.startsWith("Contraction") ? "destructive" : "secondary"}
-          className={cn("font-normal", !(o.startsWith("Termination") || o.startsWith("Contraction")) && "bg-muted text-muted-foreground")}
+          variant={o.startsWith("Termination") || o.startsWith("Contraction") ? "destructive" : "neutral"}
+          className="font-normal"
         >
           {o.endsWith(" Option") ? `${o.replace(" Option", "")} option` : o}
         </Badge>
@@ -1951,12 +1951,12 @@ function ContactRow({ contact }: { contact: Contact }) {
           <Building2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
           <div className="flex flex-wrap gap-1">
             {contact.assets.slice(0, 2).map(a => (
-              <Badge key={a} variant="secondary" className="rounded-md bg-muted font-normal text-muted-foreground">{a}</Badge>
+              <Badge key={a} variant="neutral" className="rounded-md font-normal">{a}</Badge>
             ))}
             {contact.assets.length > 2 && (
               <Tooltip>
                 <TooltipTrigger render={<span />}>
-                  <Badge variant="secondary" className="rounded-md bg-muted font-normal text-muted-foreground">+{contact.assets.length - 2} more</Badge>
+                  <Badge variant="neutral" className="rounded-md font-normal">+{contact.assets.length - 2} more</Badge>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-64">{contact.assets.slice(2).join(", ")}</TooltipContent>
               </Tooltip>
@@ -2045,9 +2045,9 @@ const OPS_SAT_CONFIG = { nps: { label: "NPS", color: "var(--chart-2)" } } satisf
 
 function TrendChip({ trend, goodWhen, label }: { trend: OpsTrend; goodWhen: "up" | "down"; label: string }) {
   const Icon = trend === "up" ? TrendingUp : trend === "down" ? TrendingDown : Minus
-  const tone = trend === "flat" ? "text-muted-foreground bg-muted" : trend === goodWhen ? "text-success-text bg-success/10" : "text-destructive-text bg-destructive/10"
+  const tone: BadgeTone = trend === "flat" ? "neutral" : trend === goodWhen ? "success" : "destructive"
   return (
-    <Badge className={tone}><Icon />{label}</Badge>
+    <Badge variant={tone}><Icon />{label}</Badge>
   )
 }
 
@@ -2284,16 +2284,16 @@ function colHeader<T>(title: string, right = false): ColumnDef<T>["header"] {
   return ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className={right ? "justify-end" : undefined} />
 }
 
-const DOC_STATUS_CLS: Record<DocStatus, string> = {
-  "Expert verified": "bg-success/15 text-success-text border-transparent",
-  "AI extracted": "bg-primary/10 text-primary border-transparent",
-  "Needs review": "bg-warning/15 text-warning-text border-transparent",
+const DOC_STATUS_TONE: Record<DocStatus, BadgeTone> = {
+  "Expert verified": "success",
+  "AI extracted": "info",
+  "Needs review": "warning",
 }
 
 const DOC_STATUS_RANK: DocStatus[] = ["Needs review", "AI extracted", "Expert verified"]
 
-function DocStatusBadge({ status }: { status: DocStatus }) {
-  return <Badge className={DOC_STATUS_CLS[status]}>{status}</Badge>
+function DocStatusLabel({ status }: { status: DocStatus }) {
+  return <Badge variant={DOC_STATUS_TONE[status]}>{status}</Badge>
 }
 
 
@@ -2312,7 +2312,7 @@ function LeaseDocumentsCard({ lease, onOpenLease }: { lease: Lease; onOpenLease:
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <p className="text-sm font-semibold text-foreground">{lease.tenant}</p>
-            <DocStatusBadge status={status} />
+            <DocStatusLabel status={status} />
           </div>
           <p className="text-xs text-muted-foreground">{docs.length} documents at {lease.asset}, {leaseUnit(lease)}</p>
           <Button variant="link" size="sm" className="h-auto p-0 gap-1 self-start" onClick={() => onOpenLease(lease)}>
@@ -2331,7 +2331,7 @@ function LeaseDocumentsCard({ lease, onOpenLease }: { lease: Lease; onOpenLease:
                   <p className="text-sm text-foreground break-all">{d.name}</p>
                   <p className="text-xs text-muted-foreground">{d.type}, modified {fmtShort(d.modified)}</p>
                 </div>
-                <DocStatusBadge status={d.status} />
+                <DocStatusLabel status={d.status} />
               </li>
             ))}
           </ul>

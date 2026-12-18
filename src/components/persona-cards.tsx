@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
@@ -41,12 +41,6 @@ export interface PersonaCardProps {
 
 const isOpen = (d: Deal) => d.status !== "executed" && d.stage !== "Executed"
 const EARLY = ["Inquiry", "Touring"]
-const PILL = {
-  urgent: "bg-destructive/10 text-destructive-text",
-  soon: "bg-warning/10 text-warning-text",
-  good: "bg-success/10 text-success-text",
-  info: "bg-primary/10 text-sidebar-primary",
-}
 
 function inScope<T extends { asset: string }>(rows: T[], names: Set<string> | null) {
   return names ? rows.filter(r => names.has(r.asset)) : rows
@@ -201,14 +195,8 @@ function TenantCell({ name, sub }: { name: string; sub?: string }) {
 const STAGE_ORDER = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out", "Executed"]
 const stageRank = (s: string) => STAGE_ORDER.indexOf(s)
 
-function StagePill({ stage }: { stage: string }) {
-  return <span className="inline-flex items-center rounded-md border border-border/60 bg-background px-2.5 py-1 text-sm text-foreground whitespace-nowrap">{stage}</span>
-}
 
 
-function Pill({ tone, children }: { tone: keyof typeof PILL; children: React.ReactNode }) {
-  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums", PILL[tone])}>{children}</span>
-}
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>
@@ -243,9 +231,9 @@ export function ApprovalsCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="approval" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty="No deals are waiting on approval."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <StagePill stage={x.d.stage} /> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
           { key: "ner", label: "NER", right: true, value: x => x.d.ner, cell: x => (x.d.ner ? `$${x.d.ner.toFixed(2)}` : "–") },
-          { key: "approval", label: "Approval", value: x => (x.approval === "Your approval" ? 0 : 100000) - daysSince(x.d.lastUpdated), cell: x => (x.approval === "Your approval" ? <Pill tone="urgent">Your approval</Pill> : <Badge variant="secondary">In approval</Badge>) },
+          { key: "approval", label: "Approval", value: x => (x.approval === "Your approval" ? 0 : 100000) - daysSince(x.d.lastUpdated), cell: x => (x.approval === "Your approval" ? <Badge variant="destructive" className="tabular-nums">Your approval</Badge> : <Badge variant="secondary">In approval</Badge>) },
         ]} />
     </ActionCard>
   )
@@ -269,9 +257,9 @@ export function IdleDealsCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="idle" dir="desc" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty="Every open deal has been updated in the last 14 days."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <StagePill stage={x.d.stage} /> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
           { key: "where", label: showAsset ? "Asset" : "Space", value: x => (showAsset ? x.d.asset : x.d.space || x.d.floor || ""), cell: x => (showAsset ? x.d.asset : x.d.space || x.d.floor || "–") },
-          { key: "idle", label: "Idle", right: true, value: x => x.days, cell: x => <Pill tone={x.days >= 30 ? "urgent" : "soon"}>{x.days} days</Pill> },
+          { key: "idle", label: "Idle", right: true, value: x => x.days, cell: x => <Badge variant={x.days >= 30 ? "destructive" : "warning"} className="tabular-nums">{x.days} days</Badge> },
         ]} />
     </ActionCard>
   )
@@ -315,7 +303,7 @@ export function RollingLeasesCard({ deals, assetNames, nav, className }: Persona
         cols={[
           { key: "tenant", label: "Tenant", value: l => l.tenant, cell: l => <TenantCell name={l.tenant} /> },
           { key: "where", label: showAsset ? "Asset" : "Suite", value: l => (showAsset ? l.asset : l.suite), cell: l => (showAsset ? l.asset : l.suite) },
-          { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Pill tone={l.remaining <= 6 ? "urgent" : l.remaining <= 12 ? "soon" : "info"}>{l.remaining} mo</Pill> },
+          { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Badge variant={l.remaining <= 6 ? "destructive" : l.remaining <= 12 ? "warning" : "info"} className="tabular-nums">{l.remaining} mo</Badge> },
           { key: "deal", label: "Renewing", value: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? 1 : 0), cell: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? <Badge variant="secondary">Yes</Badge> : <Badge variant="outline">No</Badge>) },
         ]} />
     </ActionCard>
@@ -324,7 +312,7 @@ export function RollingLeasesCard({ deals, assetNames, nav, className }: Persona
 
 // ── Vacancy: occupancy and the spaces behind it ───────────────────────────────
 
-const vacancyTone = (days: number) => (days >= 180 ? "urgent" : days >= 90 ? "soon" : "info") as keyof typeof PILL
+const vacancyTone = (days: number): BadgeTone => (days >= 180 ? "destructive" : days >= 90 ? "warning" : "info")
 
 export function LargestVacanciesCard({ assetNames, nav, className }: PersonaCardProps) {
   const [scope, setScope] = React.useState("all")
@@ -363,7 +351,7 @@ export function LargestVacanciesCard({ assetNames, nav, className }: PersonaCard
           { key: "space", label: "Space", value: s => s.space, cell: s => <span className="truncate text-sm font-medium text-foreground">{s.space}</span> },
           { key: "where", label: showAsset ? "Asset" : "Floor", value: s => (showAsset ? s.asset : s.floorNum ?? 0), cell: s => (showAsset ? s.asset : s.floor) },
           { key: "size", label: "Size", right: true, value: s => s.sf, cell: s => fmtSf(s.sf) },
-          { key: "vacant", label: "Vacant", right: true, value: s => s.days, cell: s => <Pill tone={vacancyTone(s.days)}>{s.days} days</Pill> },
+          { key: "vacant", label: "Vacant", right: true, value: s => s.days, cell: s => <Badge variant={vacancyTone(s.days)} className="tabular-nums">{s.days} days</Badge> },
         ]} />
     </ActionCard>
   )
@@ -433,7 +421,7 @@ export function EncumbrancesCard({ deals, assetNames, nav, className }: PersonaC
           { key: "tenant", label: "Tenant", value: h => h.l.tenant, cell: h => <TenantCell name={h.l.tenant} /> },
           { key: "where", label: showAsset ? "Asset" : "Suite", value: h => (showAsset ? h.l.asset : h.l.suite), cell: h => (showAsset ? h.l.asset : h.l.suite) },
           { key: "option", label: "Option", value: h => h.rights[0], cell: h => (RIGHT_SHORT[h.rights[0]] ?? h.rights[0]) + (h.rights.length > 1 ? ` +${h.rights.length - 1}` : "") },
-          { key: "status", label: "Status", value: h => (h.blocked ? 0 : 1) * 10 - h.rights.length, cell: h => (h.blocked ? <Pill tone="urgent">Blocking</Pill> : <Badge variant="outline">{plural(h.rights.length, "option")}</Badge>) },
+          { key: "status", label: "Status", value: h => (h.blocked ? 0 : 1) * 10 - h.rights.length, cell: h => (h.blocked ? <Badge variant="destructive" className="tabular-nums">Blocking</Badge> : <Badge variant="outline">{plural(h.rights.length, "option")}</Badge>) },
         ]} />
     </ActionCard>
   )
@@ -467,7 +455,7 @@ export function MoveInsOutsCard({ deals, assetNames, nav, className }: PersonaCa
             { key: "tenant", label: "Tenant", value: d => d.tenant, cell: d => <TenantCell name={d.tenant} /> },
             { key: "where", label: showAsset ? "Asset" : "Space", value: d => (showAsset ? d.asset : d.space || d.floor), cell: d => (showAsset ? d.asset : d.space || d.floor || "TBD") },
             { key: "sf", label: "Size", right: true, value: d => d.sf, cell: d => fmtSf(d.sf) },
-            { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <StagePill stage={d.stage} /> },
+            { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <Badge variant="outline">{d.stage}</Badge> },
           ]} />
       ) : (
         <DataTable rows={outs} sort="time" rowKey={l => l.id} entity="Lease" label={l => l.tenant} onRow={l => nav.lease(l)} empty="No tenants are leaving."
@@ -475,7 +463,7 @@ export function MoveInsOutsCard({ deals, assetNames, nav, className }: PersonaCa
             { key: "tenant", label: "Tenant", value: l => l.tenant, cell: l => <TenantCell name={l.tenant} /> },
             { key: "where", label: showAsset ? "Asset" : "Suite", value: l => (showAsset ? l.asset : l.suite), cell: l => (showAsset ? l.asset : l.suite) },
             { key: "out", label: "Expires", value: l => l.remaining, cell: l => fmtDate(l.lxd) },
-            { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Pill tone={l.remaining <= 6 ? "urgent" : l.remaining <= 12 ? "soon" : "info"}>{l.remaining} mo</Pill> },
+            { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Badge variant={l.remaining <= 6 ? "destructive" : l.remaining <= 12 ? "warning" : "info"} className="tabular-nums">{l.remaining} mo</Badge> },
           ]} />
       )}
     </ActionCard>
@@ -499,8 +487,8 @@ export function TenantCoordinationCard({ deals, assetNames, nav, className }: Pe
         cols={[
           { key: "tenant", label: "Tenant", value: d => d.tenant, cell: d => <TenantCell name={d.tenant} sub={d.dealType} /> },
           { key: "where", label: showAsset ? "Asset" : "Space", value: d => (showAsset ? d.asset : d.space || d.floor), cell: d => (showAsset ? d.asset : d.space || d.floor || "TBD") },
-          { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <StagePill stage={d.stage} /> },
-          { key: "coord", label: "Coordination", right: true, value: d => MOVE_STAGES.indexOf(d.stage), cell: () => <Pill tone="info">Not started</Pill> },
+          { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <Badge variant="outline">{d.stage}</Badge> },
+          { key: "coord", label: "Coordination", right: true, value: d => MOVE_STAGES.indexOf(d.stage), cell: () => <Badge variant="info" className="tabular-nums">Not started</Badge> },
         ]} />
     </ActionCard>
   )
@@ -523,14 +511,14 @@ export function DealsVsBudgetCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="vs" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d, "proposals")} empty="No priced deals to compare."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <StagePill stage={x.d.stage} /> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
           { key: "ner", label: "NER / budget", right: true, value: x => x.d.ner, cell: x => (
             <div className="tabular-nums">
               <div className="text-sm font-medium text-foreground">${x.d.ner.toFixed(2)}</div>
               <div className="text-xxs">vs ${x.d.budgetNer.toFixed(2)}</div>
             </div>
           ) },
-          { key: "vs", label: "Variance", right: true, value: x => x.v, cell: x => <Pill tone={x.v <= -0.03 ? "urgent" : x.v < 0 ? "soon" : "good"}>{pct(x.v)}</Pill> },
+          { key: "vs", label: "Variance", right: true, value: x => x.v, cell: x => <Badge variant={x.v <= -0.03 ? "destructive" : x.v < 0 ? "warning" : "success"} className="tabular-nums">{pct(x.v)}</Badge> },
         ]} />
     </ActionCard>
   )
@@ -555,7 +543,7 @@ export function ReconciliationCard({ deals, assetNames, nav, className }: Person
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
           { key: "asset", label: "Space", value: x => x.d.space, cell: x => x.d.space || x.d.floor || "–" },
           { key: "size", label: "Size", right: true, value: x => x.d.sf, cell: x => fmtSf(x.d.sf) },
-          { key: "issue", label: "Issue", value: x => x.kind, cell: x => (x.kind === "No lease" ? <Pill tone="urgent">No lease linked</Pill> : <Pill tone="soon">Close out</Pill>) },
+          { key: "issue", label: "Issue", value: x => x.kind, cell: x => (x.kind === "No lease" ? <Badge variant="destructive" className="tabular-nums">No lease linked</Badge> : <Badge variant="warning" className="tabular-nums">Close out</Badge>) },
         ]} />
     </ActionCard>
   )
@@ -578,9 +566,9 @@ export function DealsInLegalCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="waiting" dir="desc" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d, "documents")} empty="No deals are in legal."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <StagePill stage={x.d.stage} /> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
           { key: "term", label: "Term", right: true, value: x => x.d.term ?? 0, cell: x => (x.d.term ? `${x.d.term} mo` : "–") },
-          { key: "waiting", label: "Waiting", right: true, value: x => x.days, cell: x => <Pill tone={x.days >= 30 ? "urgent" : x.days >= 14 ? "soon" : "info"}>{x.days} days</Pill> },
+          { key: "waiting", label: "Waiting", right: true, value: x => x.days, cell: x => <Badge variant={x.days >= 30 ? "destructive" : x.days >= 14 ? "warning" : "info"} className="tabular-nums">{x.days} days</Badge> },
         ]} />
     </ActionCard>
   )

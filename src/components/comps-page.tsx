@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import * as React from "react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import {
@@ -385,11 +386,7 @@ function buildColumns(ownedMarkets?: string[]): ColumnDef<Comp>[] {
 
   const specs: ColSpec[] = [
     { id: "status", label: "Status", value: c => (c.archived ? "Archived" : "Active"), cell: c => (
-      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        c.archived ? "bg-muted text-muted-foreground" : "bg-success/10 text-success-text"
-      )}>
-        {c.archived ? "Archived" : "Active"}
-      </span>
+      <Badge variant={c.archived ? "neutral" : "success"}>{c.archived ? "Archived" : "Active"}</Badge>
     ) },
     { id: "label", label: "Label", value: c => c.label, cell: c => <span className="text-sm text-foreground whitespace-nowrap">{c.label || <Dash />}</span>, sortable: true },
     { id: "tenant", label: "Tenant", value: c => c.tenant, cell: c => (
