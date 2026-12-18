@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/blocks/inventory/asset-selector.tsx). Edit only to fix imports. Modified: asset and portfolio names wrap instead of truncating; a tooltip names the current asset in the collapsed rail.
+// Synced from reimagined @ 149b3d52 (design-system/src/blocks/inventory/asset-selector.tsx). Edit only to fix imports. Modified: asset and portfolio names wrap instead of truncating; a tooltip reads Asset selector in the collapsed rail.
 import {
   defineMessages,
   useMessages,
@@ -278,7 +278,7 @@ function SwitcherContainer({
           }
         />
         <TooltipContent side="right" align="center" hidden={state !== "collapsed"}>
-          {text}
+          Asset selector
         </TooltipContent>
       </Tooltip>
       <PopoverContent

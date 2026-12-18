@@ -174,7 +174,7 @@ function PipelineSummary({ counts, selected, onSelect }: { counts: Record<TaskSt
   const total = PIPELINE.reduce((sum, p) => sum + (counts[p.status] ?? 0), 0)
   // Hovering a segment lights its cell, and hovering a cell lights its segment. The others fade.
   const [hovered, setHovered] = React.useState<TaskStatus | null>(null)
-  const [chart, setChart] = React.useState<"ring" | "bar" | "vbar">("ring")
+  const [chart, setChart] = React.useState<"ring" | "bar" | "vbar">("vbar")
   return (
     <div className={cn(cardBase, "flex flex-col overflow-hidden !p-0")}>
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
@@ -187,9 +187,9 @@ function PipelineSummary({ counts, selected, onSelect }: { counts: Record<TaskSt
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuRadioGroup value={chart} onValueChange={v => setChart(v as "ring" | "bar" | "vbar")}>
-                <DropdownMenuRadioItem value="ring">Ring charts</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="bar">Horizontal bars</DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="vbar">Vertical bars</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="bar">Horizontal bars</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="ring">Ring charts</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
