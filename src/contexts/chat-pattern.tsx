@@ -45,6 +45,11 @@ interface ChatPatternContextValue {
   closeSidePush: () => void
   agentsView: AgentsView
   setAgentsView: (v: AgentsView) => void
+  /** Prototype setting: the Market and Insights sections in the side navigation. Off by default. */
+  showMarket: boolean
+  setShowMarket: (v: boolean) => void
+  showInsights: boolean
+  setShowInsights: (v: boolean) => void
 }
 
 const ChatPatternContext = React.createContext<ChatPatternContextValue>({
@@ -61,6 +66,10 @@ const ChatPatternContext = React.createContext<ChatPatternContextValue>({
   closeSidePush: () => {},
   agentsView: "ask-vts",
   setAgentsView: () => {},
+  showMarket: false,
+  setShowMarket: () => {},
+  showInsights: false,
+  setShowInsights: () => {},
 })
 
 export function useChatPattern() {
@@ -78,6 +87,8 @@ export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProvide
   const [sideOverOpen, setSideOverOpen] = React.useState(false)
   const [sidePushOpen, setSidePushOpen] = React.useState(false)
   const [agentsView, setAgentsView] = React.useState<AgentsView>("ask-vts")
+  const [showMarket, setShowMarket] = React.useState(false)
+  const [showInsights, setShowInsights] = React.useState(false)
   const [pageContext, setPageContextState] = React.useState<PageChatContext | null>(null)
   // Ignore updates with the same content so a caller passing a fresh object each render can't loop.
   const setPageContext = React.useCallback((next: PageChatContext | null) => {
@@ -102,7 +113,7 @@ export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProvide
   const closeSidePush = React.useCallback(() => { setSidePushOpen(false); setPending(null) }, [])
 
   return (
-    <ChatPatternContext.Provider value={{ pageContext, setPageContext, pattern, setPattern, pending, openChat, clearPending, sideOverOpen, closeSideOver, sidePushOpen, closeSidePush, agentsView, setAgentsView }}>
+    <ChatPatternContext.Provider value={{ pageContext, setPageContext, pattern, setPattern, pending, openChat, clearPending, sideOverOpen, closeSideOver, sidePushOpen, closeSidePush, agentsView, setAgentsView, showMarket, setShowMarket, showInsights, setShowInsights }}>
       {children}
     </ChatPatternContext.Provider>
   )

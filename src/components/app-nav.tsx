@@ -5,21 +5,32 @@ import * as React from "react"
 import {
   Activity,
   Archive,
+  Bell,
   BellRing,
+  BookOpen,
+  Building2,
   Calculator,
   CalendarCheck,
+  ChartColumn,
+  ChartLine,
+  ChartNoAxesCombined,
   ClipboardCheck,
   NotebookText,
+  FileBarChart,
   FileText,
   Grid2x2,
   Handshake,
+  Inbox,
   KeyRound,
   Layers,
   LayoutGrid,
+  Lightbulb,
   ListChecks,
   ListTodo,
+  Megaphone,
   Scale,
   Settings2,
+  Share2,
   Sparkle,
   SquareStack,
   UserCircle,
@@ -103,6 +114,31 @@ const NAV: AppNavItem[] = [
     href: "#/nav/doc-vault",
     items: [{ id: "abstraction", label: "Abstraction", icon: <NotebookText className={ICON} />, href: "#/nav/abstraction" }],
   },
+  {
+    id: "listings",
+    label: "Market",
+    icon: <Megaphone className={ICON} />,
+    href: "#/nav/listings",
+    items: [
+      { id: "buildings", label: "Buildings", icon: <Building2 className={ICON} />, href: "#/nav/buildings" },
+      { id: "tourbooks", label: "My tourbooks", icon: <BookOpen className={ICON} />, href: "#/nav/tourbooks" },
+      { id: "shares", label: "My shares", icon: <Share2 className={ICON} />, href: "#/nav/shares" },
+      { id: "marketing-analytics", label: "Marketing analytics", icon: <ChartNoAxesCombined className={ICON} />, href: "#/nav/marketing-analytics" },
+      { id: "inquiries", label: "Inquiries", icon: <Inbox className={ICON} />, href: "#/nav/inquiries" },
+    ],
+  },
+  {
+    id: "portfolio-dashboards",
+    label: "Insights",
+    icon: <Lightbulb className={ICON} />,
+    href: "#/nav/portfolio-dashboards",
+    items: [
+      { id: "leasing-activity", label: "Leasing activity report", icon: <ChartLine className={ICON} />, href: "#/nav/leasing-activity" },
+      { id: "portfolio-alerts", label: "Portfolio alerts", icon: <Bell className={ICON} />, href: "#/nav/portfolio-alerts" },
+      { id: "portfolio-reports", label: "Portfolio reports", icon: <FileBarChart className={ICON} />, href: "#/nav/portfolio-reports" },
+      { id: "lease-charts", label: "Lease charts", icon: <ChartColumn className={ICON} />, href: "#/nav/lease-charts" },
+    ],
+  },
 ]
 
 const ASK_VTS: AppNavItem = {
@@ -141,6 +177,8 @@ interface AppFrameProps {
   onNavItemClick: (id: string) => void
   activePage: string
   hideAgentsPage?: boolean
+  hideMarket?: boolean
+  hideInsights?: boolean
   children: React.ReactNode
 }
 
@@ -244,6 +282,8 @@ export function AppFrame({
   onNavItemClick,
   activePage,
   hideAgentsPage,
+  hideMarket,
+  hideInsights,
   children,
 }: AppFrameProps) {
   // The design system renders links through the provider. Nav links carry a `#/nav/<id>` marker
@@ -271,7 +311,7 @@ export function AppFrame({
 
   const isPortfolioOrAll = selectedAssetId === "all" || portfolios.some((p) => p.id === selectedAssetId)
   const data = React.useMemo<AppNavData>(() => {
-    const base = NAV.filter((item) => !isPortfolioOrAll || item.id !== "stacking").map((item) => (item.id === "stacking" && hasSitePlan(selectedAssetId) ? { ...item, label: "Site plan" } : item))
+    const base = NAV.filter((item) => (!isPortfolioOrAll || item.id !== "stacking") && !(hideMarket && item.id === "listings") && !(hideInsights && item.id === "portfolio-dashboards")).map((item) => (item.id === "stacking" && hasSitePlan(selectedAssetId) ? { ...item, label: "Site plan" } : item))
     const items = isPortfolioOrAll
       ? [
           ...base.slice(0, 1),
@@ -287,7 +327,7 @@ export function AppFrame({
       items: [...items, ASK_VTS, ...(hideAgentsPage ? [] : [VTS_AGENTS])],
       footer: FOOTER,
     }
-  }, [isPortfolioOrAll, hideAgentsPage, selectedAssetId])
+  }, [isPortfolioOrAll, hideAgentsPage, hideMarket, hideInsights, selectedAssetId])
 
   const selectorData = React.useMemo<AssetSelectorData>(
     () => ({

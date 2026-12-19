@@ -1,5 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Sun, Moon, ChevronRight } from "lucide-react"
 
 import { DOCS_ONLY, DOCS_ONLY_HASH, FULL_HASH } from "@/lib/docs-only"
@@ -38,7 +40,7 @@ const CHAT_PATTERNS: { id: ChatPattern; label: string; active: boolean }[] = [
 ]
 
 export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onClose }: LogoMenuContentProps) {
-  const { pattern, setPattern, agentsView, setAgentsView } = useChatPattern()
+  const { pattern, setPattern, agentsView, setAgentsView, showMarket, setShowMarket, showInsights, setShowInsights } = useChatPattern()
 
   const navigate = (hash: string) => {
     if (onNavigate) { onNavigate(hash) } else { window.location.hash = hash }
@@ -59,6 +61,20 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
             onClick={() => { if (!isDark) { onToggleDark?.(); onClose?.() } }}>
             <Moon className="h-3.5 w-3.5" /> Dark
           </Button>
+        </div>
+      </div>
+      {/* Navigation sections */}
+      <div className="px-3 py-2.5 border-b border-border">
+        <p className="eyebrow text-xs text-muted-foreground mb-2">Navigation sections</p>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-2.5">
+            <Label htmlFor="show-market" className="font-normal">Market</Label>
+            <Switch id="show-market" size="sm" checked={showMarket} onCheckedChange={c => setShowMarket(Boolean(c))} />
+          </div>
+          <div className="flex items-center justify-between px-2.5">
+            <Label htmlFor="show-insights" className="font-normal">Insights</Label>
+            <Switch id="show-insights" size="sm" checked={showInsights} onCheckedChange={c => setShowInsights(Boolean(c))} />
+          </div>
         </div>
       </div>
       {/* Agents */}

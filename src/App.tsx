@@ -55,6 +55,19 @@ const BUDGET_SPACES: Record<string, string[]> = BUDGETS.reduce<Record<string, st
 }, {})
 import { AppraisalsPage } from "@/components/appraisals-page"
 import { CompsPage } from "@/components/comps-page"
+import { InsightsPortfolioDashboardsPage } from "@/components/insights-portfolio-dashboards-page"
+import { InsightsLeasingActivityPage } from "@/components/insights-leasing-activity-page"
+import { InsightsPortfolioAlertsPage } from "@/components/insights-portfolio-alerts-page"
+import { InsightsPortfolioReportsPage } from "@/components/insights-portfolio-reports-page"
+import { InsightsLeaseChartsPage } from "@/components/insights-lease-charts-page"
+import { MarketListingsPage } from "@/components/market-listings-page"
+import { MarketListingProfilePage } from "@/components/market-listing-profile-page"
+import { MarketBuildingsPage } from "@/components/market-buildings-page"
+import { MarketBuildingProfilePage } from "@/components/market-building-profile-page"
+import { MarketTourbooksPage } from "@/components/market-tourbooks-page"
+import { MarketSharesPage } from "@/components/market-shares-page"
+import { MarketAnalyticsPage } from "@/components/market-analytics-page"
+import { MarketInquiriesPage } from "@/components/market-inquiries-page"
 import { TenantsPage } from "@/components/tenants-page"
 import { TenantProfile, entityLabel, type TenantProfileHandle } from "@/components/tenant-profile"
 import { tenantMeta } from "@/lib/tenants-data"
@@ -107,8 +120,8 @@ function findLease(tenant: string, assetName?: string) {
 }
 
 function AgentsViewAwareFrame(props: React.ComponentProps<typeof AppFrame>) {
-  const { agentsView } = useChatPattern()
-  return <AppFrame {...props} hideAgentsPage={agentsView === "ask-vts"} />
+  const { agentsView, showMarket, showInsights } = useChatPattern()
+  return <AppFrame {...props} hideAgentsPage={agentsView === "ask-vts"} hideMarket={!showMarket} hideInsights={!showInsights} />
 }
 
 function SidePushMain({ children, fullPage }: { children: React.ReactNode; fullPage?: boolean }) {
@@ -668,6 +681,11 @@ export default function App() {
   const [budgetAi, setBudgetAi] = React.useState(() => parseHash().budget === "new-ai")
   const [editingBudget, setEditingBudget] = React.useState(() => Boolean(parseHash().budget) && parseHash().edit === "1")
   const [addingRequirement, setAddingRequirement] = React.useState(false)
+  // A Market profile (listing or building) opens over its list page; leaving that page closes it.
+  const [marketDetail, setMarketDetail] = React.useState<{ kind: "listing" | "building"; id: string } | null>(null)
+  React.useEffect(() => {
+    setMarketDetail(d => (d && currentPage !== (d.kind === "listing" ? "listings" : "buildings") ? null : d))
+  }, [currentPage])
   const [editingRequirement, setEditingRequirement] = React.useState<Requirement | null>(null)
   const [sessionRequirements, setSessionRequirements] = React.useState<Requirement[]>([])
   const [requirementOverrides, setRequirementOverrides] = React.useState<Record<string, Requirement>>({})
@@ -1540,6 +1558,38 @@ export default function App() {
       )
     }
 
+    if (page === "listings" || page === "buildings" || page === "tourbooks" || page === "shares" || page === "marketing-analytics" || page === "inquiries") {
+      const openListing = (id: string) => { setMarketDetail({ kind: "listing", id }); setCurrentPage("listings") }
+      const openBuilding = (id: string) => { setMarketDetail({ kind: "building", id }); setCurrentPage("buildings") }
+      const listingOpen = marketDetail?.kind === "listing" ? marketDetail.id : null
+      const buildingOpen = marketDetail?.kind === "building" ? marketDetail.id : null
+      return (
+        <div className="space-y-4">
+          {page === "listings" && listingOpen && <MarketListingProfilePage listingId={listingOpen} onBack={() => setMarketDetail(null)} onOpenBuilding={openBuilding} />}
+          {page === "listings" && !listingOpen && <><BuildingHeader {...pagedHeaderProps} /><MarketListingsPage onOpenListing={openListing} onOpenBuilding={openBuilding} /></>}
+          {page === "buildings" && buildingOpen && <MarketBuildingProfilePage buildingId={buildingOpen} onBack={() => setMarketDetail(null)} onOpenListing={openListing} />}
+          {page === "buildings" && !buildingOpen && <><BuildingHeader {...pagedHeaderProps} /><MarketBuildingsPage onOpenBuilding={openBuilding} /></>}
+          {page === "tourbooks" && <><BuildingHeader {...pagedHeaderProps} /><MarketTourbooksPage onOpenListing={openListing} /></>}
+          {page === "shares" && <><BuildingHeader {...pagedHeaderProps} /><MarketSharesPage onOpenListing={openListing} /></>}
+          {page === "marketing-analytics" && <><BuildingHeader {...pagedHeaderProps} /><MarketAnalyticsPage onOpenListing={openListing} /></>}
+          {page === "inquiries" && <><BuildingHeader {...pagedHeaderProps} /><MarketInquiriesPage onOpenListing={openListing} /></>}
+        </div>
+      )
+    }
+
+    if (page === "portfolio-dashboards" || page === "leasing-activity" || page === "portfolio-alerts" || page === "portfolio-reports" || page === "lease-charts") {
+      return (
+        <div className="space-y-4">
+          <BuildingHeader {...pagedHeaderProps} />
+          {page === "portfolio-dashboards" && <InsightsPortfolioDashboardsPage />}
+          {page === "leasing-activity" && <InsightsLeasingActivityPage />}
+          {page === "portfolio-alerts" && <InsightsPortfolioAlertsPage />}
+          {page === "portfolio-reports" && <InsightsPortfolioReportsPage />}
+          {page === "lease-charts" && <InsightsLeaseChartsPage />}
+        </div>
+      )
+    }
+
     if (page === "tenants") {
       if (selectedTenant) {
         const label = entityLabel(selectedTenant)
@@ -1769,6 +1819,7 @@ export default function App() {
           onTenantsNav={() => setSelectedTenant(null)}
           onBudgetsNav={() => { setSelectedBudget(null); setAddingBudget(false); setEditingBudget(false) }}
           onRequirementsNav={() => { setAddingRequirement(false); setEditingRequirement(null) }}
+          onMarketNav={() => setMarketDetail(null)}
           hideNav={(currentPage === "budgets" && (addingBudget || (editingBudget && Boolean(selectedBudget)))) || (currentPage === "deals" && Boolean(selectedDeal) && dealFullScreen)}
           setAskVtsKey={setAskVtsKey}
           isDark={isDark}
@@ -1795,6 +1846,7 @@ interface AppShellProps {
   onTenantsNav: () => void
   onBudgetsNav: () => void
   onRequirementsNav: () => void
+  onMarketNav: () => void
   /** Full-page flows like the add budget form render without the side navigation. */
   hideNav?: boolean
   setAskVtsKey: (fn: (k: number) => number) => void
@@ -1803,7 +1855,7 @@ interface AppShellProps {
   renderPage: (page: string) => React.ReactNode
 }
 
-function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedAssetId, currentPage, setCurrentPage, setSelectedDeal, onSpacesNav, onLeasesNav, onTenantsNav, onBudgetsNav, onRequirementsNav, hideNav, setAskVtsKey, isDark, toggleDark, renderPage }: AppShellProps) {
+function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedAssetId, currentPage, setCurrentPage, setSelectedDeal, onSpacesNav, onLeasesNav, onTenantsNav, onBudgetsNav, onRequirementsNav, onMarketNav, hideNav, setAskVtsKey, isDark, toggleDark, renderPage }: AppShellProps) {
   const { closeSideOver, closeSidePush, sidePushOpen } = useChatPattern()
   React.useEffect(() => {
     closeSideOver()
@@ -1826,6 +1878,7 @@ function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedA
     if (id === "tenants") onTenantsNav()
     if (id === "budgets") onBudgetsNav()
     if (id === "requirements") onRequirementsNav()
+    if (id === "listings" || id === "buildings") onMarketNav()
     if (id === "ask-vts") setAskVtsKey(k => k + 1)
   }
   return (
