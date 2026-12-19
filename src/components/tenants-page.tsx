@@ -413,7 +413,7 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
         <TenantClickContext.Provider value={onTenantClick}>
         <TenantCommentsContext.Provider value={commentsValue}>
         <DataTable
-          data={{ columns: COLUMNS, rows, initialSorting: [{ id: "revenuePsfMo", desc: true }], pageSize: 15, pageSizeOptions: [15, 30, 50], emptyMessage: "No tenants match these filters.", features: { globalFilter: false, columnFilters: false, columnPinning: true } }}
+          data={{ columns: COLUMNS, rows, initialSorting: [{ id: "revenuePsfMo", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No tenants match these filters.", features: { globalFilter: false, columnFilters: false, columnPinning: true } }}
         />
         </TenantCommentsContext.Provider>
         </TenantClickContext.Provider>

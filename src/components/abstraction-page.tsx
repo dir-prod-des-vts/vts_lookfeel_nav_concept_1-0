@@ -667,14 +667,14 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
         {isTasks ? (
           <DataTable
             key="tasks"
-            data={{ columns: taskColumns, rows: filteredTasks, getRowId: r => r.id, initialSorting: [{ id: "updatedOn", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No tasks match these filters. Try widening the search or clearing the filters.", features: { globalFilter: false, columnFilters: false } }}
+            data={{ columns: taskColumns, rows: filteredTasks, getRowId: r => r.id, initialSorting: [{ id: "updatedOn", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 100], emptyMessage: "No tasks match these filters. Try widening the search or clearing the filters.", features: { globalFilter: false, columnFilters: false } }}
             onRowClick={r => setTaskId(r.id)}
             getRowLabel={r => `Open task ${r.taskId}`}
           />
         ) : (
           <DataTable
             key="doc_sets"
-            data={{ columns: docSetColumns, rows: filteredDocSets, getRowId: r => r.id, initialSorting: [{ id: "updatedOn", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No doc sets match these filters. Try widening the search or clearing the filters.", features: { globalFilter: false, columnFilters: false, expanding: true } }}
+            data={{ columns: docSetColumns, rows: filteredDocSets, getRowId: r => r.id, initialSorting: [{ id: "updatedOn", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 100], emptyMessage: "No doc sets match these filters. Try widening the search or clearing the filters.", features: { globalFilter: false, columnFilters: false, expanding: true } }}
             getRowCanExpand={() => true}
             renderSubComponent={({ row }) => (
               <DataTable

@@ -244,8 +244,8 @@ export function PortfolioGrid({ assets, deals, onAssetClick, hideContent, cardSo
               rows: filtered.filter(r => r.kpi),
               getRowId: r => r.asset.id,
               initialSorting: [{ id: sortKey.replace(/_(asc|desc)$/, ""), desc: sortKey.endsWith("_desc") }],
-              pageSize: 15,
-              pageSizeOptions: [15, 30, 50],
+              pageSize: 10,
+              pageSizeOptions: [10, 25, 100],
               emptyMessage: "No assets match your filters.",
               features: { globalFilter: false, rowSelection: false, columnOrdering: true, columnFilters: false },
             }}

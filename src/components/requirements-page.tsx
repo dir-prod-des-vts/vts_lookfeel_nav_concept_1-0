@@ -592,8 +592,8 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
             getRowId: r => r.id,
             initialSorting: [{ id: "tenant", desc: false }],
             initialState: { columnVisibility: INITIAL_VISIBILITY },
-            pageSize: 15,
-            pageSizeOptions: [15, 30, 50],
+            pageSize: 10,
+            pageSizeOptions: [10, 25, 100],
             emptyMessage: "No requirements found.",
             features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false, columnPinning: true, grouping: true },
           }}

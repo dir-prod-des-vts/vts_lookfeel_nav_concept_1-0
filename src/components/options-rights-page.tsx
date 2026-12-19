@@ -410,8 +410,8 @@ export function OptionsRightsPage({ assets, assetId, onRowClick }: { assets?: As
             getRowId: r => r.id,
             initialSorting: [{ id: "noticeEnd", desc: false }],
             initialState: { columnPinning: INITIAL_PINNING },
-            pageSize: 15,
-            pageSizeOptions: [15, 30, 50],
+            pageSize: 25,
+            pageSizeOptions: [10, 25, 50],
             emptyMessage: "No options or rights match your filters.",
             features: { globalFilter: false, columnFilters: false, columnOrdering: true },
           }}

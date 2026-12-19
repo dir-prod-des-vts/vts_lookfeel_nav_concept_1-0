@@ -554,7 +554,7 @@ export function DocVaultPage({ className, assetName = DEFAULT_ASSET, enabled = t
         <DataTable
           // Searching groups the table by tenant and category and opens every folder, like the VTS app.
           key={searching ? "searching" : "browsing"}
-          data={{ columns, rows, initialSorting: [{ id: "tenant", desc: false }], state: { grouping }, initialState: searching ? { expanded: true } : undefined, pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: searching ? "No documents match your search." : "No documents match these filters.", features: { globalFilter: false, columnFilters: false, columnPinning: true, grouping: true } }}
+          data={{ columns, rows, initialSorting: [{ id: "tenant", desc: false }], state: { grouping }, initialState: searching ? { expanded: true } : undefined, pageSize: 10, pageSizeOptions: [10, 25, 100], emptyMessage: searching ? "No documents match your search." : "No documents match these filters.", features: { globalFilter: false, columnFilters: false, columnPinning: true, grouping: true } }}
           onRowClick={setViewing}
           onStateChange={st => setGrouping(st.grouping)}
           getRowLabel={d => `Open ${d.filename}`}

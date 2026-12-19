@@ -329,7 +329,7 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
             getRowId: l => l.id,
             initialSorting: [{ id: "lxd", desc: false }],
             initialState: { columnVisibility: INITIAL_VISIBILITY, columnPinning: INITIAL_PINNING },
-            pageSize: 10,
+            pageSize: 25,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No leases match your filters.",
             features: { globalFilter: false, columnOrdering: true, columnFilters: false },
