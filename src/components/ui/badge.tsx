@@ -21,6 +21,8 @@ const badgeVariants = cva(
         faded: "bg-muted/60 text-muted-foreground/60 [a]:hover:bg-muted/80",
         destructive:
           "bg-destructive/10 text-destructive-text focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+        "destructive-solid":
+          "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/90",
         outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
@@ -32,7 +34,7 @@ const badgeVariants = cva(
   },
 );
 
-/** The variants that name a status or a category color. Pick by meaning: success = live or good, info = in progress, warning = needs attention, destructive = overdue, at risk or failed, neutral = inactive, faded = archived. */
+/** The variants that name a status or a category color. Pick by meaning: success = live or good, info = in progress, warning = needs attention, destructive = overdue, at risk or failed (destructive-solid is the same meaning with a solid fill, for use over photos), neutral = inactive, faded = archived. */
 export type BadgeTone = Exclude<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, "default" | "secondary" | "outline" | "ghost" | "link">
 
 function Badge({
