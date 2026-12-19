@@ -361,7 +361,7 @@ const LEASE_COLUMNS = [
 ]
 const LISTING_COLUMNS = ["availability", "askingRent", "term", "condition", "days", "docs"]
 
-/** Columns that are on for a view; everything else starts hidden but stays in the column menu. */
+/** Columns that start on for a view, as in VTS. Every column stays in the column menu in every view, so any of them can be turned on. */
 function viewVisibility(view: View): Record<string, boolean> {
   const on = new Set(["asset", "floor", "space", "available", "active", "sf", "listingSf"])
   if (view === "available") [...LISTING_COLUMNS, "listingStatus"].forEach(id => on.add(id))
@@ -667,10 +667,11 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
             columns,
             rows: filtered,
             getRowId: s => s.id,
-            canSelectRow: s => s.status === "Available",
-            selectDisabledReason: s => (s.status === "Available" ? undefined : "Only available spaces can be shared"),
+            // As in VTS, rows can only be selected on the Available view, and only available spaces can be shared.
+            canSelectRow: s => view === "available" && s.status === "Available",
+            selectDisabledReason: () => "Only available spaces can be selected",
             initialSorting: [{ id: "floor", desc: false }],
-            pageSize: 10,
+            pageSize: 25,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No spaces match your filters.",
             features: { globalFilter: false, columnFilters: false, columnOrdering: true, rowSelection: true },

@@ -61,7 +61,7 @@ const MESSAGES = {
 const INDENT = ["ps-2", "ps-7", "ps-12", "ps-17", "ps-22", "ps-27"];
 const DEFAULT_FEATURES: DataTableFeatures = {};
 const DEFAULT_SORTING: SortingState = [];
-const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 50];
+const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50];
 const FIXED_LEFT: readonly string[] = FIXED_LEFT_COLUMN_IDS;
 
 /** Warnings already shown this session, so each one appears once. */

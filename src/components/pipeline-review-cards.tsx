@@ -22,7 +22,7 @@ import { Bot, RefreshCw, Settings2, Undo2 } from "lucide-react"
 // ─── Shared ───────────────────────────────────────────────────────────────────
 
 const AS_OF = new Date(2026, 10, 30) // the prototype's "today"
-const PAGE = 5
+const PAGE = 10
 
 function fmtDate(daysAgo: number) {
   const d = new Date(AS_OF.getTime() - daysAgo * 86_400_000)
@@ -313,7 +313,7 @@ export function DealMonitorCard({ deals, className }: {
       kpis={monitorKpis}
     >
       <DataTable
-        data={{ columns, rows: all, initialSorting: [{ id: "overBy", desc: true }], pageSize: PAGE, pageSizeOptions: [5, 10, 25], emptyMessage: "Nothing is past the peer mark this week.", features: { pagination: all.length > PAGE, expanding: true, globalFilter: false, columnVisibility: false, columnFilters: false } }}
+        data={{ columns, rows: all, initialSorting: [{ id: "overBy", desc: true }], pageSize: PAGE, pageSizeOptions: [10, 25, 100], emptyMessage: "Nothing is past the peer mark this week.", features: { pagination: all.length > PAGE, expanding: true, globalFilter: false, columnVisibility: false, columnFilters: false } }}
         getRowCanExpand={() => true}
         renderSubComponent={({ row }) => {
           const r = row.original
@@ -582,7 +582,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
       {group === "stale" && (
         <>
           <DataTable
-            data={{ columns: staleColumns, rows: staleOpen, getRowId: r => r.id, initialSorting: [{ id: "idleDays", desc: true }], pageSize: PAGE, pageSizeOptions: [5, 10, 25], emptyMessage: "Nothing left to clean up.", features: { rowSelection: true, globalFilter: false, columnVisibility: false, columnFilters: false, pagination: staleOpen.length > PAGE } }}
+            data={{ columns: staleColumns, rows: staleOpen, getRowId: r => r.id, initialSorting: [{ id: "idleDays", desc: true }], pageSize: PAGE, pageSizeOptions: [10, 25, 100], emptyMessage: "Nothing left to clean up.", features: { rowSelection: true, globalFilter: false, columnVisibility: false, columnFilters: false, pagination: staleOpen.length > PAGE } }}
             key={`${kept.length}-${closed.length}`}
             onRowSelectionChange={(_ids, rows) => setSelected(rows.map(r => r.original))}
           />

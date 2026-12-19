@@ -894,7 +894,7 @@ function NetCashFlowCard({ result, area }: { result: ReturnType<typeof calculate
             </ChartContainer>
           )
           : <DataTable
-            data={{ columns, rows, pageSize: 12, features: { ...TABLE_FEATURES, pagination: rows.length > 12 } }}
+            data={{ columns, rows, pageSize: 10, pageSizeOptions: [10, 25, 100], features: { ...TABLE_FEATURES, pagination: rows.length > 10 } }}
           />}
     </section>
   )

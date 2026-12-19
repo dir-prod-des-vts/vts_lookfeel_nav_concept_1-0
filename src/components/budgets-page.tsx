@@ -314,7 +314,7 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
             initialSorting: [{ id: "label", desc: false }],
             initialState: { columnVisibility: INITIAL_VISIBILITY },
             pageSize: 10,
-            pageSizeOptions: [10, 25, 50],
+            pageSizeOptions: [10, 25, 100],
             emptyMessage: "No budgets match your filters.",
             features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false },
           }}

@@ -669,7 +669,7 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
   return (
     <>
       <DataTable
-        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
           // Same default columns and order as the VTS app deals table.
           columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "sf", "asset", "stage", "proposal", "status", "idle", "nudge", "ner", "contact", "update", "lastUpdated", "actions"],
           columnVisibility: {

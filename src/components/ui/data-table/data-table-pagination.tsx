@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
-const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 50];
+const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50];
 
 // Each message that shows a count takes it as an argument, so a translation can pick its own
 // plural forms instead of gluing "s" onto English words.

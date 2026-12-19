@@ -670,8 +670,8 @@ export function CriticalDatesPage({ assets, onRowClick }: { assets?: AssetRef[];
           getRowId: r => r.id,
           initialSorting: [{ id: "date", desc: false }],
           initialState: { columnVisibility: { noticePeriod: false, notes: false } },
-          pageSize: 15,
-          pageSizeOptions: [15, 30, 50],
+          pageSize: 10,
+          pageSizeOptions: [10, 25, 100],
           emptyMessage: "No critical dates match your filters.",
             features: { globalFilter: false, columnFilters: false, columnOrdering: true },
         }}
