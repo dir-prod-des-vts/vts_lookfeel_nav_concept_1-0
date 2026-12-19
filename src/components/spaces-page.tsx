@@ -121,7 +121,7 @@ function lcol(
   }
 }
 
-const ALL_COLUMNS: ColumnDef<Space>[] = [
+const COLUMN_DEFS: ColumnDef<Space>[] = [
   {
     id: "active", accessorFn: s => lifecycleOf(s), header: textHeader("Status"),
     cell: ({ row }) => <Badge variant={row.original.status === "Archived" ? "faded" : "success"}>{lifecycleOf(row.original)}</Badge>,
@@ -129,7 +129,7 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
   },
   {
     id: "asset", accessorFn: s => s.asset, header: textHeader("Property"),
-    cell: ({ row }) => <span className="font-medium text-foreground whitespace-nowrap">{row.original.asset}</span>,
+    cell: ({ row }) => <span className="block whitespace-normal font-medium text-foreground">{row.original.asset}</span>,
     meta: { label: "Property" },
   },
   {
@@ -261,6 +261,19 @@ const ALL_COLUMNS: ColumnDef<Space>[] = [
     meta: { label: "Encumbrances" },
   },
 ]
+
+/** Column widths in px, sized to each header and its longest value. */
+const COLUMN_WIDTHS: Record<string, number> = {
+  active: 96, asset: 192, floor: 96, space: 136, available: 136, sf: 96, listingSf: 128,
+  tenant: 176, lcd: 104, lxd: 104, listingStatus: 144, onMarketDate: 208,
+  executionDate: 144, breakDate: 128, breakType: 144, rentReviewDate: 160, tenantAct: 128,
+  inPlaceBase: 248, annualRent: 128, inPlaceGross: 256, expiringBase: 248,
+  marketRentPsf: 200, marketRent: 128, rentVsMarket: 144,
+  availability: 136, askingRent: 128, term: 96, condition: 120, days: 144, docs: 80,
+  archivedDate: 136, encumbrances: 144,
+}
+
+const ALL_COLUMNS: ColumnDef<Space>[] = COLUMN_DEFS.map(c => ({ ...c, size: COLUMN_WIDTHS[c.id as string] ?? c.size }))
 
 
 // ── Row actions and bulk actions, as in the VTS spaces list ─────────────────────
@@ -674,8 +687,8 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
             pageSize: 25,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No spaces match your filters.",
-            features: { globalFilter: false, columnFilters: false, columnOrdering: true, rowSelection: true },
-            initialState: { columnVisibility: viewVisibility(view), columnOrder: viewOrder(view) },
+            features: { columnResizing: true, globalFilter: false, columnFilters: false, columnOrdering: true, rowSelection: true },
+            initialState: { columnVisibility: viewVisibility(view), columnOrder: viewOrder(view), columnPinning: { left: ["active", "asset", "floor", "space"], right: [] } },
           }}
           toolbar={table => <SpacesBulkBar table={table} />}
           onRowClick={onSpaceClick}

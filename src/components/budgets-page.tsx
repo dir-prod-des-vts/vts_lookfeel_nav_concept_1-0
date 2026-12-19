@@ -149,6 +149,12 @@ const Num = ({ children }: { children: React.ReactNode }) => (
 
 // ── Columns ───────────────────────────────────────────────────────────────────
 
+/** Column widths in px, sized to each header and its longest value. */
+const COLUMN_WIDTHS: Record<string, number> = {
+  status: 96, label: 176, asset: 176, budgetYear: 128, floor: 96, space: 136, size: 96, startDate: 120,
+  term: 120, baseRent: 152, esca: 144, ti: 88, freeRent: 152, nerSizeYr: 136, dateEntered: 128,
+}
+
 /** Builds one column. Only label, asset, floor and space take part in the search box, as before. */
 function col(
   id: string,
@@ -165,6 +171,7 @@ function col(
     ),
     cell: ({ row }) => cell(row.original),
     enableGlobalFilter: opts.search ?? false,
+    size: COLUMN_WIDTHS[id],
     meta: { label },
   }
 }
@@ -312,11 +319,11 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
             rows: filtered,
             getRowId: b => b.id,
             initialSorting: [{ id: "label", desc: false }],
-            initialState: { columnVisibility: INITIAL_VISIBILITY },
+            initialState: { columnVisibility: INITIAL_VISIBILITY, columnPinning: { left: ["status", "label"], right: [] } },
             pageSize: 10,
             pageSizeOptions: [10, 25, 100],
             emptyMessage: "No budgets match your filters.",
-            features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false },
+            features: { columnResizing: true, globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false },
           }}
           onRowClick={onBudgetClick}
           isRowClickable={() => Boolean(onBudgetClick)}
