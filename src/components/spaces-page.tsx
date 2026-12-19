@@ -668,7 +668,7 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
             rows: filtered,
             getRowId: s => s.id,
             // As in VTS, rows can only be selected on the Available view, and only available spaces can be shared.
-            canSelectRow: s => view === "available" && s.status === "Available",
+            canSelectRow: s => s.status === "Available",
             selectDisabledReason: () => "Only available spaces can be selected",
             initialSorting: [{ id: "floor", desc: false }],
             pageSize: 25,
