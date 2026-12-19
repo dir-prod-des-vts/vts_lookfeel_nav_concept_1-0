@@ -5,10 +5,10 @@ import { getSpaceEncumbranceCount } from "@/components/deal-profile"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuRange } from "@/components/blocks/filter-menu"
-import { FileText, Download, FileType2, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
+import { FileText, Download, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { AgentBtn } from "@/components/agent-btn"
 import { Card } from "@/components/ui/card"
@@ -442,8 +442,7 @@ const options = (id: string, label: string, values: string[], pinned = false) =>
 const SEARCH_ID = "_search"
 const SIZE_MAX = 60000
 
-function filterData(assets?: AssetRef[]): FilterMenuData {
-  const multi = (assets?.length ?? 0) > 1
+function filterData(): FilterMenuData {
   return {
     savedViews: [],
     groups: [
@@ -453,7 +452,6 @@ function filterData(assets?: AssetRef[]): FilterMenuData {
           { type: "keyword", id: SEARCH_ID, label: "Keyword", placeholder: "Keyword filter" },
           options("lifecycle", "Status", ["Active", "Archived"], true),
           options("availability", "Availability", ["Available", "Not available"], true),
-          ...(multi ? [options("asset", "Asset", assets!.map(a => a.name))] : []),
           options("occupancy", "Occupancy", ["Vacant", "Occupied", "Committed lease"], true),
           options("listingStatus", "Listing status", ["Onboarding", "Needs review", "On-market", "Off-market"], true),
           { type: "range" as const, id: "size", label: "Size range", min: 0, max: SIZE_MAX, step: 500, pinned: true },
@@ -587,12 +585,7 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
       ? (availabilities[0] === "Available" ? "available" : "not_available")
       : "all"
 
-  // When switching to a single asset, drop the asset filter
-  React.useEffect(() => {
-    if (!isMultiAsset) setFilterValue(prev => { if (!("asset" in prev)) return prev; const n = { ...prev }; delete n.asset; return n })
-  }, [isMultiAsset])
-
-  const data = React.useMemo(() => filterData(assets), [assets])
+  const data = React.useMemo(() => filterData(), [])
   const pinnedFields = React.useMemo(
     () => data.groups.flatMap(g => g.fields).filter(f => f.type === "keyword" || ("pinned" in f && f.pinned)).map(f => f.id),
     [data],
@@ -654,10 +647,13 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
               Export
               <ChevronDown />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem className="gap-2 text-sm"><FileType2 className="h-3.5 w-3.5" />Download as PDF</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Leasing activity Excel</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Portfolio data</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tenancy schedule</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tour activity</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Approval and deal task audit</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Retail sales</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {view !== "archived" && (
