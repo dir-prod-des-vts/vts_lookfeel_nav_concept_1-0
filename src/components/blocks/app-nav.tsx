@@ -1,5 +1,5 @@
 // Synced from reimagined @ 149b3d52 (design-system/src/blocks/app-nav.tsx). Edit only to fix imports.
-// Local change: sub-items take an optional icon, and an open group stays visible as icons in the collapsed rail.
+// Local change: a group opens when its own page is active, sub-items take an optional icon, and an open group stays visible as icons in the collapsed rail.
 import { defineMessages, useMessages, VtsLink } from "@/components/foundations/vts-provider";
 import {
   Collapsible,
@@ -123,17 +123,23 @@ export function AppNav({ data, activeId, onNavigate }: AppNavProps) {
   const groups = [...data.items, ...(data.section?.items ?? []), ...(data.footer ?? [])];
   const parentOf = (id: string | undefined) =>
     groups.find((item) => item.items?.some((link) => link.id === id));
+  // The group to show open for a route: the group the page belongs to, or the group's own page.
+  const groupOf = (id: string | undefined) =>
+    parentOf(id) ?? groups.find((item) => item.id === id && item.items?.length);
   const [expanded, setExpanded] = useState(() => {
-    const parent = parentOf(activeId);
+    const parent = groupOf(activeId);
     return new Set(parent ? [parent.id] : []);
   });
-  const [expandedFor, setExpandedFor] = useState(activeId);
+  // Also tracks the group itself, so a group that appears while its page is active (a prototype
+  // setting turning a section on) opens too.
+  const routeKey = `${activeId ?? ""}:${groupOf(activeId)?.id ?? ""}`;
+  const [expandedFor, setExpandedFor] = useState(routeKey);
 
   // When the route moves to another sub-page (back button, in-page link),
   // open its group too.
-  if (activeId !== expandedFor) {
-    setExpandedFor(activeId);
-    const parent = parentOf(activeId);
+  if (routeKey !== expandedFor) {
+    setExpandedFor(routeKey);
+    const parent = groupOf(activeId);
     if (parent && !expanded.has(parent.id)) setExpanded(new Set(expanded).add(parent.id));
   }
 

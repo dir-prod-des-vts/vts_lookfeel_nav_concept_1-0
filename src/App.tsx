@@ -786,6 +786,14 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
+  // Choosing an asset keeps the current page, as the asset selector does. The stacking plan only exists
+  // for a single asset, so a portfolio or all assets selection from there goes to the overview.
+  const changeAsset = (id: string) => {
+    const toPortfolioOrAll = id === "all" || PORTFOLIOS.some(p => p.id === id)
+    if (toPortfolioOrAll && currentPage === "stacking") setCurrentPage("dashboard")
+    setSelectedAssetId(id)
+  }
+
   const goAskVts = React.useCallback(() => {
     setCurrentPage("ask-vts")
     setAskVtsKey(k => k + 1)
@@ -947,7 +955,7 @@ export default function App() {
           address: "",
           image: <MultiImage assetIds={ASSETS.map(a => a.id)} />,
           badges: <>
-            <HeaderPill label={`${ASSETS.length} assets`} items={ASSETS.map(a => a.name)} onItemClick={i => { setSelectedAssetId(ASSETS[i].id); setCurrentPage("dashboard") }} />
+            <HeaderPill label={`${ASSETS.length} assets`} items={ASSETS.map(a => a.name)} onItemClick={i => changeAsset(ASSETS[i].id)} />
             <HeaderPill label={`${allMarkets.length} Markets`} items={allMarkets} />
           </>,
         }
@@ -961,7 +969,7 @@ export default function App() {
           address: "",
           image: <MultiImage assetIds={selectedPortfolio.assetIds} />,
           badges: <>
-            <HeaderPill label={`${selectedPortfolio.assetIds.length} assets`} items={portfolioAssets.map(a => a.name)} onItemClick={i => { setSelectedAssetId(portfolioAssets[i].id); setCurrentPage("dashboard") }} />
+            <HeaderPill label={`${selectedPortfolio.assetIds.length} assets`} items={portfolioAssets.map(a => a.name)} onItemClick={i => changeAsset(portfolioAssets[i].id)} />
             <HeaderPill label={`${portfolioMarkets.length} Market${portfolioMarkets.length !== 1 ? "s" : ""}`} items={portfolioMarkets} />
           </>,
         }
