@@ -5,7 +5,7 @@ import { getSpaceEncumbranceCount } from "@/components/deal-profile"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuRange } from "@/components/blocks/filter-menu"
-import { FileText, Download, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
+import { Info, FileText, Download, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger,
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Textarea } from "@/components/ui/textarea"
 import { Kpi, KpiGroup, type KpiProps } from "@/components/ui/kpi"
 import { LEASES, type Lease } from "@/components/leases-page"
+import { ASSET_ATTRS, type AssetAttrs } from "@/lib/asset-attrs"
 import { generateSpaces } from "@/lib/portfolio-fill"
 import { BASE_SPACES } from "@/lib/spaces-data"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
@@ -396,28 +397,6 @@ function viewOrder(view: View): string[] {
 
 // The same filters as the VTS spaces list, in the same groups. VTS shows Occupancy, Listing status
 // and Size range beside the search; Status is added to them here.
-interface AssetAttrs {
-  region: string; market: string; submarket: string; city: string
-  assetManager: string; fund: string; client: string; jvPartner: string; developmentStatus: string; assetType: string
-}
-
-const ASSET_ATTRS: Record<string, AssetAttrs> = {
-  "VTS Tower Headquarters": { region: "Northeast", market: "New York", submarket: "Midtown", city: "New York", assetManager: "Dana Whitfield", fund: "VTS Core Fund I", client: "Hudson Capital", jvPartner: "Brookfield", developmentStatus: "Stabilized", assetType: "Office" },
-  "Empire State Building": { region: "Northeast", market: "New York", submarket: "Midtown South", city: "New York", assetManager: "Marcus Lee", fund: "VTS Core Fund I", client: "Hudson Capital", jvPartner: "Brookfield", developmentStatus: "Stabilized", assetType: "Office" },
-  "One Financial Plaza": { region: "Northeast", market: "Providence", submarket: "Downtown Providence", city: "Providence", assetManager: "Marcus Lee", fund: "VTS Value Fund II", client: "Anchor Partners", jvPartner: "Meridian JV", developmentStatus: "Stabilized", assetType: "Office" },
-  "Port Newark Distribution Center": { region: "Northeast", market: "Northern New Jersey", submarket: "Port Newark", city: "Newark", assetManager: "Jordan Ellis", fund: "VTS Core Fund I", client: "Garden State Industrial Partners", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Industrial" },
-  "Harbor Square Mall": { region: "Northeast", market: "Fairfield County", submarket: "Fairfield", city: "Fairfield", assetManager: "Priya Nair", fund: "VTS Value Fund II", client: "Sound Shore Retail Trust", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Retail" },
-  "Meadowlands Logistics Center": { region: "Northeast", market: "Northern New Jersey", submarket: "Meadowlands", city: "East Rutherford", assetManager: "Jordan Ellis", fund: "VTS Core Fund I", client: "Garden State Industrial Partners", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Industrial" },
-  "Lehigh Commerce Park": { region: "Northeast", market: "Lehigh Valley", submarket: "Allentown", city: "Allentown", assetManager: "Marcus Webb", fund: "VTS Value Fund II", client: "Keystone Industrial Trust", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Industrial" },
-  "Ontario Cross-Dock Terminal": { region: "West", market: "Inland Empire", submarket: "Ontario", city: "Ontario", assetManager: "Alicia Ramos", fund: "VTS Core Fund I", client: "Pacific Gateway Industrial", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Industrial" },
-  "Alliance Flex Park": { region: "Southwest", market: "Dallas-Fort Worth", submarket: "Alliance", city: "Fort Worth", assetManager: "Tom Reilly", fund: "VTS Value Fund II", client: "Lone Star Flex Fund", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Industrial" },
-  "Cedar Grove Power Center": { region: "South", market: "Austin", submarket: "Northwest Austin", city: "Austin", assetManager: "Ricardo Salas", fund: "VTS Core Fund I", client: "Hill Country Retail Partners", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Retail" },
-  "Lakeshore Village": { region: "Midwest", market: "Chicago", submarket: "Naperville", city: "Naperville", assetManager: "Hannah Voss", fund: "VTS Value Fund II", client: "DuPage Retail Trust", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Retail" },
-  "Sunset Plaza": { region: "West", market: "Phoenix", submarket: "Scottsdale", city: "Scottsdale", assetManager: "Camille Ortiz", fund: "VTS Core Fund I", client: "Camelback Lifestyle Fund", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Retail" },
-  "Bayfront Marketplace": { region: "Southeast", market: "Tampa", submarket: "Westshore", city: "Tampa", assetManager: "Derek Pruitt", fund: "VTS Value Fund II", client: "Gulf Coast Retail Holdings", jvPartner: "None", developmentStatus: "Stabilized", assetType: "Retail" },
-  "Salesforce Tower": { region: "West", market: "San Francisco", submarket: "SoMa", city: "San Francisco", assetManager: "Priya Patel", fund: "VTS Core Fund I", client: "Pacific Holdings", jvPartner: "Brookfield", developmentStatus: "Lease-up", assetType: "Office" },
-}
-
 const attr = (key: keyof AssetAttrs) => (s: Space) => ASSET_ATTRS[s.asset]?.[key] ?? ""
 const unique = (key: keyof AssetAttrs) => Array.from(new Set(Object.values(ASSET_ATTRS).map(a => a[key]))).sort()
 
@@ -484,6 +463,19 @@ function filterData(): FilterMenuData {
     ],
   }
 }
+
+/**
+ * The metrics are computed per asset, as in VTS: only the asset-level filters and the keyword narrow them.
+ * Everything that describes a single space (and the status and availability views) does not.
+ */
+const KPI_FILTER_IDS = new Set(["assetType", "region", "market", "submarket", "city", "assetManager", "fund", "client", "jvPartner", "developmentStatus"])
+const KPI_NOT_APPLIED_NOTE = (() => {
+  const labels = filterData().groups.flatMap(g => g.fields)
+    .filter(f => f.type !== "keyword" && !KPI_FILTER_IDS.has(f.id))
+    .map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1))
+  const list = `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`
+  return `Filters not applied to metrics: ${list}.`
+})()
 
 interface AssetRef { id: string; name: string }
 
@@ -555,10 +547,13 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <h2 className="text-sm font-medium text-foreground">Portfolio totals:</h2>
-        <p className="text-xs text-muted-foreground">Keyword search and filters do not apply.</p>
-      </div>
+      <p className="flex items-center gap-1 text-xs text-muted-foreground">
+        Metrics ignore some filters
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex" tabIndex={0} aria-label="Which filters the metrics ignore" />}><Info className="size-3.5" /></TooltipTrigger>
+          <TooltipContent className="max-w-80">{KPI_NOT_APPLIED_NOTE}</TooltipContent>
+        </Tooltip>
+      </p>
       <Card className="gap-0 py-0">
         <KpiGroup className="@6xl:grid-cols-8">
           {kpis.map(k => <Kpi key={k.label} {...k} />)}
@@ -615,27 +610,21 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
     return r
   }, [filterValue, isMultiAsset, assets, search, lifecycles])
 
-  // As in VTS, the metrics follow the filters but not the keyword search or the availability and status tabs, so they always describe the whole portfolio in scope.
+  // As in VTS, the metrics are per asset: they follow the asset filters and the keyword, but not the space filters or the status and availability views.
   const kpiSpaces = React.useMemo(() => {
     let r = [...SPACES].filter(sp => !assets?.length || assets.some(a => a.name === sp.asset))
     for (const [key, v] of Object.entries(filterValue)) {
-      if (key === SEARCH_ID || key === "availability" || key === "lifecycle") continue
-      if (key === "size") {
-        const { min, max } = v as FilterMenuRange
-        r = r.filter(sp => sp.sf >= min && (max >= SIZE_MAX || sp.sf <= max))
-        continue
-      }
+      if (!KPI_FILTER_IDS.has(key)) continue
       const values = v as string[]
       if (!values.length) continue
-      r = r.filter(sp => values.includes(FILTER_VALUE[key]?.(sp) ?? String(sp[key as keyof Space])))
+      r = r.filter(sp => values.includes(FILTER_VALUE[key]?.(sp) ?? ""))
     }
+    if (search.trim()) r = r.filter(sp => matchesSearch({ asset: sp.asset, ...ASSET_ATTRS[sp.asset] }, search))
     return r
-  }, [filterValue, assets])
+  }, [filterValue, assets, search])
 
   return (
     <div className="space-y-4">
-      <SpacesKpi spaces={kpiSpaces} />
-
       <div className="flex flex-wrap items-center gap-2">
         <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
           <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
@@ -668,6 +657,8 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
           )}
         </div>
       </div>
+
+      <SpacesKpi spaces={kpiSpaces} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable

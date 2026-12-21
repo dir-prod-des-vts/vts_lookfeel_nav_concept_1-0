@@ -4,19 +4,26 @@ import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
+import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuRange } from "@/components/blocks/filter-menu"
+import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Button } from "@/components/ui/button"
-import { Download, FileType2, FileSpreadsheet, ChevronDown, Plus, Eye, EyeOff } from "lucide-react"
+import { Download, FileSpreadsheet, FilePenLine, FileText, ChevronDown, Info, MoreHorizontal, Plus, Eye, EyeOff } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { ADDITIONAL_LEASES } from "@/lib/lease-data-new"
 import { generateLeases } from "@/lib/portfolio-fill"
 import { BASE_SPACES } from "@/lib/spaces-data"
+import { ASSET_ATTRS, type AssetAttrs } from "@/lib/asset-attrs"
+import { TENANT_PARENT, tenantMeta } from "@/lib/tenant-meta"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
+import type { Row } from "@tanstack/react-table"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -90,16 +97,86 @@ const BASE_LEASES: Lease[] = [
 // Every asset is filled out with in-place, rolling and expired leases. See portfolio-fill.ts.
 export const LEASES: Lease[] = [...BASE_LEASES, ...generateLeases(BASE_LEASES, BASE_SPACES)]
 
+// ── Derived attributes ────────────────────────────────────────────────────────
+// Everything the list filters on that the lease record itself does not carry. Derived from the asset, tenant and lease, the same way every time.
+
+const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
+const parseDate = (s: string) => { const [m, d, y] = s.split("/").map(Number); return new Date(y, m - 1, d) }
+const formatDate = (d: Date) => `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`
+/** MM/DD/YYYY to a sortable YYYYMMDD string. Empty dates sort first. */
+const dateKey = (s: string) => (s ? `${s.slice(6, 10)}${s.slice(0, 2)}${s.slice(3, 5)}` : "")
+/** The data's own "today": the newest update on any lease. Activity and the chart count from here. */
+const DATA_NOW = LEASES.reduce((latest, l) => { const d = parseDate(l.lastUpdate); return d > latest ? d : latest }, new Date(2000, 0, 1))
+const daysSince = (s: string) => Math.floor((DATA_NOW.getTime() - parseDate(s).getTime()) / 86_400_000)
+
+const OWNERS = Array.from(new Set(Object.values(ASSET_ATTRS).map(a => a.assetManager))).sort()
+const SENTIMENTS = ["Positive", "Neutral", "Negative"]
+const RETAIL_LEASE_TYPES = ["Triple net", "Modified gross", "Percentage rent"]
+const RENEWAL_STATUSES = ["Renewal option", "Negotiating", "Not renewing"]
+const TERM_LABELS = { term: "Term lease", monthToMonth: "Month to month lease" }
+
+const isRetail = (l: Lease) => l.salesR12 != null || l.tenantAct.includes("Retail") || ASSET_ATTRS[l.asset]?.assetType === "Retail"
+const monthToMonth = (l: Lease) => (l.leaseStatus === "In Place" && parseDate(l.lxd) < DATA_NOW ? TERM_LABELS.monthToMonth : TERM_LABELS.term)
+
+function activityBucket(l: Lease) {
+  const d = daysSince(l.lastUpdate)
+  return d < 30 ? "Less than 30 days" : d < 60 ? "30 to 59 days" : d <= 90 ? "60 to 90 days" : "More than 90 days"
+}
+
+const assetAttr = (key: keyof AssetAttrs) => (l: Lease) => ASSET_ATTRS[l.asset]?.[key] ?? ""
+
+/** The value each options filter matches on. Filters not listed here match a plain field of the lease. */
+const FILTER_VALUE: Record<string, (l: Lease) => string> = {
+  retailOnly: l => (isRetail(l) ? "Retail only" : ""),
+  spaceType: l => (ASSET_ATTRS[l.asset]?.assetType === "Industrial" ? "Industrial and warehouse" : isRetail(l) ? "Retail" : "Office"),
+  monthToMonth,
+  industry: l => tenantMeta(l.tenant).industry,
+  retailSpaceType: l => (!isRetail(l) ? "" : l.sf >= 30000 ? "Anchor" : l.sf <= 6000 ? "Inline" : "Pad"),
+  retailLeaseType: l => (isRetail(l) ? RETAIL_LEASE_TYPES[hash(l.id) % RETAIL_LEASE_TYPES.length] : ""),
+  updateActivity: activityBucket,
+  relationshipOwner: l => OWNERS[hash(l.tenant) % OWNERS.length],
+  sentiment: l => SENTIMENTS[hash(`${l.tenant}:sentiment`) % SENTIMENTS.length],
+  region: assetAttr("region"), market: assetAttr("market"), submarket: assetAttr("submarket"), city: assetAttr("city"),
+  assetManager: assetAttr("assetManager"), fund: assetAttr("fund"), client: assetAttr("client"), jvPartner: assetAttr("jvPartner"),
+  developmentStatus: assetAttr("developmentStatus"), assetType: assetAttr("assetType"),
+}
+
+// ── Subleases ─────────────────────────────────────────────────────────────────
+
+interface Sublease { id: string; subtenant: string; status: string; suite: string; sf: number; baseRent: number; lcd: string; lxd: string }
+
+const SUBTENANTS = ["Northbeam Analytics", "Cobalt Legal Group", "Finch and Dray LLP", "Orchid Health Labs", "Summit Ridge Advisors"]
+const subleaseCache = new Map<string, Sublease[]>()
+
+/** Every subleased lease has subtenants, and so does about one in six larger in-place lease. */
+const hasSubtenants = (l: Lease) => l.leaseStatus === "Subleased" || (l.leaseStatus === "In Place" && l.sf >= 10000 && hash(l.id) % 6 === 0)
+
+/** A lease with subtenants has one or two, each in part of the space, starting a year after the head lease. */
+function subleasesOf(l: Lease): Sublease[] {
+  if (!hasSubtenants(l)) return []
+  const cached = subleaseCache.get(l.id)
+  if (cached) return cached
+  const count = 1 + (hash(l.id) % 2)
+  const start = parseDate(l.lcd)
+  start.setMonth(start.getMonth() + 12)
+  const rows = Array.from({ length: count }, (_, i) => ({
+    id: `${l.id}-s${i + 1}`,
+    subtenant: SUBTENANTS[(hash(l.id) + i) % SUBTENANTS.length],
+    status: "In Place",
+    suite: l.suite,
+    sf: Math.round(l.sf / (count + 1) / 100) * 100,
+    baseRent: Math.round(l.baseRent * 0.95 * 100) / 100,
+    lcd: formatDate(start),
+    lxd: l.lxd,
+  }))
+  subleaseCache.set(l.id, rows)
+  return rows
+}
+
 // ── Column definitions ────────────────────────────────────────────────────────
 
-function fmtSf(n: number)    { return n.toLocaleString() + " sf" }
-function fmtRentPsf(n: number) { return `$${n.toFixed(2)}/sf/yr` }
-function fmtRentYr(n: number)  { return n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M/yr` : `$${(n / 1000).toFixed(0)}K/yr` }
+const fmtSf = (n: number) => n.toLocaleString() + " sf"
 const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-/** MM/DD/YYYY to MM/DD/YY, as the VTS app shows dates in this table. */
-const shortDate = (s: string) => (s ? `${s.slice(0, 6)}${s.slice(8, 10)}` : "")
-/** MM/DD/YYYY to a sortable YYYYMMDD string. Empty dates sort first. */
-function dateKey(s: string) { return s ? `${s.slice(6, 10)}${s.slice(0, 2)}${s.slice(3, 5)}` : "" }
 
 const LEASE_STATUS_TONE: Record<Lease["leaseStatus"], BadgeTone> = {
   "In Place":  "success",
@@ -108,19 +185,21 @@ const LEASE_STATUS_TONE: Record<Lease["leaseStatus"], BadgeTone> = {
   "Expired":   "neutral",
 }
 
-const Dash = () => <span className="text-muted-foreground/40">{"-"}</span>
+const STANDARDIZED_TIP = "VTS has linked this tenant to their standardized tenants. This enables you to view other deals and leases with this tenant in the portfolio."
+
+const Dash = () => <span className="text-muted-foreground/40">{"—"}</span>
 const Muted = ({ children }: { children: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>
 const Num = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <span className={cn("block text-right tabular-nums", className)}>{children}</span>
 )
 
-/** Builds one column. Only tenant, asset and spaces take part in the search box, as before. */
+/** Builds one column. */
 function col(
   id: string,
   label: string,
   accessor: (l: Lease) => string | number,
   cell: (l: Lease) => React.ReactNode,
-  opts: { right?: boolean; search?: boolean; hidden?: boolean } = {},
+  opts: { right?: boolean } = {},
 ): ColumnDef<Lease> {
   return {
     id,
@@ -129,114 +208,270 @@ function col(
       <DataTableColumnHeader column={column} table={table} title={label} className={opts.right ? "justify-end" : undefined} />
     ),
     cell: ({ row }) => cell(row.original),
-    enableGlobalFilter: opts.search ?? false,
     meta: { label },
   }
 }
 
-const COLUMNS: ColumnDef<Lease>[] = [
-  {
-    ...col("tenant", "Tenant", l => l.tenant.toLowerCase(), l => (
-      <div className="flex items-center gap-2.5">
-        <TenantAvatar name={l.tenant} />
-        <span className="text-sm font-medium text-foreground">{l.tenant}</span>
-      </div>
-    ), { search: true }),
-    enableHiding: false,
-    size: 240,
-  },
-  col("asset", "Asset", l => l.asset.toLowerCase(), l => <Muted>{l.asset}</Muted>, { search: true }),
-  col("suite", "Spaces", l => l.suite, l => l.suite, { search: true }),
-  col("sf", "Total lease size", l => l.sf, l => <Num className="font-medium text-foreground">{fmtSf(l.sf)}</Num>, { right: true }),
-  col("leaseStatus", "Lease status", l => l.leaseStatus, l => (
-    <Badge variant={LEASE_STATUS_TONE[l.leaseStatus]}>{l.leaseStatus}</Badge>
-  )),
-  col("lcd", "LCD", l => dateKey(l.lcd), l => <Muted>{shortDate(l.lcd)}</Muted>),
-  col("lxd", "LXD", l => dateKey(l.lxd), l => <Muted>{shortDate(l.lxd)}</Muted>),
-  col("inPlaceBasePsf", "In-place base rent/size/yr", l => l.baseRent, l => <Num>{usd2(l.baseRent)}</Num>, { right: true }),
-  col("inPlaceBaseYr", "In-place base rent/yr", l => l.annualRent, l => <Num>{usd2(l.annualRent)}</Num>, { right: true }),
-  col("inPlaceAddlPsf", "In-place additional rent/size/yr", l => l.additionalRentPsf, l => <Num>{usd2(l.additionalRentPsf)}</Num>, { right: true }),
-  col("inPlaceGrossPsf", "In-place gross rent/size/yr", l => l.grossRentPsf, l => <Num>{usd2(l.grossRentPsf)}</Num>, { right: true }),
-  col("marketRentPsf", "Market rent/sf/yr", l => l.marketRentPsf, l => <Num>{fmtRentPsf(l.marketRentPsf)}</Num>, { right: true }),
-  col("marketRentYr", "Market rent/yr", l => l.marketRentPsf * l.sf, l => <Num>{fmtRentYr(l.marketRentPsf * l.sf)}</Num>, { right: true }),
-  col("rentVsMarket", "Rent vs. market", l => (l.baseRent - l.marketRentPsf) / l.marketRentPsf, l => {
-    const diff = ((l.baseRent - l.marketRentPsf) / l.marketRentPsf) * 100
-    return <Num className={cn("font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff > 0 ? "+" : ""}{diff.toFixed(1)}%</Num>
-  }, { right: true }),
-  col("renewalStatus", "Renewal status", l => l.renewalStatus, l => l.renewalStatus ? <Muted>{l.renewalStatus}</Muted> : <Dash />),
-  col("salesR12", "Sales (R12)", l => l.salesR12 ?? -1, l => l.salesR12 != null ? <Num>{usd2(l.salesR12)}</Num> : <Num><Muted>—</Muted></Num>, { right: true }),
-  col("ocr", "Occupancy cost ratio", l => l.ocr ?? 0, l => <Num>{(l.ocr ?? 0).toFixed(2)}%</Num>, { right: true }),
-  col("lastUpdate", "Last update", l => dateKey(l.lastUpdate), l => <Muted>{shortDate(l.lastUpdate)}</Muted>),
-  col("executionDate", "Execution date", l => dateKey(l.executionDate), l => l.executionDate ? <Muted>{l.executionDate}</Muted> : <Dash />),
-  col("terminationDate", "Termination date", l => dateKey(l.terminationDate), l => l.terminationDate ? <Muted>{l.terminationDate}</Muted> : <Dash />),
-  col("terminationType", "Termination type", l => l.terminationType, l => l.terminationType ? <Muted>{l.terminationType}</Muted> : <Dash />),
-  col("rentReviewDate", "Rent review date", l => dateKey(l.rentReviewDate), l => l.rentReviewDate ? <Muted>{l.rentReviewDate}</Muted> : <Dash />),
-  col("tenantAct", "Tenant act", l => l.tenantAct, l => l.tenantAct ? <Muted>{l.tenantAct}</Muted> : <Dash />),
-  col("passingRentYr", "Passing rent/yr", l => l.passingRentYr, l => <Num>{fmtRentYr(l.passingRentYr)}</Num>, { right: true }),
-  col("passingRentPsf", "Passing rent/sf/yr", l => l.passingRentPsf, l => <Num>{fmtRentPsf(l.passingRentPsf)}</Num>, { right: true }),
-  col("nextRent", "Next rent", l => l.nextRent, l => l.nextRent > 0 ? <Num>{fmtRentPsf(l.nextRent)}</Num> : <Num><Dash /></Num>, { right: true }),
-  {
-    id: "actions",
-    header: () => null,
-    enableSorting: false,
-    enableHiding: false,
-    enableGlobalFilter: false,
-    size: 56,
-    cell: ({ row }) => {
-      const l = row.original
+const COLUMN_WIDTHS: Record<string, number> = {
+  tenant: 240, asset: 176, suite: 112, sf: 136, subtenants: 192, leaseStatus: 128, lcd: 120, lxd: 136,
+  inPlaceBasePsf: 248, inPlaceBaseYr: 192, inPlaceAddlPsf: 272, inPlaceGrossPsf: 256,
+  marketRentPsf: 200, marketRentYr: 144, rentVsMarket: 144, renewalStatus: 176, salesR12: 128, ocr: 192, lastUpdate: 128,
+  executionDate: 144, terminationDate: 160, terminationType: 160, rentReviewDate: 160, tenantAct: 144,
+  passingRentYr: 160, passingRentPsf: 192, nextRent: 144, actions: 80,
+}
+
+/** Renewal status is edited in place, as in VTS. */
+function RenewalCell({ lease, value, onChange }: { lease: Lease; value: string; onChange: (id: string, v: string) => void }) {
+  const items = [{ value: "none", label: "Not set" }, ...RENEWAL_STATUSES.map(v => ({ value: v, label: v }))]
+  return (
+    <div onClick={e => e.stopPropagation()}>
+      <Select items={items} value={value || "none"} onValueChange={v => { if (v) onChange(lease.id, v === "none" ? "" : String(v)) }}>
+        <SelectTrigger size="sm" className="w-40" aria-label={`Renewal status for ${lease.tenant}, ${lease.suite}`}><SelectValue /></SelectTrigger>
+        <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** Quick actions beside the agent button: add deal, documents and edit lease. */
+function RowActions({ lease }: { lease: Lease }) {
+  return (
+    <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
+      <AgentBtn entity="Lease" label={`${lease.tenant} · ${lease.suite} · ${fmtSf(lease.sf)} · $${lease.baseRent}/sf · expires ${lease.lxd} · ${lease.leaseStatus}`} />
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground" aria-label={`Actions for ${lease.tenant}, ${lease.suite}`} />}>
+          <MoreHorizontal className="h-3.5 w-3.5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem className="gap-2"><Plus className="h-3.5 w-3.5" />Add deal</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2"><FileText className="h-3.5 w-3.5" />Documents</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2"><FilePenLine className="h-3.5 w-3.5" />Edit lease</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+function buildColumns(renewals: Record<string, string>, onRenewal: (id: string, v: string) => void): ColumnDef<Lease>[] {
+  const withWidth = (c: ColumnDef<Lease>): ColumnDef<Lease> => ({ ...c, size: COLUMN_WIDTHS[c.id as string] })
+  const wide: ColumnDef<Lease>[] = [
+    {
+      ...col("tenant", "Tenant", l => l.tenant.toLowerCase(), l => {
+        const standardized = TENANT_PARENT[l.tenant]
+        return (
+          <div className="flex items-center gap-2.5">
+            <TenantAvatar name={l.tenant} />
+            <div className="flex min-w-0 flex-col">
+              <span className="text-sm font-medium text-foreground">{l.tenant}</span>
+              {standardized && standardized !== l.tenant && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <span className="truncate">{standardized}</span>
+                  <Tooltip>
+                    <TooltipTrigger render={<span className="inline-flex" />}><Info className="size-3 shrink-0" /></TooltipTrigger>
+                    <TooltipContent className="max-w-64">{STANDARDIZED_TIP}</TooltipContent>
+                  </Tooltip>
+                </span>
+              )}
+            </div>
+          </div>
+        )
+      }),
+      enableHiding: false,
+    },
+    { ...col("asset", "Asset", l => l.asset.toLowerCase(), l => <span className="block whitespace-normal text-muted-foreground">{l.asset}</span>), enableHiding: false },
+    { ...col("suite", "Spaces", l => l.suite, l => l.suite), enableHiding: false },
+    { ...col("sf", "Total lease size", l => l.sf, l => <Num className="font-medium text-foreground">{fmtSf(l.sf)}</Num>, { right: true }), enableHiding: false },
+    col("subtenants", "Subtenants", l => subleasesOf(l).length, l => {
+      const subs = subleasesOf(l)
+      if (!subs.length) return <Dash />
       return (
-        <div className="flex items-center justify-end">
-          <AgentBtn entity="Lease" label={`${l.tenant} · ${l.suite} · ${l.sf.toLocaleString()} sf · $${l.baseRent}/sf · expires ${l.lxd} · ${l.status}`} />
+        <span className="block whitespace-normal">
+          {subs[0].subtenant}{subs.length > 1 && <Muted>{` +${subs.length - 1}`}</Muted>}
+        </span>
+      )
+    }),
+    col("leaseStatus", "Lease status", l => l.leaseStatus, l => <Badge variant={LEASE_STATUS_TONE[l.leaseStatus]}>{l.leaseStatus}</Badge>),
+    col("lcd", "LCD", l => dateKey(l.lcd), l => <Muted>{l.lcd}</Muted>),
+    col("lxd", "LXD", l => dateKey(l.lxd), l => (
+      <div className="flex flex-col">
+        <span className={l.leaseStatus === "Expired" ? "text-destructive" : "text-muted-foreground"}>{l.lxd}</span>
+        {monthToMonth(l) === TERM_LABELS.monthToMonth && <span className="text-xs text-muted-foreground">Month to month</span>}
+      </div>
+    )),
+    col("inPlaceBasePsf", "In-place base rent/size/yr", l => l.baseRent, l => <Num>{usd2(l.baseRent)}</Num>, { right: true }),
+    col("inPlaceBaseYr", "In-place base rent/yr", l => l.annualRent, l => <Num>{usd2(l.annualRent)}</Num>, { right: true }),
+    col("inPlaceAddlPsf", "In-place additional rent/size/yr", l => l.additionalRentPsf, l => <Num>{usd2(l.additionalRentPsf)}</Num>, { right: true }),
+    col("inPlaceGrossPsf", "In-place gross rent/size/yr", l => l.grossRentPsf, l => <Num>{usd2(l.grossRentPsf)}</Num>, { right: true }),
+    col("marketRentPsf", "Market rent/size/yr", l => l.marketRentPsf, l => <Num>{usd2(l.marketRentPsf)}</Num>, { right: true }),
+    col("marketRentYr", "Market rent/yr", l => l.marketRentPsf * l.sf, l => <Num>{usd2(l.marketRentPsf * l.sf)}</Num>, { right: true }),
+    col("rentVsMarket", "Rent vs. market", l => (l.baseRent - l.marketRentPsf) / l.marketRentPsf, l => {
+      const diff = Math.round(((l.baseRent - l.marketRentPsf) / l.marketRentPsf) * 100)
+      if (diff === 0) return <Num className="text-muted-foreground">0%</Num>
+      return <Num className={cn("font-medium", diff > 0 ? "text-success" : "text-destructive")}>{diff > 0 ? "+" : ""}{diff}%</Num>
+    }, { right: true }),
+    col("renewalStatus", "Renewal status", l => renewals[l.id] ?? l.renewalStatus, l => (
+      <RenewalCell lease={l} value={renewals[l.id] ?? l.renewalStatus} onChange={onRenewal} />
+    )),
+    col("salesR12", "Sales (R12)", l => l.salesR12 ?? -1, l => l.salesR12 != null ? <Num>{usd2(l.salesR12)}</Num> : <Num><Dash /></Num>, { right: true }),
+    col("ocr", "Occupancy cost ratio", l => l.ocr ?? -1, l => {
+      if (l.ocr == null) return <Num><Dash /></Num>
+      return <Num className={l.ocr === 0 ? "text-muted-foreground" : undefined}>{l.ocr.toFixed(2)}%</Num>
+    }, { right: true }),
+    col("lastUpdate", "Last update", l => dateKey(l.lastUpdate), l => <Muted>{l.lastUpdate}</Muted>),
+    col("executionDate", "Execution date", l => dateKey(l.executionDate), l => l.executionDate ? <Muted>{l.executionDate}</Muted> : <Dash />),
+    col("terminationDate", "Termination date", l => dateKey(l.terminationDate), l => l.terminationDate ? <Muted>{l.terminationDate}</Muted> : <Dash />),
+    col("terminationType", "Termination type", l => l.terminationType, l => l.terminationType ? <Muted>{l.terminationType}</Muted> : <Dash />),
+    col("rentReviewDate", "Rent review date", l => dateKey(l.rentReviewDate), l => l.rentReviewDate ? <Muted>{l.rentReviewDate}</Muted> : <Dash />),
+    col("tenantAct", "Tenant act", l => l.tenantAct, l => l.tenantAct ? <Muted>{l.tenantAct}</Muted> : <Dash />),
+    col("passingRentYr", "Passing rent/yr", l => l.passingRentYr, l => <Num>{usd2(l.passingRentYr)}</Num>, { right: true }),
+    col("passingRentPsf", "Passing rent/size/yr", l => l.passingRentPsf, l => <Num>{usd2(l.passingRentPsf)}</Num>, { right: true }),
+    col("nextRent", "Next rent", l => l.nextRent, l => {
+      if (l.nextRent <= 0) return <Num><Dash /></Num>
+      return (
+        <div className="flex flex-col items-end">
+          <span className="tabular-nums">{usd2(l.nextRent)}</span>
+          {l.rentReviewDate && <span className="text-xs text-muted-foreground">Due: {l.rentReviewDate}</span>}
         </div>
       )
+    }, { right: true }),
+    {
+      id: "actions",
+      header: () => null,
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => <RowActions lease={row.original} />,
     },
-  },
-]
+  ]
+  return wide.map(withWidth)
+}
 
-/** Columns that start hidden, as before. */
+/** Columns that start hidden, as in VTS. */
 const HIDDEN_COLUMNS = [
   "leaseStatus", "marketRentPsf", "marketRentYr", "rentVsMarket", "renewalStatus", "executionDate", "terminationDate",
   "terminationType", "rentReviewDate", "tenantAct", "passingRentYr", "passingRentPsf", "nextRent",
 ]
 const INITIAL_VISIBILITY = Object.fromEntries(HIDDEN_COLUMNS.map(id => [id, false]))
-/** Same as the VTS app: tenant, asset and spaces stay in view while the rest scrolls. */
-const INITIAL_PINNING = { left: ["tenant", "asset", "suite"] }
+/** As in VTS: tenant, asset, spaces and total lease size stay in view while the rest scrolls. */
+const INITIAL_PINNING = { left: ["tenant", "asset", "suite", "sf"], right: [] }
+
+/** What opens under a row: the subtenants, in the order VTS shows them. The first four columns use the widths of the pinned columns above. */
+const SUBLEASE_COLUMNS: ColumnDef<Sublease>[] = [
+  { id: "subtenant", accessorKey: "subtenant", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Subtenant" />, cell: ({ row }) => <span className="font-medium text-foreground">{row.original.subtenant}</span>, size: COLUMN_WIDTHS.tenant },
+  { id: "status", accessorKey: "status", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Status" />, cell: ({ row }) => <Badge variant="success">{row.original.status}</Badge>, size: COLUMN_WIDTHS.asset },
+  { id: "suite", accessorKey: "suite", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Spaces" />, size: COLUMN_WIDTHS.suite },
+  { id: "sf", accessorKey: "sf", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Total size" className="justify-end" />, cell: ({ row }) => <Num className="font-medium text-foreground">{fmtSf(row.original.sf)}</Num>, size: COLUMN_WIDTHS.sf },
+  { id: "lcd", accessorFn: s => dateKey(s.lcd), header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="LCD" />, cell: ({ row }) => <Muted>{row.original.lcd}</Muted>, size: COLUMN_WIDTHS.lcd },
+  { id: "lxd", accessorFn: s => dateKey(s.lxd), header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="LXD" />, cell: ({ row }) => <Muted>{row.original.lxd}</Muted>, size: COLUMN_WIDTHS.lxd },
+  { id: "baseRent", accessorKey: "baseRent", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Sublease base rent/size/yr" className="justify-end" />, cell: ({ row }) => <Num>{usd2(row.original.baseRent)}</Num>, size: COLUMN_WIDTHS.inPlaceBasePsf },
+]
+const SUBLEASE_FEATURES = { columnResizing: true, columnVisibility: false, columnPinning: false, columnFilters: false, globalFilter: false, pagination: false }
+
+function SubleasesPanel({ row }: { row: Row<Lease> }) {
+  return (
+    <div className="w-fit max-w-full">
+    <DataTable
+      data={{
+        columns: SUBLEASE_COLUMNS,
+        rows: subleasesOf(row.original),
+        getRowId: s => s.id,
+        emptyMessage: "No subleases.",
+        features: SUBLEASE_FEATURES,
+      }}
+    />
+    </div>
+  )
+}
 
 // ── Lease events chart ────────────────────────────────────────────────────────
 
 const EVENT_CONFIG = {
-  expiring: { label: "Expiring", color: "var(--chart-1)" },
-  terminating: { label: "Terminating", color: "var(--warning)" },
+  expiring: { label: "Expiring", color: "var(--primary)" },
+  terminating: { label: "Terminating", color: "var(--muted-foreground)" },
 } satisfies ChartConfig
 const EVENT_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 }
 const EVENT_RADIUS: [number, number, number, number] = [4, 4, 0, 0]
 const EVENT_YEARS = 11
+const EVENT_MONTHS = 12
+const EVENT_LIST_MAX = 6
 const sfTick = (v: number) => (v >= 1_000_000 ? `${v / 1_000_000}M` : v >= 1000 ? `${Math.round(v / 1000)}K` : String(v))
 
-/** Leased area ending or terminating in each of the next years. A lease that terminates early counts as terminating only. */
+type EventPeriod = "year" | "month"
+interface EventRow { key: string; label: string; expiring: number; terminating: number; expiringLeases: Lease[]; terminatingLeases: Lease[] }
+
+/** Leased area ending or terminating in each period. A lease that terminates early counts as terminating only. */
+function eventRows(leases: Lease[], period: EventPeriod): EventRow[] {
+  const year = DATA_NOW.getFullYear()
+  const month = DATA_NOW.getMonth()
+  const buckets = period === "year"
+    ? Array.from({ length: EVENT_YEARS }, (_, i) => ({ key: String(year + i), label: String(year + i) }))
+    : Array.from({ length: EVENT_MONTHS }, (_, i) => {
+        const d = new Date(year, month + i, 1)
+        return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: d.toLocaleDateString("en-US", { month: "short", year: "2-digit" }) }
+      })
+  const rows: EventRow[] = buckets.map(b => ({ ...b, expiring: 0, terminating: 0, expiringLeases: [], terminatingLeases: [] }))
+  const byKey = new Map(rows.map(r => [r.key, r] as const))
+  const keyOf = (date: string) => (period === "year" ? date.slice(6, 10) : `${date.slice(6, 10)}-${date.slice(0, 2)}`)
+  for (const l of leases) {
+    const terminates = l.terminationDate !== ""
+    const row = byKey.get(keyOf(terminates ? l.terminationDate : l.lxd))
+    if (!row) continue
+    if (terminates) { row.terminating += l.sf; row.terminatingLeases.push(l) } else { row.expiring += l.sf; row.expiringLeases.push(l) }
+  }
+  return rows
+}
+
+/** The tooltip lists the leases behind each bar, with the space they hold. */
+function eventTooltipRow(value: unknown, name: unknown, item: { payload?: EventRow }) {
+  const row = item.payload
+  if (!row) return null
+  const expiring = name === "expiring"
+  const list = expiring ? row.expiringLeases : row.terminatingLeases
+  if (!list.length) return null
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-4">
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <span className={cn("size-2.5 rounded-[2px]", expiring ? "bg-(--color-expiring)" : "bg-(--color-terminating)")} />
+          {expiring ? EVENT_CONFIG.expiring.label : EVENT_CONFIG.terminating.label}
+        </span>
+        <span className="font-mono font-medium tabular-nums text-foreground">{Number(value).toLocaleString()} sf</span>
+      </div>
+      <ul className="flex flex-col gap-0.5 text-muted-foreground">
+        {list.slice(0, EVENT_LIST_MAX).map(l => (
+          <li key={l.id} className="flex justify-between gap-4">
+            <span className="truncate">{l.tenant}</span>
+            <span className="tabular-nums">{fmtSf(l.sf)}</span>
+          </li>
+        ))}
+        {list.length > EVENT_LIST_MAX && <li>{`+${list.length - EVENT_LIST_MAX} more`}</li>}
+      </ul>
+    </div>
+  )
+}
+
 function LeaseEvents({ leases }: { leases: Lease[] }) {
-  const data = React.useMemo(() => {
-    const first = new Date().getFullYear()
-    const rows = Array.from({ length: EVENT_YEARS }, (_, i) => ({ year: String(first + i), expiring: 0, terminating: 0 }))
-    const byYear = new Map(rows.map(r => [r.year, r]))
-    for (const l of leases) {
-      const terminates = l.terminationDate !== ""
-      const row = byYear.get((terminates ? l.terminationDate : l.lxd).slice(6, 10))
-      if (row) row[terminates ? "terminating" : "expiring"] += l.sf
-    }
-    return rows
-  }, [leases])
+  const [period, setPeriod] = React.useState<EventPeriod>("year")
+  const data = React.useMemo(() => eventRows(leases, period), [leases, period])
   const hasTerminating = data.some(r => r.terminating > 0)
   return (
     <section className={cn(cardBase, "flex flex-col gap-3")}>
-      <h2 className="text-xl font-semibold text-foreground">Lease events</h2>
-      <ChartContainer config={EVENT_CONFIG} className="aspect-auto h-44 w-full">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold text-foreground">Lease events</h2>
+        <ToggleGroup type="single" value={period} onValueChange={v => { if (v === "year" || v === "month") setPeriod(v) }} className={FILTER_TAB_GROUP_CLS} aria-label="Group by">
+          <ToggleGroupItem value="year" size="sm" className={FILTER_TAB_ITEM_CLS}>By year</ToggleGroupItem>
+          <ToggleGroupItem value="month" size="sm" className={FILTER_TAB_ITEM_CLS}>By month</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <ChartContainer config={EVENT_CONFIG} className="aspect-auto h-52 w-full">
         <BarChart data={data} margin={EVENT_MARGIN}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="year" tickLine={false} axisLine={false} tickMargin={6} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} />
           <YAxis tickFormatter={sfTick} width={56} tickLine={false} axisLine={false} label={{ value: "SF", angle: -90, position: "insideLeft", offset: 4, className: "fill-muted-foreground text-xs" }} />
-          <ChartTooltip cursor={false} content={<ChartTooltipContent className="min-w-48" labelFormatter={year => `${year}, sf`} />} />
-          <ChartLegend verticalAlign="bottom" align="center"content={<ChartLegendContent />} />
+          <ChartTooltip
+            cursor={false}
+            content={<ChartTooltipContent className="min-w-56" labelFormatter={(_, payload) => String(payload?.[0]?.payload?.label ?? "")} formatter={eventTooltipRow} />}
+          />
+          <ChartLegend verticalAlign="top" align="right" content={<ChartLegendContent verticalAlign="top" />} />
           <Bar dataKey="expiring" stackId="events" fill="var(--color-expiring)" radius={hasTerminating ? undefined : EVENT_RADIUS} maxBarSize={44} />
           {hasTerminating && <Bar dataKey="terminating" stackId="events" fill="var(--color-terminating)" radius={EVENT_RADIUS} maxBarSize={44} />}
         </BarChart>
@@ -245,49 +480,110 @@ function LeaseEvents({ leases }: { leases: Lease[] }) {
   )
 }
 
-// ── Filter setup ──────────────────────────────────────────────────────────────
+// ── Filters ───────────────────────────────────────────────────────────────────
+// The same filters as the VTS leases list, in the same groups. VTS shows Lease status, Asset type and Size range beside the search.
 
-const UNIQUE_ASSETS = Array.from(new Set(LEASES.map(l => l.asset)))
+const SEARCH_ID = "_search"
+const SIZE_MAX = Math.ceil(Math.max(...LEASES.map(l => l.sf)) / 10000) * 10000
 
-const FILTER_DEFS = [
-  { key: "leaseStatus", label: "Lease status", options: (["In Place", "Committed", "Subleased", "Expired"] as Lease["leaseStatus"][]).map(v => ({ label: v, value: v })) },
-  { key: "type",        label: "Asset type",   options: (["Direct", "Sublease"] as Lease["type"][]).map(v => ({ label: v, value: v })) },
-  { key: "asset",       label: "Asset",        options: UNIQUE_ASSETS.map(v => ({ label: v, value: v })) },
-  { key: "expiry",      label: "Expiry",       options: [{ label: "Within 6 months", value: "6" }, { label: "Within 12 months", value: "12" }, { label: "Within 18 months", value: "18" }] },
-]
+const choice = (id: string, label: string) => ({ id, label })
+const options = (id: string, label: string, values: { id: string; label: string }[], pinned = false) =>
+  ({ type: "options" as const, id, label, options: values, pinned })
+const plain = (values: string[]) => values.map(v => choice(v, v))
+const uniqueAttr = (key: keyof AssetAttrs) => plain(Array.from(new Set(Object.values(ASSET_ATTRS).map(a => a[key]))).sort())
+
+function filterData(): FilterMenuData {
+  const industries = plain(Array.from(new Set(LEASES.map(l => tenantMeta(l.tenant).industry))).sort())
+  return {
+    savedViews: [],
+    groups: [
+      {
+        label: "Lease",
+        fields: [
+          { type: "keyword", id: SEARCH_ID, label: "Keyword", placeholder: "Keyword filter" },
+          options("leaseStatus", "Lease status", plain(["Expired", "In Place", "Committed", "Subleased"]), true),
+          { type: "range" as const, id: "size", label: "Size range", min: 0, max: SIZE_MAX, step: 1000, pinned: true },
+          options("retailOnly", "Retail", plain(["Retail only"])),
+          options("renewalStatus", "Renewal status", plain(RENEWAL_STATUSES)),
+          options("spaceType", "Space type", plain(["Office", "Retail", "Industrial and warehouse"])),
+          options("monthToMonth", "Month to month", plain([TERM_LABELS.term, TERM_LABELS.monthToMonth])),
+          options("industry", "Industry", industries),
+          options("retailSpaceType", "Retail space type", plain(["Inline", "Anchor", "Pad"])),
+          options("retailLeaseType", "Retail lease type", plain(RETAIL_LEASE_TYPES)),
+          options("expiry", "Expiring", [choice("6", "Next 6 months"), choice("12", "Next 12 months"), choice("18", "Next 18 months")]),
+          options("updateActivity", "Update activity", plain(["Less than 30 days", "30 to 59 days", "60 to 90 days", "More than 90 days"])),
+          options("daysWithoutActivity", "Days without activity", [7, 14, 30, 60, 90, 180, 365].map(n => choice(String(n), `${n}+ days`))),
+          options("relationshipOwner", "Relationship owner", plain(OWNERS)),
+          options("sentiment", "Current sentiment", plain(SENTIMENTS)),
+        ],
+      },
+      {
+        label: "Location",
+        fields: [
+          options("region", "Region", uniqueAttr("region")),
+          options("market", "Market", uniqueAttr("market")),
+          options("submarket", "Submarket", uniqueAttr("submarket")),
+          options("city", "City", uniqueAttr("city")),
+        ],
+      },
+      {
+        label: "Other",
+        fields: [
+          options("assetType", "Asset type", uniqueAttr("assetType"), true),
+          options("assetManager", "Asset manager", uniqueAttr("assetManager")),
+          options("fund", "Fund", uniqueAttr("fund")),
+          options("client", "Client", uniqueAttr("client")),
+          options("jvPartner", "JV partner", uniqueAttr("jvPartner")),
+          options("developmentStatus", "Development status", uniqueAttr("developmentStatus")),
+        ],
+      },
+    ],
+  }
+}
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialFilters }: { onLeaseClick?: (l: Lease) => void; assetContext?: string; allowedAssets?: string[]; initialFilters?: Record<string, string[]> }) {
-  const [search, setSearch] = React.useState("")
+export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialFilters }: { onLeaseClick?: (l: Lease) => void; assetContext?: string; allowedAssets?: string[]; initialFilters?: FilterMenuValue }) {
   const [chartVisible, setChartVisible] = React.useState(true)
-  const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>(initialFilters ?? { leaseStatus: ["In Place"] })
+  const [renewals, setRenewals] = React.useState<Record<string, string>>({})
+  const [filterValue, setFilterValue] = React.useState<FilterMenuValue>(initialFilters ?? { leaseStatus: ["In Place"] })
+  const search = typeof filterValue[SEARCH_ID] === "string" ? (filterValue[SEARCH_ID] as string) : ""
 
-  function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
-  function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
-  function onClearAll() { setActiveFilters({}) }
-
-  const filterDefs = React.useMemo(() => {
-    if (assetContext) return FILTER_DEFS.filter(f => f.key !== "asset")
-    if (allowedAssets) return FILTER_DEFS.map(f => f.key === "asset" ? { ...f, options: allowedAssets.map(v => ({ label: v, value: v })) } : f)
-    return FILTER_DEFS
-  }, [assetContext, allowedAssets])
+  const data = React.useMemo(() => filterData(), [])
+  const pinnedFields = React.useMemo(
+    () => data.groups.flatMap(g => g.fields).filter(f => f.type === "keyword" || ("pinned" in f && f.pinned)).map(f => f.id),
+    [data],
+  )
+  const setRenewal = React.useCallback((id: string, v: string) => setRenewals(prev => ({ ...prev, [id]: v })), [])
+  const columns = React.useMemo(() => buildColumns(renewals, setRenewal), [renewals, setRenewal])
 
   const filtered = React.useMemo(() => {
     let r = assetContext ? LEASES.filter(l => l.asset === assetContext) : allowedAssets ? LEASES.filter(l => allowedAssets.includes(l.asset)) : [...LEASES]
-    for (const [key, values] of Object.entries(activeFilters)) {
+    for (const [key, v] of Object.entries(filterValue)) {
+      if (key === SEARCH_ID) continue
+      if (key === "size") {
+        const { min, max } = v as FilterMenuRange
+        r = r.filter(l => l.sf >= min && (max >= SIZE_MAX || l.sf <= max))
+        continue
+      }
+      const values = v as string[]
       if (!values.length) continue
-      if (key === "expiry") { r = r.filter(l => l.remaining <= Number(values[0])); continue }
-      r = r.filter(l => values.includes(String(l[key as keyof Lease])))
+      // Expiring is a single choice in VTS: the longest horizon picked wins. Days without activity: the shortest.
+      if (key === "expiry") { const months = Math.max(...values.map(Number)); r = r.filter(l => l.remaining > 0 && l.remaining <= months); continue }
+      if (key === "daysWithoutActivity") { const days = Math.min(...values.map(Number)); r = r.filter(l => daysSince(l.lastUpdate) >= days); continue }
+      if (key === "renewalStatus") { r = r.filter(l => values.includes(renewals[l.id] ?? l.renewalStatus)); continue }
+      r = r.filter(l => values.includes(FILTER_VALUE[key]?.(l) ?? String(l[key as keyof Lease])))
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [assetContext, allowedAssets, activeFilters, search])
+  }, [assetContext, allowedAssets, filterValue, search, renewals])
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar search={search} onSearchChange={setSearch} filters={filterDefs} active={activeFilters} onToggle={onToggle} onClear={onClear} onClearAll={onClearAll} visibleCount={3} />
+        <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
+          <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
+        </div>
         <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -299,14 +595,13 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
               Export
               <ChevronDown />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem className="gap-2 text-sm">
-                <FileType2 className="h-3.5 w-3.5" />Download as PDF
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-sm">
-                <FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel
-              </DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Leasing activity Excel</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Portfolio data</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tenancy schedule</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tour activity</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Approval and deal task audit</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Retail sales</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button>
@@ -321,10 +616,10 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
         </CollapsibleContent>
       </Collapsible>
 
-      <div className={cardBase}>
+      <div className={cn(cardBase, "min-w-0")}>
         <DataTable
           data={{
-            columns: COLUMNS,
+            columns,
             rows: filtered,
             getRowId: l => l.id,
             initialSorting: [{ id: "lxd", desc: false }],
@@ -332,8 +627,10 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
             pageSize: 25,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No leases match your filters.",
-            features: { globalFilter: false, columnOrdering: true, columnFilters: false },
+            features: { columnResizing: true, globalFilter: false, columnOrdering: true, columnFilters: false, expanding: true },
           }}
+          getRowCanExpand={row => subleasesOf(row.original).length > 0}
+          renderSubComponent={({ row }) => <SubleasesPanel row={row} />}
           onRowClick={onLeaseClick}
           isRowClickable={() => Boolean(onLeaseClick)}
           getRowLabel={l => `Open lease for ${l.tenant}, ${l.suite}`}
