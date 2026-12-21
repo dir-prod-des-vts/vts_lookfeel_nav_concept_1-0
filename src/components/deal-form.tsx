@@ -151,11 +151,11 @@ export function Row({ id, label, error, hint, required, children, className }: {
   )
 }
 
-export function Pick({ id, items, value, onChange, placeholder }: { id: string; items: string[]; value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function Pick({ id, items, value, onChange, placeholder, invalid }: { id: string; items: string[]; value: string; onChange: (v: string) => void; placeholder?: string; invalid?: boolean }) {
   const opts = items.map(i => ({ value: i, label: i }))
   return (
     <Select items={opts} value={value || null} onValueChange={x => x && onChange(x as string)}>
-      <SelectTrigger id={id} className="w-full"><SelectValue placeholder={placeholder ?? "Select"} /></SelectTrigger>
+      <SelectTrigger id={id} className="w-full" aria-invalid={invalid || undefined}><SelectValue placeholder={placeholder ?? "Select"} /></SelectTrigger>
       <SelectContent>{opts.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
     </Select>
   )

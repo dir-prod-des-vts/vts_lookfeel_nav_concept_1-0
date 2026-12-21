@@ -49,7 +49,7 @@ function idleDays(d: Deal) { return Math.max(0, daysSince(d.lastUpdated)) }
 function isStale(d: Deal) { return d.stage !== LOCKED_STAGE && idleDays(d) >= STALE_DAYS }
 // Mock benchmarks: stable per deal so sorting and filtering behave.
 function seed(d: Deal) { return Array.from(d.id).reduce((a, c) => a + c.charCodeAt(0), 0) }
-function stageDays(d: Deal) { return idleDays(d) + 2 + (seed(d) % 45) }
+export function stageDays(d: Deal) { return idleDays(d) + 2 + (seed(d) % 45) }
 function similarDays(d: Deal) { return 6 + (seed(d) % 12) }
 function overDays(d: Deal) { return Math.max(0, idleDays(d) - similarDays(d)) }
 

@@ -513,6 +513,9 @@ export const ASSETS = [
   { id: "bayfront-marketplace", name: "Bayfront Marketplace", address: "3900 N Dale Mabry Hwy, Tampa, FL 33607", lat: 27.9810, lng: -82.5060, market: "Tampa" },
 ]
 
+/** Street address by asset name. */
+const ASSET_ADDRESSES: Record<string, string> = Object.fromEntries(ASSETS.map(a => [a.name, a.address]))
+
 export const PORTFOLIOS = [
   { id: "northeast",   name: "Northeast Corridor",  assetIds: ["vts-tower", "one-financial", "empire-state", "one-wtc", "200-berkeley"] },
   { id: "industrial",   name: "Industrial Portfolio", assetIds: ["port-newark", "meadowlands", "lehigh-commerce", "ontario-terminal", "alliance-flex"] },
@@ -1276,10 +1279,11 @@ export default function App() {
             const deal = DEALS.find(d => d.id === dealId) ?? null
             if (deal) {
               setSelectedDeal(deal)
+              setSelectedDealStatus(deal.status as DealStatus)
               setSelectedDealInitialTab("tasks")
               setCurrentPage("deals")
             }
-          }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} />
+          }} assetContext={isMultiAsset ? undefined : selectedAsset?.name} addresses={ASSET_ADDRESSES} />
         </div>
       )
     }
@@ -1338,7 +1342,9 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <OptionsRightsPage key={selectedAssetId} assets={optionsAssets} assetId={selectedAsset?.id} onRowClick={tenant => { const l = findLease(tenant, selectedAsset?.name); if (l) { setSelectedLease(l); setSelectedLeaseStatus(l.status as LeaseStatus); setCurrentPage("leases") } }} />
+          <OptionsRightsPage key={selectedAssetId} assets={optionsAssets} assetId={selectedAsset?.id}
+            onTenantClick={tenant => { setSelectedTenant(tenant); setCurrentPage("tenants") }}
+            onSpaceClick={sp => { setSelectedSpace({ suite: sp.suite, floor: sp.floor, sf: sp.sf, status: "Occupied", assetName: sp.asset }); setSelectedSpaceStatus("Occupied"); setCurrentPage("spaces") }} />
         </div>
       )
     }

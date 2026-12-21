@@ -13,7 +13,7 @@ export const fromMDY = (text: string) => {
 }
 
 /** A typeable MM/DD/YYYY field with a calendar button inside it, styled like the other inputs. */
-export function DateField({ label, value, onChange }: { label: string; value: Date | null; onChange: (d: Date | undefined) => void }) {
+export function DateField({ id, label, value, onChange }: { id?: string; label: string; value: Date | null; onChange: (d: Date | undefined) => void }) {
   const [open, setOpen] = React.useState(false)
   const [text, setText] = React.useState(value ? toMDY(value) : "")
   React.useEffect(() => { setText(value ? toMDY(value) : "") }, [value])
@@ -21,7 +21,7 @@ export function DateField({ label, value, onChange }: { label: string; value: Da
   return (
     <InputGroup>
       <InputGroupInput
-        aria-label={label} placeholder="MM/DD/YYYY" inputMode="numeric" value={text} aria-invalid={invalid || undefined}
+        id={id} aria-label={label} placeholder="MM/DD/YYYY" inputMode="numeric" value={text} aria-invalid={invalid || undefined}
         onChange={e => {
           setText(e.target.value)
           const d = fromMDY(e.target.value)

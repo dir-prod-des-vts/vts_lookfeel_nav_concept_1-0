@@ -12,6 +12,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { AgentBtn } from "@/components/agent-btn"
 import { Card } from "@/components/ui/card"
+import { toast } from "sonner"
+import { SpaceFormDialog } from "@/components/space-form-dialog"
+import { ScenarioFormDialog } from "@/components/scenario-form-dialog"
+import { TenantAvatar } from "@/components/tenant-avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
@@ -50,6 +54,8 @@ export interface Space {
   docs: number
   archivedDate: string | null
   asset: string
+  /** A space from a marketing scenario. It does not count toward asset metrics. */
+  hypothetical?: boolean
 }
 
 
@@ -140,7 +146,17 @@ const COLUMN_DEFS: ColumnDef<Space>[] = [
   },
   {
     id: "space", accessorFn: s => s.space, header: textHeader("Unit"),
-    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.space}</span>,
+    cell: ({ row }) => (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        {row.original.space}
+        {row.original.hypothetical && (
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex" tabIndex={0} aria-label="Hypothetical space" />}><StickyNote className="size-3.5 text-muted-foreground" /></TooltipTrigger>
+            <TooltipContent className="max-w-64">This marketing scenario represents a hypothetical space that will not impact asset metrics.</TooltipContent>
+          </Tooltip>
+        )}
+      </span>
+    ),
     meta: { label: "Unit" },
   },
   {
@@ -158,7 +174,19 @@ const COLUMN_DEFS: ColumnDef<Space>[] = [
     cell: ({ row }) => <NumCell>{row.original.listingSf ? fmtSf(row.original.listingSf) : <Dash />}</NumCell>,
     meta: { label: "Listing area" },
   },
-  lcol("tenant", "Tenant", l => l.tenant),
+  {
+    ...lcol("tenant", "Tenant", l => l.tenant),
+    cell: ({ row }) => {
+      const tenant = leaseOf(row.original)?.tenant
+      if (!tenant) return <Dash />
+      return (
+        <div className="flex items-center gap-2.5 whitespace-nowrap">
+          <TenantAvatar name={tenant} />
+          <span className="text-sm font-medium text-foreground">{tenant}</span>
+        </div>
+      )
+    },
+  },
   lcol("lcd", "LCD", l => l.lcd),
   lcol("lxd", "LXD", l => l.lxd),
   {
@@ -566,6 +594,14 @@ function SpacesKpi({ spaces }: { spaces: Space[] }) {
 export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: AssetRef[], onSpaceClick?: (s: Space) => void, initialFilters?: FilterMenuValue }) {
   const isMultiAsset = (assets?.length ?? 0) > 1
   const [notes, setNotes] = React.useState<Record<string, string>>({})
+  const [added, setAdded] = React.useState<Space[]>([])
+  const [addingSpace, setAddingSpace] = React.useState(false)
+  const [addingScenario, setAddingScenario] = React.useState(false)
+  const formAssets = React.useMemo(
+    () => assets?.length ? assets : [...new Set(SPACES.map(s => s.asset))].map(name => ({ id: name, name })),
+    [assets],
+  )
+  const defaultAsset = formAssets.length === 1 ? formAssets[0].name : undefined
   const saveNote = React.useCallback((id: string, note: string) => setNotes(prev => ({ ...prev, [id]: note })), [])
   const [filterValue, setFilterValue] = React.useState<FilterMenuValue>(initialFilters ?? { availability: ["Available"], lifecycle: ["Active"] })
   const listOf = (key: string) => (Array.isArray(filterValue[key]) ? (filterValue[key] as string[]) : [])
@@ -592,7 +628,7 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
   )
 
   const filtered = React.useMemo(() => {
-    let r = [...SPACES].filter(s => !assets?.length || assets.some(a => a.name === s.asset))
+    let r = [...SPACES, ...added].filter(s => !assets?.length || assets.some(a => a.name === s.asset))
     for (const [key, v] of Object.entries(filterValue)) {
       if (key === SEARCH_ID) continue
       if (key === "size") {
@@ -608,11 +644,11 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [filterValue, isMultiAsset, assets, search, lifecycles])
+  }, [filterValue, isMultiAsset, assets, search, lifecycles, added])
 
   // As in VTS, the metrics are per asset: they follow the asset filters and the keyword, but not the space filters or the status and availability views.
   const kpiSpaces = React.useMemo(() => {
-    let r = [...SPACES].filter(sp => !assets?.length || assets.some(a => a.name === sp.asset))
+    let r = [...SPACES, ...added].filter(sp => !sp.hypothetical && (!assets?.length || assets.some(a => a.name === sp.asset)))
     for (const [key, v] of Object.entries(filterValue)) {
       if (!KPI_FILTER_IDS.has(key)) continue
       const values = v as string[]
@@ -621,7 +657,7 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
     }
     if (search.trim()) r = r.filter(sp => matchesSearch({ asset: sp.asset, ...ASSET_ATTRS[sp.asset] }, search))
     return r
-  }, [filterValue, assets, search])
+  }, [filterValue, assets, search, added])
 
   return (
     <div className="space-y-4">
@@ -646,12 +682,12 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
             </DropdownMenuContent>
           </DropdownMenu>
           {view !== "archived" && (
-            <Button variant="outline">
+            <Button variant="outline" onClick={() => setAddingScenario(true)}>
               <Plus className="h-3.5 w-3.5" />Add scenario
             </Button>
           )}
           {view !== "archived" && (
-            <Button>
+            <Button onClick={() => setAddingSpace(true)}>
               <Plus className="h-3.5 w-3.5" />Add space
             </Button>
           )}
@@ -682,6 +718,15 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
           getRowLabel={s => `Open ${s.space} on ${s.floor}`}
         />
       </div>
+
+      <SpaceFormDialog
+        open={addingSpace} onOpenChange={setAddingSpace} assets={formAssets} defaultAsset={defaultAsset}
+        onSave={space => { setAdded(prev => [...prev, space]); toast.success("Space saved", { description: `${space.space}, ${space.floor}, ${space.asset}` }) }}
+      />
+      <ScenarioFormDialog
+        open={addingScenario} onOpenChange={setAddingScenario} assets={formAssets} defaultAsset={defaultAsset}
+        onSave={spaces => { setAdded(prev => [...prev, ...spaces]); toast.success("Scenario saved", { description: `${spaces.length} hypothetical ${spaces.length === 1 ? "space" : "spaces"} added` }) }}
+      />
     </div>
   )
 }
