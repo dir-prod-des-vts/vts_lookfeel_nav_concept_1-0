@@ -8,7 +8,6 @@ import { DataTable, DataTableColumnHeader, DataTableRowActions, type ColumnDef }
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { PageBreadcrumb } from "@/components/page-breadcrumb"
-import { AssetList } from "@/components/doc-vault/asset-list"
 import { DocSetStatusPill, DocStatusPill } from "@/components/doc-vault/status-cells"
 import { CircleCheck, Eye, FileText, FolderOpen, Layers, Lock, Search, ShieldCheck, Sparkles, Upload } from "lucide-react"
 import { toast } from "sonner"
@@ -162,14 +161,16 @@ interface AssetProfileProps {
   tenantId?: number
   onViewAbstract?: (tenant: string) => void
   onBackToList?: () => void
+  /** Asset titles by asset id. When given, the table lists the documents of several assets and shows each one's asset. */
+  assetTitles?: Record<string, string>
 }
 
-function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled, outOfScopeFlag, tenantId, onViewAbstract, onBackToList }: AssetProfileProps) {
+function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled, outOfScopeFlag, tenantId, onViewAbstract, onBackToList, assetTitles }: AssetProfileProps) {
   // The deep link groups the table by tenant and opens the linked tenant.
   const deepGroup = React.useMemo(() => (tenantId != null ? groups.find(g => g.tenantId === tenantId) : undefined), [groups, tenantId])
   const [search, setSearch] = React.useState("")
   const [query, setQuery] = React.useState("")
-  const [active, setActive] = React.useState<Record<string, string[]>>({})
+  const [active, setActive] = React.useState<Record<string, string[]>>({ type: ["tenant"] })
   const [viewing, setViewing] = React.useState<VaultDoc | null>(null)
   const [uploadOpen, setUploadOpen] = React.useState(false)
   const [grouping, setGrouping] = React.useState<string[]>(() => (deepGroup ? [...GROUP_BY] : []))
@@ -220,14 +221,14 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
   const body = gate === "working"
     ? prototypeBody({ enabled: true, totalDocs: docs.length, typeFilter: active.type, searching, buildingDocs: docs.filter(d => d.scope === "building").length })
     : null
-  const canUpload = asset.docVaultCanUpload && enabled
+  const canUpload = asset.docVaultCanUpload && enabled && !assetTitles
 
   // The viewer opens on the clicked document with its siblings in the selector: the tenant's documents for a
   // tenant document, the building's documents for a building document.
   const [lastViewed, setLastViewed] = React.useState<VaultDoc | null>(null)
   React.useEffect(() => { if (viewing) setLastViewed(viewing) }, [viewing])
   const viewerSource = viewing ?? lastViewed
-  const viewerLease = viewerSource?.tenant ? leaseForTenant(viewerSource.tenant, displayName) : undefined
+  const viewerLease = viewerSource?.tenant ? leaseForTenant(viewerSource.tenant, assetTitles?.[viewerSource.assetId] ?? displayName) : undefined
   const viewerDocs = React.useMemo<ViewerDoc[]>(() => viewerSource
     ? viewerDocsFor(viewerSource, docs).map(d => ({ id: d.id, filename: docFilename(d), category: categoryLabel(d), status: d.status, uploaded: d.uploaded ?? "", scope: d.scope }))
     : [], [docs, viewerSource])
@@ -258,7 +259,7 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
     } },
     { accessorKey: "category", aggregatedCell: () => null, sortingFn: (a, b) => sortCategory(a, b), header: head("Document type"), cell: ({ row }) => <span className="text-sm">{categoryLabel(row.original)}</span> },
     { accessorKey: "filename", aggregatedCell: () => null, size: 220, header: head("Document"), cell: ({ row }) => <FileName name={docFilename(row.original)} /> },
-    { id: "asset", aggregatedCell: () => null, accessorFn: () => displayName, header: head("Asset"), cell: () => <span className="text-sm">{displayName}</span> },
+    { id: "asset", aggregatedCell: () => null, accessorFn: d => assetTitles?.[d.assetId] ?? displayName, header: head("Asset"), cell: ({ row }) => <span className="text-sm">{assetTitles?.[row.original.assetId] ?? displayName}</span> },
     { id: "space", aggregatedCell: () => null, accessorFn: d => docSpaces(d), header: head("Space"), cell: ({ row }) => <span className="text-sm text-muted-foreground">{docSpaces(row.original)}</span> },
     { id: "type", aggregatedCell: () => null, accessorFn: d => TYPE_LABEL[d.scope], header: head("Type"), cell: ({ row }) => <Badge variant="outline" className="font-medium">{row.original.scope === "tenant" ? "Tenant" : "Building"}</Badge> },
     { id: "uploaded", accessorFn: d => d.uploaded ?? "", aggregatedCell: () => null, header: head("Modified"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{formatDocDate(row.original.uploaded)}</span> },
@@ -280,7 +281,7 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
       ]
       return actions.length === 0 ? null : <div className="flex justify-end"><DataTableRowActions row={row} actions={actions} /></div>
     } },
-  ], [displayName, groups, onViewAbstract, outOfScopeFlag, download])
+  ], [displayName, assetTitles, groups, onViewAbstract, outOfScopeFlag, download])
 
   const grouped = grouping.join() === GROUP_BY.join()
 
@@ -382,46 +383,46 @@ export interface DocVaultPageProps {
   outOfScopeFlag?: boolean
 }
 
-export function DocVaultPage({ className, assetName = DEFAULT_ASSET, enabled = true, onViewAbstract, view = "profile", propertyIds, tenantId, onSelectAsset, outOfScopeFlag = true }: DocVaultPageProps) {
+export function DocVaultPage({ className, assetName = DEFAULT_ASSET, enabled = true, onViewAbstract, view = "profile", propertyIds, tenantId, outOfScopeFlag = true }: DocVaultPageProps) {
   const snap = React.useSyncExternalStore(subscribe, getSnapshot)
-  const [mode, setMode] = React.useState<"list" | "profile">(view)
-  const [localAssetId, setLocalAssetId] = React.useState<string | null>(null)
+  // With zero or several assets selected the page shows the same documents table, across those assets.
+  const multi = view === "list"
 
   const rows = React.useMemo(() => selectAssetRows(snap), [snap])
+  const scoped = React.useMemo(() => rows.filter(a => !propertyIds || propertyIds.includes(a.id)), [rows, propertyIds])
   const shellAsset = selectAsset(snap, SHELL_NAME_TO_VAULT_ID[assetName] ?? assetName)
-  const found = localAssetId ? selectAsset(snap, localAssetId) : shellAsset
-  // A list row for an asset the shell does not know leaves the shell on another asset, so the profile names its own asset.
-  const followsShell = !localAssetId || shellAsset?.id === localAssetId
+  const found = shellAsset
   // An asset that is not in the vault store has the vault turned off: it shows the not enabled placeholder, never another asset's documents.
-  const asset = found ?? ({ id: localAssetId ?? assetName, itemId: "", labelOne: null, labelOneFallback: "Asset profile", labelTwo: null, cityName: "", collectionId: "", collectionLabel: null, docVaultEnabled: false, docVaultCanUpload: false, profileLoad: "ready" } as VaultAsset)
+  const single = found ?? ({ id: assetName, itemId: "", labelOne: null, labelOneFallback: "Asset profile", labelTwo: null, cityName: "", collectionId: "", collectionLabel: null, docVaultEnabled: false, docVaultCanUpload: false, profileLoad: "ready" } as VaultAsset)
+  const asset = multi ? ({ ...single, id: "all-assets", docVaultEnabled: true, docVaultCanUpload: false, profileLoad: "ready" } as VaultAsset) : single
+
   // A tenant document without a category belongs to the Other folder; only building documents show a dash.
-  const docs = React.useMemo(() => ((asset ? selectAssetDocs(snap, asset.id) : []) as VaultDoc[]).map(d => (d.scope === "tenant" && !d.category ? { ...d, category: "Other" } : d)), [snap, asset])
-  const groups = React.useMemo(() => (asset ? selectTenantGroups(snap, asset.id, docs).map(({ documents: _documents, ...g }) => g) : []) as TenantGroupMeta[], [snap, asset, docs])
+  const withCategory = (list: VaultDoc[]) => list.map(d => (d.scope === "tenant" && !d.category ? { ...d, category: "Other" } : d))
+  const docs = React.useMemo(
+    () => withCategory(multi ? scoped.flatMap(a => selectAssetDocs(snap, a.id) as VaultDoc[]) : (selectAssetDocs(snap, single.id) as VaultDoc[])),
+    [snap, multi, scoped, single.id],
+  )
+  const groups = React.useMemo(() => {
+    const ofAsset = (id: string) => selectTenantGroups(snap, id, docs.filter(d => d.assetId === id)).map(({ documents: _documents, ...g }) => g) as TenantGroupMeta[]
+    return multi ? scoped.flatMap(a => ofAsset(a.id)) : ofAsset(single.id)
+  }, [snap, multi, scoped, single.id, docs])
+  const assetTitleById = React.useMemo(() => Object.fromEntries(scoped.map(a => [a.id, assetTitle(a)])), [scoped])
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      {mode === "list" || !asset ? (
-        <AssetList
-          assets={rows}
-          loadState={snap.listLoad}
-          propertyIds={propertyIds}
-          onSelect={a => { setLocalAssetId(a.id); setMode("profile"); onSelectAsset?.(a.id) }}
-        />
-      ) : (
-        <AssetProfile
-          key={asset.id}
-          asset={asset}
-          displayName={!found ? "Asset profile" : !followsShell || !SHELL_NAME_TO_VAULT_ID[assetName] ? assetTitle(found) : assetName}
-          docs={docs}
-          groups={groups}
-          assetsLoaded={snap.listLoad !== "loading"}
-          enabled={enabled && asset.docVaultEnabled}
-          outOfScopeFlag={outOfScopeFlag}
-          tenantId={tenantId}
-          onViewAbstract={onViewAbstract}
-          onBackToList={() => setMode("list")}
-        />
-      )}
+      <AssetProfile
+        key={asset.id}
+        asset={asset}
+        displayName={multi ? "All assets" : !found ? "Asset profile" : !SHELL_NAME_TO_VAULT_ID[assetName] ? assetTitle(found) : assetName}
+        docs={docs}
+        groups={groups}
+        assetsLoaded={snap.listLoad !== "loading"}
+        enabled={multi ? enabled : enabled && asset.docVaultEnabled}
+        outOfScopeFlag={outOfScopeFlag}
+        tenantId={tenantId}
+        onViewAbstract={onViewAbstract}
+        assetTitles={multi ? assetTitleById : undefined}
+      />
     </div>
   )
 }

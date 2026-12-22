@@ -1436,7 +1436,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} onSelectAsset={id => { if (ASSETS.some(a => a.id === id)) setSelectedAssetId(id) }} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={tenant => { const l = leaseForTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
+          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={tenant => { const l = leaseForTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
         </div>
       )
     }
