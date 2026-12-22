@@ -963,7 +963,7 @@ export default function App() {
       if (selectedAssetId === "all") {
         const allMarkets = [...new Set(ASSETS.map(a => ASSET_MARKET[a.id]).filter(Boolean))].sort()
         return {
-          city: "Overview",
+          city: undefined,
           name: "All assets",
           address: "",
           image: <MultiImage assetIds={ASSETS.map(a => a.id)} />,

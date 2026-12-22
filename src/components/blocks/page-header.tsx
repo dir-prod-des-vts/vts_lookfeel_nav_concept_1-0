@@ -1,4 +1,5 @@
 // Synced from reimagined @ 149b3d52 (design-system/src/blocks/page-header.tsx). Edit only to fix imports.
+// Modified: the text column is vertically centered beside the logo, so headers without an eyebrow match the other header layout.
 // Modified: the eyebrow uses the prototype eyebrow style (uppercase, tracked) to match card eyebrows.
 import { defineMessages, useMessages } from "@/components/foundations/vts-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -92,7 +93,7 @@ export function PageHeader({ data, onBadgeItemClick }: PageHeaderProps) {
           )}
         </AvatarFallback>
       </Avatar>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
         {eyebrow && <p className="eyebrow text-muted-foreground text-xs">{eyebrow}</p>}
         <TitleLine title={title} pageName={pageName} />
         {badge ? (

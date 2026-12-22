@@ -16,6 +16,7 @@ interface BuildingHeaderProps {
   /** Rendered after the name as "| pageName", in muted text. */
   pageName?: string
   address?: string
+  /** No longer shown: headers carry no eyebrow. Kept so existing callers still compile. */
   city?: string
   badges?: React.ReactNode
   actions?: React.ReactNode
@@ -26,7 +27,7 @@ interface BuildingHeaderProps {
   suggestions?: string[]
 }
 
-function BuildingHeader({ image, name, pageName, address, city, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
+function BuildingHeader({ image, name, pageName, address, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
   const { pattern, openChat } = useChatPattern()
   const [popoverOpen, setPopoverOpen] = React.useState(false)
 
@@ -56,7 +57,7 @@ function BuildingHeader({ image, name, pageName, address, city, badges, actions,
       <div className="flex items-stretch gap-4 py-3">
         {useDsHeader ? (
           <div className="min-w-0 flex-1">
-            <PageHeader data={{ type: "default", eyebrow: city, title: name as string, pageName, subtitle: address || undefined, logoSrc: image as string | undefined }} />
+            <PageHeader data={{ type: "default", title: name as string, pageName, subtitle: address || undefined, logoSrc: image as string | undefined }} />
           </div>
         ) : (
           <>
@@ -68,21 +69,16 @@ function BuildingHeader({ image, name, pageName, address, city, badges, actions,
                   </div>
                 : <>{image}</>
             )}
-            <div className={cn("flex-1 flex flex-col", (city || address) ? "justify-between" : "justify-center")}>
-              {city && (
-                <p className="eyebrow text-xs text-muted-foreground">
-                  {city}
-                </p>
-              )}
+            <div className="flex-1 flex flex-col justify-center gap-1">
               <div className="flex items-center min-w-0">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight min-w-0">
                   <span className="font-semibold">{name}</span>
                   {pageName && <>{" "}<span className="text-muted-foreground font-light whitespace-nowrap">| {pageName}</span></>}
                 </h1>
               </div>
-              <div>
-                <p className="text-sm text-foreground">{address}</p>
-                {badges && <div className="flex flex-wrap gap-1.5 mt-1">{badges}</div>}
+              <div className="flex flex-col gap-1">
+                {address && <p className="text-sm text-foreground">{address}</p>}
+                {badges && <div className="flex flex-wrap gap-1.5">{badges}</div>}
               </div>
             </div>
           </>
