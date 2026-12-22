@@ -365,6 +365,8 @@ export interface DataTableProps<TData> {
   renderSubComponent?: (props: { row: Row<TData> }) => React.ReactNode;
   /** Slot rendered in the toolbar, after the built-in controls. */
   toolbar?: (table: TableInstance<TData>) => React.ReactNode;
+  /** Prototype addition. Extra content at the bottom of the column menu, e.g. a Rent metric radio group. */
+  columnMenuExtra?: React.ReactNode;
   /** Prototype addition. Makes rows open something on click or Enter. Clicks on buttons and links inside the row are ignored. */
   onRowClick?: (row: TData) => void;
   /** Prototype addition. Limits which rows are clickable when `onRowClick` is set. Defaults to all rows. */
@@ -380,6 +382,7 @@ export function DataTable<TData>({
   getRowCanExpand,
   renderSubComponent,
   toolbar,
+  columnMenuExtra,
   onRowClick,
   isRowClickable,
   getRowLabel,
@@ -726,6 +729,7 @@ export function DataTable<TData>({
           enableColumnPinning={enableColumnPinning}
           enableColumnOrdering={enableColumnOrdering}
           searchDebounceMs={filterDebounceMs}
+          columnMenuExtra={columnMenuExtra}
         >
           {toolbar?.(table as import("@tanstack/react-table").Table<TData>)}
         </DataTableToolbar>

@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge"
+import { DealTypeBadge } from "@/components/deal-type-badge"
 import * as React from "react"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -112,7 +113,7 @@ const LeasingActivity = React.forwardRef<HTMLDivElement, LeasingActivityProps>(
                       <TenantAvatar name={d.tenant} />
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <span className="text-sm font-medium text-foreground truncate">{d.tenant}</span>
-                        <Badge variant="neutral" className="self-start">{d.dealType}</Badge>
+                        <DealTypeBadge dealType={d.dealType} className="self-start" />
                       </div>
                     </div>
                   </TableCell>

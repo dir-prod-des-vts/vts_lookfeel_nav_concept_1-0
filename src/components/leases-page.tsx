@@ -353,22 +353,30 @@ const HIDDEN_COLUMNS = [
 const INITIAL_VISIBILITY = Object.fromEntries(HIDDEN_COLUMNS.map(id => [id, false]))
 /** As in VTS: tenant, asset, spaces and total lease size stay in view while the rest scrolls. */
 const INITIAL_PINNING = { left: ["tenant", "asset", "suite", "sf"], right: [] }
+/** The four pinned columns are about 700px wide, so on a narrower screen they would leave no room to scroll to the rest. Only the tenant stays pinned there. */
+const NARROW_PINNING = { left: ["tenant"], right: [] }
+const WIDE_QUERY = "(min-width: 1280px)"
+const subscribeWide = (cb: () => void) => {
+  const mql = window.matchMedia(WIDE_QUERY)
+  mql.addEventListener("change", cb)
+  return () => mql.removeEventListener("change", cb)
+}
+const useIsWide = () => React.useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => true)
 
-/** What opens under a row: the subtenants, in the order VTS shows them. The first four columns use the widths of the pinned columns above. */
+/** What opens under a row: the subtenants, in the order VTS shows them, in a table of their own like the doc sets in Abstraction. */
 const SUBLEASE_COLUMNS: ColumnDef<Sublease>[] = [
-  { id: "subtenant", accessorKey: "subtenant", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Subtenant" />, cell: ({ row }) => <span className="font-medium text-foreground">{row.original.subtenant}</span>, size: COLUMN_WIDTHS.tenant },
-  { id: "status", accessorKey: "status", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Status" />, cell: ({ row }) => <Badge variant="success">{row.original.status}</Badge>, size: COLUMN_WIDTHS.asset },
-  { id: "suite", accessorKey: "suite", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Spaces" />, size: COLUMN_WIDTHS.suite },
-  { id: "sf", accessorKey: "sf", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Total size" className="justify-end" />, cell: ({ row }) => <Num className="font-medium text-foreground">{fmtSf(row.original.sf)}</Num>, size: COLUMN_WIDTHS.sf },
-  { id: "lcd", accessorFn: s => dateKey(s.lcd), header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="LCD" />, cell: ({ row }) => <Muted>{row.original.lcd}</Muted>, size: COLUMN_WIDTHS.lcd },
-  { id: "lxd", accessorFn: s => dateKey(s.lxd), header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="LXD" />, cell: ({ row }) => <Muted>{row.original.lxd}</Muted>, size: COLUMN_WIDTHS.lxd },
-  { id: "baseRent", accessorKey: "baseRent", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Sublease base rent/size/yr" className="justify-end" />, cell: ({ row }) => <Num>{usd2(row.original.baseRent)}</Num>, size: COLUMN_WIDTHS.inPlaceBasePsf },
+  { id: "subtenant", accessorKey: "subtenant", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Subtenant" />, cell: ({ row }) => <span className="font-medium text-foreground">{row.original.subtenant}</span> },
+  { id: "status", accessorKey: "status", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Status" />, cell: ({ row }) => <Badge variant="success">{row.original.status}</Badge> },
+  { id: "suite", accessorKey: "suite", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Spaces" /> },
+  { id: "sf", accessorKey: "sf", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Total size" className="justify-end" />, cell: ({ row }) => <Num className="font-medium text-foreground">{fmtSf(row.original.sf)}</Num> },
+  { id: "lcd", accessorFn: s => dateKey(s.lcd), header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="LCD" />, cell: ({ row }) => <Muted>{row.original.lcd}</Muted> },
+  { id: "lxd", accessorFn: s => dateKey(s.lxd), header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="LXD" />, cell: ({ row }) => <Muted>{row.original.lxd}</Muted> },
+  { id: "baseRent", accessorKey: "baseRent", header: ({ column, table }) => <DataTableColumnHeader column={column} table={table} title="Sublease base rent/size/yr" className="justify-end" />, cell: ({ row }) => <Num>{usd2(row.original.baseRent)}</Num> },
 ]
-const SUBLEASE_FEATURES = { columnResizing: true, columnVisibility: false, columnPinning: false, columnFilters: false, globalFilter: false, pagination: false }
+const SUBLEASE_FEATURES = { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false }
 
 function SubleasesPanel({ row }: { row: Row<Lease> }) {
   return (
-    <div className="w-fit max-w-full">
     <DataTable
       data={{
         columns: SUBLEASE_COLUMNS,
@@ -378,7 +386,6 @@ function SubleasesPanel({ row }: { row: Row<Lease> }) {
         features: SUBLEASE_FEATURES,
       }}
     />
-    </div>
   )
 }
 
@@ -544,6 +551,7 @@ function filterData(): FilterMenuData {
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialFilters }: { onLeaseClick?: (l: Lease) => void; assetContext?: string; allowedAssets?: string[]; initialFilters?: FilterMenuValue }) {
+  const wide = useIsWide()
   const [chartVisible, setChartVisible] = React.useState(true)
   const [renewals, setRenewals] = React.useState<Record<string, string>>({})
   const [filterValue, setFilterValue] = React.useState<FilterMenuValue>(initialFilters ?? { leaseStatus: ["In Place"] })
@@ -618,12 +626,13 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable
+          key={wide ? "wide" : "narrow"}
           data={{
             columns,
             rows: filtered,
             getRowId: l => l.id,
             initialSorting: [{ id: "lxd", desc: false }],
-            initialState: { columnVisibility: INITIAL_VISIBILITY, columnPinning: INITIAL_PINNING },
+            initialState: { columnVisibility: INITIAL_VISIBILITY, columnPinning: wide ? INITIAL_PINNING : NARROW_PINNING },
             pageSize: 25,
             pageSizeOptions: [10, 25, 50],
             emptyMessage: "No leases match your filters.",

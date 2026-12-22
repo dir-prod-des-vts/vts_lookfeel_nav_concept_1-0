@@ -1,10 +1,10 @@
 import * as React from "react"
 import type { Row, Table as TanTable } from "@tanstack/react-table"
 import {
-  Bell, BellRing, AlertTriangle, CheckCircle2, ChevronDown, Hourglass, Info, Sparkle, Lock, MoreHorizontal, Star, X,
+  Bell, BellRing, ChevronDown, Info, Sparkle, Lock, MoreHorizontal, Star, X,
 } from "lucide-react"
 import { cn, agentIconBtn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
+import { DealTypeBadge } from "@/components/deal-type-badge"
 import { Button } from "@/components/ui/button"
 import { DraftUpdateDialog, PEER_P75, buildDraft } from "@/components/draft-update-dialog"
 import { Input } from "@/components/ui/input"
@@ -14,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -26,8 +26,9 @@ import {
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { AgentBtn } from "@/components/agent-btn"
-import { getLatestHumanUpdate, getEncumbranceCount, getDealHealth, DealHealthPopover } from "@/components/deal-profile"
+import { getLatestHumanUpdate } from "@/components/deal-profile"
 import { dealMeta, dealTerms, rentMetrics } from "@/lib/deals-meta"
+import { TENANT_PARENT } from "@/lib/tenant-meta"
 import type { Deal } from "@/components/deals-page"
 
 // Deals list table, built on the shared DataTable. Modeled on the live deals list: contact, switchable size and
@@ -43,15 +44,12 @@ export function daysSince(iso: string) {
   return Math.floor((now.getTime() - new Date(iso).getTime()) / 86400000)
 }
 
-const STALE_DAYS = 14
-const fmtDays = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
+const STANDARDIZED_TIP = "VTS has linked this tenant to their standardized tenants. This enables you to view other deals and leases with this tenant in the portfolio."
+
 function idleDays(d: Deal) { return Math.max(0, daysSince(d.lastUpdated)) }
-function isStale(d: Deal) { return d.stage !== LOCKED_STAGE && idleDays(d) >= STALE_DAYS }
 // Mock benchmarks: stable per deal so sorting and filtering behave.
 function seed(d: Deal) { return Array.from(d.id).reduce((a, c) => a + c.charCodeAt(0), 0) }
 export function stageDays(d: Deal) { return idleDays(d) + 2 + (seed(d) % 45) }
-function similarDays(d: Deal) { return 6 + (seed(d) % 12) }
-function overDays(d: Deal) { return Math.max(0, idleDays(d) - similarDays(d)) }
 
 /** AI action for a stale deal. Same button, hover glow, ping and sparkle as the agent icon button. */
 function NudgeBtn({ onClick }: { onClick: () => void }) {
@@ -91,7 +89,6 @@ export function fmtSf(n: number) {
 
 const usd = (n: number) => `$${n.toFixed(2)}`
 const stageIndex = (s: Stage) => STAGES.indexOf(s)
-const HEALTH_RANK: Record<string, number> = { strong: 0, "on-track": 1, caution: 2, "at-risk": 3 }
 
 type Entry = { message: string; name: string; timestamp: string }
 type Dialogs =
@@ -108,19 +105,15 @@ function NumCell({ children }: { children: React.ReactNode }) {
 }
 
 const COLUMN_LABELS: Record<string, string> = {
-  tenant: "Tenant", contact: "Contact", dealType: "Deal type", asset: "Asset", floor: "Floor", space: "Space",
-  seekingSf: "Seeking area", sf: "Total area", stage: "Stage", proposal: "Approval", status: "Health",
-  update: "Latest update", lastUpdated: "Last updated", encumbrances: "Encumbrances", ner: "NER", budgetNer: "Budget NER", nerVariance: "NER vs budget", star: "Starred", reminder: "Reminder", nerMonth: "NER ($/sf/mo)",
-  baseYear: "Base rent ($/sf/yr)", baseMonth: "Base rent ($/sf/mo)", totalBase: "Total base rent ($/yr)",
-  grossYear: "Gross rent ($/sf/yr)", grossMonth: "Gross rent ($/sf/mo)",
-  inStage: "In stage", idle: "Idle", nudge: "Follow up", over: "Over",
+  tenant: "Tenant", dealType: "Deal type", space: "Space", seekingSf: "Requirement size", sf: "Total size", asset: "Asset", stage: "Stage", ner: "NER/size/yr",
+  contact: "Contact", update: "Comment", lastUpdated: "Last updated", nudge: "Follow up", star: "Starred",
 }
 
-function numHeader(title: string): ColumnDef<Deal>["header"] {
+function numHeader<T = Deal>(title: string): ColumnDef<T>["header"] {
   return ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className="justify-end" />
 }
 
-function textHeader(title: string): ColumnDef<Deal>["header"] {
+function textHeader<T = Deal>(title: string): ColumnDef<T>["header"] {
   return ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} />
 }
 
@@ -186,41 +179,59 @@ function UpdateCell({ deal, extra, onPost }: { deal: Deal; extra: Entry[]; onPos
   )
 }
 
+interface TermsEntry { id: string; baseRent: string; freeRent: string; escalation: string; term: string; variance: number | null }
+
+const TERMS_FEATURES = { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false }
+
+/** What opens under a deal: its terms, in a table of their own like the doc sets in Abstraction. */
 function TermsRow({ deal }: { deal: Deal }) {
   const t = dealTerms(deal)
   const locked = deal.stage === LOCKED_STAGE
-  const stats = [
-    { label: "Base rent", value: t.baseRent > 0 ? `${usd(t.baseRent)}/sf/yr` : "Not set" },
-    { label: "Free rent", value: t.baseRent > 0 ? `${t.freeRentMonths} months` : "Not set" },
-    { label: "Escalation", value: t.escalation },
-    { label: "Term", value: t.term },
-    { label: "Variance to budget", value: t.variance === null ? "Not set" : `${t.variance >= 0 ? "+" : ""}${t.variance.toFixed(1)}%` },
-  ]
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-        {stats.map(s => (
-          <div key={s.label} className="flex flex-col gap-0.5">
-            <dt className="text-xs text-muted-foreground">{s.label}</dt>
-            <dd className="text-sm font-medium tabular-nums text-foreground">{s.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex items-center gap-2">
-        {locked && (
-          <Tooltip>
-            <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-muted-foreground" />}>
-              <Lock className="h-3.5 w-3.5" />Locked
-            </TooltipTrigger>
-            <TooltipContent>Terms are locked after the deal is executed.</TooltipContent>
-          </Tooltip>
-        )}
-        <Button variant="outline" size="sm" disabled={locked}>New terms</Button>
-        <Button variant="outline" size="sm" disabled={locked}>Edit</Button>
-        <Button variant="outline" size="sm" disabled={locked}>Delete</Button>
-      </div>
-    </div>
-  )
+  const rows: TermsEntry[] = [{
+    id: deal.id,
+    baseRent: t.baseRent > 0 ? `${usd(t.baseRent)}/sf/yr` : "Not set",
+    freeRent: t.baseRent > 0 ? `${t.freeRentMonths} months` : "Not set",
+    escalation: t.escalation,
+    term: t.term,
+    variance: t.variance,
+  }]
+  const columns = React.useMemo<ColumnDef<TermsEntry, unknown>[]>(() => [
+    { id: "baseRent", accessorKey: "baseRent", header: textHeader("Base rent"), cell: ({ row }) => <span className="tabular-nums">{row.original.baseRent}</span> },
+    { id: "freeRent", accessorKey: "freeRent", header: textHeader("Free rent") },
+    { id: "escalation", accessorKey: "escalation", header: textHeader("Escalation") },
+    { id: "term", accessorKey: "term", header: textHeader("Term") },
+    {
+      id: "variance",
+      accessorFn: r => r.variance ?? 0,
+      header: numHeader("Variance to budget"),
+      cell: ({ row }) => {
+        const v = row.original.variance
+        if (v === null) return <NumCell><Dash /></NumCell>
+        return <NumCell><span className={cn("text-sm font-medium", v >= 0 ? "text-success" : "text-destructive")}>{v >= 0 ? "+" : ""}{v.toFixed(1)}%</span></NumCell>
+      },
+    },
+    {
+      id: "actions",
+      header: () => null,
+      enableSorting: false,
+      cell: () => (
+        <div className="flex items-center justify-end gap-2">
+          {locked && (
+            <Tooltip>
+              <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-muted-foreground" />}>
+                <Lock className="h-3.5 w-3.5" />Locked
+              </TooltipTrigger>
+              <TooltipContent>Terms are locked after the deal is executed.</TooltipContent>
+            </Tooltip>
+          )}
+          <Button variant="outline" size="sm" disabled={locked}>New terms</Button>
+          <Button variant="outline" size="sm" disabled={locked}>Edit</Button>
+          <Button variant="outline" size="sm" disabled={locked}>Delete</Button>
+        </div>
+      ),
+    },
+  ], [locked])
+  return <DataTable data={{ columns, rows, getRowId: r => r.id, emptyMessage: "No terms.", features: TERMS_FEATURES }} />
 }
 
 // ── Bulk action bar ────────────────────────────────────────────────────────────
@@ -251,25 +262,62 @@ function BulkBar({ table, onOpen }: { table: TanTable<Deal>; onOpen: (kind: NonN
   )
 }
 
+// ── Rent metric ────────────────────────────────────────────────────────────────
+
+type RentMetricKey =
+  | "ner_per_area_per_year" | "ner_per_area_per_month"
+  | "base_rent_per_year" | "base_rent_per_month"
+  | "base_rent_per_area_per_year" | "base_rent_per_area_per_month"
+  | "total_base_rent"
+  | "gross_rent_per_area_per_year" | "gross_rent_per_area_per_month"
+
+interface RentMetricOption { key: RentMetricKey; label: string; tooltip?: string; value: (d: Deal) => number; whole?: boolean }
+
+const STEPPED_RENT_TIP = "If there is base rent escalation, this displays the year 1 base rent amount."
+const GROSS_RENT_TIP = "Gross rent: base rent + rent escalation + recoveries + percentage rent + other income in month 1"
+
+/** The rent columns of the VTS deals table. The Rent metric menu shows exactly one at a time. */
+const RENT_METRICS: RentMetricOption[] = [
+  { key: "ner_per_area_per_year", label: "NER (price/sf/yr)", value: d => rentMetrics(d).nerYear },
+  { key: "ner_per_area_per_month", label: "NER (price/sf/mo)", value: d => rentMetrics(d).nerMonth },
+  { key: "base_rent_per_year", label: "Base rent (price/yr)", tooltip: STEPPED_RENT_TIP, whole: true, value: d => rentMetrics(d).baseYear * d.sf },
+  { key: "base_rent_per_month", label: "Base rent (price/mo)", tooltip: STEPPED_RENT_TIP, whole: true, value: d => (rentMetrics(d).baseYear * d.sf) / 12 },
+  { key: "base_rent_per_area_per_year", label: "Base rent (price/sf/yr)", tooltip: STEPPED_RENT_TIP, value: d => rentMetrics(d).baseYear },
+  { key: "base_rent_per_area_per_month", label: "Base rent (price/sf/mo)", tooltip: STEPPED_RENT_TIP, value: d => rentMetrics(d).baseMonth },
+  { key: "total_base_rent", label: "Total base rent", tooltip: "Base rent over the full term, including base rent escalations, after free rent.", whole: true, value: d => rentMetrics(d).totalBase },
+  { key: "gross_rent_per_area_per_year", label: "Gross rent (price/sf/yr)", tooltip: GROSS_RENT_TIP, value: d => rentMetrics(d).grossYear },
+  { key: "gross_rent_per_area_per_month", label: "Gross rent (price/sf/mo)", tooltip: GROSS_RENT_TIP, value: d => rentMetrics(d).grossMonth },
+]
+
+const DEFAULT_RENT_METRIC: RentMetricKey = "ner_per_area_per_year"
+
+function fmtRent(n: number, whole?: boolean) {
+  return whole ? `$${Math.round(n).toLocaleString()}` : usd(n)
+}
+
+function RentMetricOptions({ value, onChange }: { value: RentMetricKey; onChange: (key: RentMetricKey) => void }) {
+  return (
+    <DropdownMenuRadioGroup value={value} onValueChange={v => onChange(v as RentMetricKey)}>
+      <DropdownMenuLabel className="px-3 pt-2.5 pb-1 text-xs">Rent metric</DropdownMenuLabel>
+      <div className="px-1 pb-1.5">
+        {RENT_METRICS.map(m => <DropdownMenuRadioItem key={m.key} value={m.key}>{m.label}</DropdownMenuRadioItem>)}
+      </div>
+    </DropdownMenuRadioGroup>
+  )
+}
+
 // ── Table ──────────────────────────────────────────────────────────────────────
 
 const TIM_LISTS = ["Q1 tour targets", "Large block prospects", "Renewal watch list"]
 const REQUIREMENT_TYPES = ["Office", "Retail", "Coworking", "Storage"]
 
-// A filter on one of these brings its columns into view, and clearing the filter takes them out again.
-const FILTER_COLUMNS: Record<string, string[]> = {
-  approval: ["proposal"],
-  inactivity: ["idle", "nudge"],
-  health: ["status"],
-  dealType: ["dealType"],
-}
-
-export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
+export function DealsTable({ deals, onDealClick, onEdit }: {
   deals: Deal[]
-  activeFilters?: Record<string, string[]>
   onDealClick?: (deal: Deal, initialTab?: string) => void
   onEdit?: (deal: Deal) => void
 }) {
+  const [rentKey, setRentKey] = React.useState<RentMetricKey>(DEFAULT_RENT_METRIC)
+  const rentMetric = RENT_METRICS.find(m => m.key === rentKey) ?? RENT_METRICS[0]
   const [starred, setStarred] = React.useState<Set<string>>(new Set())
   const [reminders, setReminders] = React.useState<Set<string>>(new Set())
   const [stageOverrides, setStageOverrides] = React.useState<Record<string, Stage>>({})
@@ -337,18 +385,42 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
         accessorFn: d => d.tenant.toLowerCase(),
         header: textHeader("Tenant"),
         enableHiding: false,
-        size: 220,
-        cell: ({ row }: { row: Row<Deal> }) => (
-          <div className="flex min-w-0 items-center gap-2.5">
-            <TenantAvatar name={row.original.tenant} />
-            <span className="truncate text-sm font-medium text-foreground">{row.original.tenant}</span>
-          </div>
-        ),
+        size: 240,
+        cell: ({ row }: { row: Row<Deal> }) => {
+          const d = row.original
+          const standardized = TENANT_PARENT[d.tenant]
+          return (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <TenantAvatar name={d.tenant} />
+              <div className="flex min-w-0 flex-col">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-medium text-foreground">{d.tenant}</span>
+                  {reminders.has(d.id) && (
+                    <Tooltip>
+                      <TooltipTrigger render={<span className="inline-flex shrink-0 text-primary" aria-label="Reminder set" />}><BellRing className="h-3.5 w-3.5" /></TooltipTrigger>
+                      <TooltipContent>Reminder set</TooltipContent>
+                    </Tooltip>
+                  )}
+                </span>
+                {standardized && standardized !== d.tenant && (
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <span className="truncate">{standardized}</span>
+                    <Tooltip>
+                      <TooltipTrigger render={<span className="inline-flex" />}><Info className="size-3 shrink-0" /></TooltipTrigger>
+                      <TooltipContent className="max-w-64">{STANDARDIZED_TIP}</TooltipContent>
+                    </Tooltip>
+                  </span>
+                )}
+              </div>
+            </div>
+          )
+        },
       },
       {
         id: "stage",
         accessorFn: d => stageIndex(d.stage),
         header: textHeader("Stage"),
+        enableHiding: false,
         size: 150,
         cell: ({ row }) => {
           const d = row.original
@@ -381,99 +453,18 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
         },
       },
       {
-        id: "proposal",
-        accessorFn: d => dealMeta(d).approval,
-        header: textHeader("Approval"),
-        cell: ({ row }) => {
-          const approval = dealMeta(row.original).approval
-          if (approval === "Approved") {
-            return (
-              <Tooltip>
-                <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 text-sm text-success" />}>
-                  <CheckCircle2 className="h-4 w-4" />Approved
-                </TooltipTrigger>
-                <TooltipContent>Proposal approved</TooltipContent>
-              </Tooltip>
-            )
-          }
-          if (approval === "Your approval") {
-            return (
-              <Tooltip>
-                <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 text-sm text-destructive" />}>
-                  <AlertTriangle className="h-4 w-4" />Your approval
-                </TooltipTrigger>
-                <TooltipContent>Needs your approval</TooltipContent>
-              </Tooltip>
-            )
-          }
-          if (approval === "In approval") {
-            return (
-              <Tooltip>
-                <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 text-sm text-primary" />}>
-                  <Hourglass className="h-4 w-4" />In approval
-                </TooltipTrigger>
-                <TooltipContent>Waiting on other approvers</TooltipContent>
-              </Tooltip>
-            )
-          }
-          return null
-        },
-      },
-      {
-        id: "inStage",
-        accessorFn: stageDays,
-        header: numHeader("In stage"),
-        cell: ({ row }) => <NumCell><span className="text-sm text-foreground/80">{fmtDays(stageDays(row.original))}</span></NumCell>,
-      },
-      {
-        id: "idle",
-        accessorFn: idleDays,
-        header: numHeader("Idle"),
-        cell: ({ row }) => {
-          const d = row.original
-          if (!isStale(d)) return <NumCell><span className="text-sm text-foreground/80">{fmtDays(idleDays(d))}</span></NumCell>
-          return (
-            <div className="flex items-center justify-end gap-1.5 text-sm font-medium text-warning">
-              {fmtDays(idleDays(d))}
-              <Tooltip>
-                <TooltipTrigger render={<span className="inline-flex" aria-label="Why this deal is idle" />}>
-                  <Info className="h-3.5 w-3.5" />
-                </TooltipTrigger>
-                <TooltipContent className="max-w-56">
-                  Similar deals are typically idle {fmtDays(similarDays(d))}. This deal is {fmtDays(overDays(d))} over, so a follow-up may help keep it moving.
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          )
-        },
-      },
-      {
         id: "nudge",
-        accessorFn: (d: Deal) => (isStale(d) ? 1 : 0),
+        accessorFn: (d: Deal) => idleDays(d),
         header: textHeader("Follow up"),
         size: 100,
-        cell: ({ row }) => isStale(row.original)
-          ? <NudgeBtn onClick={() => setNudgeFor(row.original)} />
-          : <Dash />,
-      },
-      {
-        id: "status",
-        accessorFn: d => HEALTH_RANK[getDealHealth(d.id, d.stage as never).score] ?? 1,
-        header: textHeader("Health"),
-        cell: ({ row }) => {
-          const d = row.original
-          const cfg = getDealHealth(d.id, d.stage as never)
-          return (
-            <DealHealthPopover dealId={d.id} stage={d.stage as never} onShowTasks={() => onDealClick?.(d, "tasks")}>
-              <Badge variant={cfg.tone} className="cursor-pointer hover:opacity-80">{cfg.label}</Badge>
-            </DealHealthPopover>
-          )
-        },
+        cell: ({ row }) => <NudgeBtn onClick={() => setNudgeFor(row.original)} />,
       },
       {
         id: "update",
         accessorFn: d => d.lastUpdated,
-        header: textHeader("Latest update"),
+        header: textHeader("Comment"),
+        enableSorting: false,
+        enableHiding: false,
         size: 200,
         cell: ({ row }) => <div className="w-44 max-w-44"><UpdateCell deal={row.original} extra={comments[row.original.id] ?? []} onPost={postComment} /></div>,
       },
@@ -481,6 +472,7 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
         id: "lastUpdated",
         accessorFn: d => d.lastUpdated,
         header: textHeader("Last updated"),
+        enableHiding: false,
         cell: ({ row }) => {
           const days = daysSince(row.original.lastUpdated)
           return <span className="whitespace-nowrap text-sm text-foreground/80">{days <= 0 ? "Today" : days === 1 ? "1 day ago" : days < 7 ? `${days} days ago` : new Date(`${row.original.lastUpdated}T12:00:00`).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" })}</span>
@@ -490,6 +482,8 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
         id: "contact",
         accessorFn: d => d.contact ?? "",
         header: textHeader("Contact"),
+        enableSorting: false,
+        enableHiding: false,
         cell: ({ row }) => {
           const d = row.original
           if (!d.contact) return <Dash />
@@ -507,113 +501,61 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
         },
       },
       {
-        id: "dealType",
-        accessorFn: d => d.dealType,
-        header: textHeader("Deal type"),
-        cell: ({ row }) => <Badge variant="secondary">{row.original.dealType}</Badge>,
-      },
-      {
-        id: "reminder",
-        accessorFn: d => (reminders.has(d.id) ? 1 : 0),
-        header: textHeader("Reminder"),
-        size: 100,
-        cell: ({ row }) => reminders.has(row.original.id)
-          ? (
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex text-primary" aria-label="Reminder set" />}><BellRing className="h-3.5 w-3.5" /></TooltipTrigger>
-              <TooltipContent>Reminder set</TooltipContent>
-            </Tooltip>
-          )
-          : <Dash />,
-      },
-      {
         id: "asset",
         accessorFn: d => d.asset.toLowerCase(),
         header: textHeader("Asset"),
-        cell: ({ row }) => <span className="block max-w-36 truncate text-sm text-foreground/80">{row.original.asset}</span>,
+        enableHiding: false,
+        size: 200,
+        cell: ({ row }) => <span className="block truncate text-sm text-foreground/80">{row.original.asset}</span>,
       },
       {
-        id: "floor",
-        accessorFn: d => d.floor,
-        header: textHeader("Floor"),
-        cell: ({ row }) => (row.original.floor ? <span className="text-sm text-muted-foreground">{row.original.floor}</span> : <Dash />),
+        id: "dealType",
+        accessorFn: d => d.dealType,
+        header: textHeader("Deal type"),
+        enableHiding: false,
+        size: 130,
+        cell: ({ row }) => <DealTypeBadge dealType={row.original.dealType} />,
       },
       {
         id: "space",
-        accessorFn: d => d.space,
+        accessorFn: d => [d.floor, d.space].filter(Boolean).join(", "),
         header: textHeader("Space"),
-        cell: ({ row }) => (row.original.space ? <span className="block max-w-28 truncate text-sm text-muted-foreground">{row.original.space}</span> : <Dash />),
+        enableHiding: false,
+        size: 160,
+        cell: ({ row }) => {
+          const space = [row.original.floor, row.original.space].filter(Boolean).join(", ")
+          return space ? <span className="block truncate text-sm text-muted-foreground">{space}</span> : <Dash />
+        },
       },
       {
         id: "seekingSf",
         accessorFn: d => dealMeta(d).seekingSf,
-        header: numHeader("Seeking area"),
+        header: numHeader("Requirement size"),
         cell: ({ row }) => <NumCell>{fmtSf(dealMeta(row.original).seekingSf)}</NumCell>,
       },
       {
         id: "sf",
         accessorFn: d => d.sf,
-        header: numHeader("Total area"),
+        header: numHeader("Total size"),
         cell: ({ row }) => <NumCell><span className="font-medium text-foreground">{fmtSf(row.original.sf)}</span></NumCell>,
       },
       {
-        id: "encumbrances",
-        accessorFn: d => getEncumbranceCount(d.id),
-        header: numHeader("Encumbrances"),
-        cell: ({ row }) => {
-          const count = getEncumbranceCount(row.original.id)
-          if (count === 0) return <NumCell><Dash /></NumCell>
-          return <NumCell><Badge variant="destructive" className="h-6 min-w-6 px-2 text-sm font-bold">{count}</Badge></NumCell>
-        },
-      },
-      {
         id: "ner",
-        accessorFn: d => d.ner,
-        header: numHeader("NER"),
-        cell: ({ row }) => <NumCell>{row.original.ner > 0 ? <span className="font-medium text-foreground">{usd(row.original.ner)}</span> : <Dash />}</NumCell>,
-      },
-      {
-        id: "budgetNer",
-        accessorFn: d => d.budgetNer,
-        header: numHeader("Budget NER"),
-        cell: ({ row }) => <NumCell>{row.original.budgetNer > 0 ? usd(row.original.budgetNer) : <Dash />}</NumCell>,
-      },
-      {
-        id: "nerVariance",
-        accessorFn: d => (d.budgetNer > 0 ? (d.ner - d.budgetNer) / d.budgetNer : 0),
-        header: numHeader("NER vs budget"),
-        cell: ({ row }) => {
-          const d = row.original
-          if (d.ner <= 0 || d.budgetNer <= 0) return <NumCell><Dash /></NumCell>
-          const diff = d.ner - d.budgetNer
-          const pct = Math.round((diff / d.budgetNer) * 100)
-          return <NumCell><span className={cn("text-sm font-medium", diff >= 0 ? "text-success" : "text-destructive")}>{diff >= 0 ? "+" : ""}{pct}%</span></NumCell>
+        accessorFn: d => rentMetric.value(d),
+        header: ({ column, table }) => {
+          const title = <DataTableColumnHeader column={column} table={table} title={rentMetric.label} className="justify-end" />
+          if (!rentMetric.tooltip) return title
+          return (
+            <Tooltip>
+              <TooltipTrigger render={<div className="flex justify-end" />}>{title}</TooltipTrigger>
+              <TooltipContent className="max-w-64">{rentMetric.tooltip}</TooltipContent>
+            </Tooltip>
+          )
         },
-      },
-      ...([
-        { id: "nerMonth", title: "NER ($/sf/mo)", get: (d: Deal) => rentMetrics(d).nerMonth },
-        { id: "baseYear", title: "Base rent ($/sf/yr)", get: (d: Deal) => rentMetrics(d).baseYear },
-        { id: "baseMonth", title: "Base rent ($/sf/mo)", get: (d: Deal) => rentMetrics(d).baseMonth },
-        { id: "totalBase", title: "Total base rent ($/yr)", get: (d: Deal) => rentMetrics(d).totalBase },
-        { id: "grossYear", title: "Gross rent ($/sf/yr)", get: (d: Deal) => rentMetrics(d).grossYear },
-        { id: "grossMonth", title: "Gross rent ($/sf/mo)", get: (d: Deal) => rentMetrics(d).grossMonth },
-      ].map(c => ({
-        id: c.id,
-        accessorFn: c.get,
-        header: numHeader(c.title),
-        cell: ({ row }: { row: Row<Deal> }) => {
-          const v = c.get(row.original)
-          if (v <= 0) return <NumCell><Dash /></NumCell>
-          return <NumCell>{c.id === "totalBase" ? `$${Math.round(v).toLocaleString()}` : usd(v)}</NumCell>
-        },
-      })) as ColumnDef<Deal>[]),
-      {
-        id: "over",
-        accessorFn: overDays,
-        header: numHeader("Over"),
+        enableHiding: false,
         cell: ({ row }) => {
-          const n = overDays(row.original)
-          return <NumCell><span className={cn("text-sm", n > 0 ? "text-destructive" : "text-foreground/80")}>{fmtDays(n)}</span></NumCell>
+          const v = rentMetric.value(row.original)
+          return <NumCell>{v > 0 ? <span className="font-medium text-foreground">{fmtRent(v, rentMetric.whole)}</span> : <Dash />}</NumCell>
         },
       },
       {
@@ -649,39 +591,23 @@ export function DealsTable({ deals, onDealClick, onEdit, activeFilters }: {
     ]
     return defs.map(c => ({ ...c, meta: { label: COLUMN_LABELS[c.id ?? ""] } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [starred, reminders, comments, onDealClick, onEdit])
-
-  const filterKey = Object.keys(FILTER_COLUMNS).filter(k => activeFilters?.[k]?.length).join()
-  const shownByFilter = React.useRef<Set<string>>(new Set())
-  React.useEffect(() => {
-    const table = tableRef.current
-    if (!table) return
-    const wanted = new Set(filterKey.split(",").filter(Boolean).flatMap(k => FILTER_COLUMNS[k]))
-    const change: Record<string, boolean> = {}
-    wanted.forEach(id => { if (!shownByFilter.current.has(id)) change[id] = true })
-    shownByFilter.current.forEach(id => { if (!wanted.has(id)) change[id] = false })
-    shownByFilter.current = wanted
-    if (Object.keys(change).length) table.setColumnVisibility(prev => ({ ...prev, ...change }))
-  }, [filterKey])
+  }, [starred, reminders, comments, onDealClick, onEdit, rentMetric])
 
   const dialogTitle = dialog?.ids.length === 1 ? "this deal" : `${dialog?.ids.length ?? 0} deals`
 
   return (
     <>
       <DataTable
-        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "idle", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
-          // Same default columns and order as the VTS app deals table.
-          columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "sf", "asset", "stage", "proposal", "status", "idle", "nudge", "ner", "contact", "update", "lastUpdated", "actions"],
-          columnVisibility: {
-            proposal: false, inStage: false, idle: false, nudge: false, status: false, dealType: false, reminder: false,
-            floor: false, space: false, seekingSf: false, budgetNer: false, nerVariance: false, nerMonth: false, baseYear: false,
-            baseMonth: false, totalBase: false, grossYear: false, grossMonth: false, encumbrances: false, over: false,
-          },
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "lastUpdated", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
+          // The columns and order of the VTS deals table, then Follow up. Requirement size and Follow up start hidden.
+          columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "seekingSf", "sf", "asset", "space", "stage", "ner", "contact", "update", "lastUpdated", "nudge", "actions"],
+          columnVisibility: { seekingSf: false, nudge: false },
         } }}
         getRowCanExpand={row => Boolean(row.original.term)}
         renderSubComponent={({ row }) => <TermsRow deal={row.original} />}
         onRowClick={d => onDealClick?.(d, undefined)}
         getRowLabel={d => `Open ${d.tenant} deal at ${d.asset}`}
+        columnMenuExtra={<RentMetricOptions value={rentKey} onChange={setRentKey} />}
         toolbar={table => {
           tableRef.current = table
           return <BulkBar table={table} onOpen={openDialog} />

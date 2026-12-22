@@ -17,6 +17,8 @@ interface DataTableToolbarProps<TData> {
   /** Passed to the search box; see `DataTableFilters`. */
   searchDebounceMs?: number;
   children?: React.ReactNode;
+  /** Prototype addition. Passed to the column menu; see `DataTableColumnVisibility`. */
+  columnMenuExtra?: React.ReactNode;
 }
 
 export function DataTableToolbar<TData>({
@@ -28,6 +30,7 @@ export function DataTableToolbar<TData>({
   searchPlaceholder,
   searchDebounceMs,
   children,
+  columnMenuExtra,
 }: DataTableToolbarProps<TData>) {
   return (
     <div
@@ -50,6 +53,7 @@ export function DataTableToolbar<TData>({
             table={table}
             enableColumnPinning={enableColumnPinning}
             enableColumnOrdering={enableColumnOrdering}
+            extra={columnMenuExtra}
           />
         )}
       </div>

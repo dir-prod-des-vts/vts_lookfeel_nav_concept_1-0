@@ -68,12 +68,15 @@ interface DataTableColumnVisibilityProps<TData> {
   table: Table<TData>;
   enableColumnPinning?: boolean;
   enableColumnOrdering?: boolean;
+  /** Prototype addition. Extra menu content under the column list, e.g. a radio group such as Rent metric. */
+  extra?: React.ReactNode;
 }
 
 export function DataTableColumnVisibility<TData>({
   table,
   enableColumnPinning = false,
   enableColumnOrdering = false,
+  extra,
 }: DataTableColumnVisibilityProps<TData>) {
   const dragOverId = React.useRef<string | null>(null);
   const [dragOver, setDragOver] = React.useState<string | null>(null);
@@ -286,6 +289,13 @@ export function DataTableColumnVisibility<TData>({
             })}
           </ItemGroup>
         </DropdownMenuGroup>
+
+        {extra && (
+          <>
+            <DropdownMenuSeparator className="mx-0 my-0" />
+            {extra}
+          </>
+        )}
 
         {/* Footer actions */}
         {anyPinned && (

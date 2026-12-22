@@ -5,7 +5,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
+import { clearFilterKey } from "@/components/filter-chip"
+import { FilterMenu, type FilterMenuData, type FilterMenuValue } from "@/components/blocks/filter-menu"
 import {
   Settings2, GripVertical, Eye, EyeOff,
   AlertTriangle, Clock,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react"
 import { getDealHealth } from "@/components/deal-profile"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { DealsTable, STAGES, daysSince } from "@/components/deals-table"
+import { DealsTable, STAGES, daysSince, stageDays } from "@/components/deals-table"
 import { addDeal, useAddedDeals } from "@/lib/add-deal"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
 import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
@@ -278,47 +279,113 @@ export const DEALS: Deal[] = [
 
 
 // ── Filter definitions ────────────────────────────────────────────────────────
+// The same filters as the VTS deals list, in the same three groups and order. VTS shows Stage, Approval status and
+// Last updated beside the keyword search. Approval status, Last updated, Stage update and Days without activity take one value.
 
-const ASSETS_IN_DEALS = Array.from(new Set(DEALS.map(d => d.asset))).sort()
+/** Deals still in play: the Last updated filter leaves out executed deals, like the VTS list. */
+const isOpenDeal = (d: Deal) => d.stage !== "Executed"
 
-const opts = (vs: string[]) => vs.map(v => ({ label: v, value: v }))
+const SEARCH_ID = "_search"
+
+const choice = (id: string, label: string) => ({ id, label })
+const plain = (values: string[]) => values.map(v => choice(v, v))
+const options = (id: string, label: string, values: { id: string; label: string }[], pinned = false) =>
+  ({ type: "options" as const, id, label, options: values, pinned })
+
+const SINGLE_SELECT = new Set(["approval", "lastUpdated", "stageUpdate", "inactivity"])
+
+const APPROVAL_OPTIONS = [
+  choice("Your approval", "Pending me"),
+  choice("In approval", "Pending others"),
+  choice("Rejected", "Rejected"),
+  choice("Approved", "Approved"),
+  choice("Not submitted", "Not yet started"),
+]
+
+const LAST_UPDATED_BUCKETS = [
+  { id: "lt30", label: "< 30 days", test: (days: number) => days < 30 },
+  { id: "30-59", label: "30 to 59 days", test: (days: number) => days >= 30 && days < 60 },
+  { id: "60-90", label: "60 to 90 days", test: (days: number) => days >= 60 && days <= 90 },
+  { id: "90+", label: "> 90 days", test: (days: number) => days > 90 },
+]
+
+/** Days since the deal moved into its stage. Open activity keeps every deal. */
+const STAGE_UPDATE_OPTIONS = [
+  { id: "7", label: "Last 7 days", days: 7 },
+  { id: "30", label: "Last 30 days", days: 30 },
+  { id: "90", label: "Last 90 days", days: 90 },
+  { id: "180", label: "Last 180 days", days: 180 },
+  { id: "365", label: "Last 365 days", days: 365 },
+  { id: "open", label: "Open activity", days: Infinity },
+  { id: "ytd", label: "YTD", days: daysSince(`${new Date("2026-07-16").getFullYear()}-01-01`) },
+]
+
+const NO_ACTIVITY_DAYS = [7, 14, 30, 60, 90, 180, 365]
+
+const spaceLabel = (d: Deal) => [d.floor, d.space && (/^suite/i.test(d.space) ? d.space : `Suite ${d.space}`)].filter(Boolean).join(", ")
+const spaceKey = (d: Deal) => `${d.asset}|${spaceLabel(d)}`
 
 // Filter keys that read from derived deal attributes
 const META_FILTER_KEYS: Record<string, keyof DealMeta> = {
   approval: "approval", lead: "lead", inquiry: "inquiry", requirement: "requirement", spaceType: "spaceType",
   industry: "industry", market: "market", submarket: "submarket", city: "city", owner: "owner",
-  assetType: "assetType", manager: "manager",
+  assetType: "assetType", manager: "manager", spaceCondition: "spaceCondition", retailDealType: "retailDealType",
+  retailSpaceType: "retailSpaceType", country: "country", region: "region", fund: "fund", client: "client",
+  jvPartner: "jvPartner", developmentStatus: "developmentStatus",
 }
 
-const FILTER_DEFS = [
-  { key: "approval", label: "Approval", options: opts(FILTER_VALUES.approval) },
-  { key: "inactivity", label: "Idle", options: [
-    { label: "7 or more days", value: "7" },
-    { label: "14 or more days", value: "14" },
-    { label: "30 or more days", value: "30" },
-    { label: "60 or more days", value: "60" },
-  ]},
-  { key: "health",   label: "Health",    options: [
-    { label: "Strong",   value: "strong"   },
-    { label: "On track", value: "on-track" },
-    { label: "Critical",  value: "caution"  },
-    { label: "At risk",  value: "at-risk"  },
-  ]},
-  { key: "stage",    label: "Stage",     options: STAGES.map(v => ({ label: v, value: v })) },
-  { key: "dealType", label: "Deal type", options: opts(["New Deal", "Renewal", "Expansion"]) },
-  { key: "asset",    label: "Asset",     options: ASSETS_IN_DEALS.map(v => ({ label: v, value: v })) },
-  { key: "lead",     label: "Deal lead", options: opts(FILTER_VALUES.lead) },
-  { key: "inquiry",  label: "Inquiry type", options: opts(FILTER_VALUES.inquiry) },
-  { key: "requirement", label: "Requirement type", options: opts(FILTER_VALUES.requirement) },
-  { key: "manager",  label: "Asset manager", options: opts(FILTER_VALUES.manager) },
-  { key: "owner",    label: "Asset owner", options: opts(FILTER_VALUES.owner) },
-  { key: "assetType", label: "Asset type", options: opts(FILTER_VALUES.assetType) },
-  { key: "spaceType", label: "Space type", options: opts(FILTER_VALUES.spaceType) },
-  { key: "industry", label: "Industry",  options: opts(FILTER_VALUES.industry) },
-  { key: "market",   label: "Market",    options: opts(FILTER_VALUES.market) },
-  { key: "submarket", label: "Submarket", options: opts(FILTER_VALUES.submarket) },
-  { key: "city",     label: "City",      options: opts(FILTER_VALUES.city) },
-]
+function filterData(deals: Deal[]): FilterMenuData {
+  const spaces = Array.from(new Map(deals.filter(spaceLabel).map(d => [spaceKey(d), choice(spaceKey(d), `${spaceLabel(d)} (${d.asset})`)])).values())
+    .sort((x, y) => x.label.localeCompare(y.label, undefined, { numeric: true }))
+  return {
+    savedViews: [],
+    groups: [
+      {
+        label: "Deal",
+        fields: [
+          { type: "keyword", id: SEARCH_ID, label: "Keyword", placeholder: "Keyword filter" },
+          options("stage", "Stage", plain(STAGES), true),
+          options("approval", "Approval status", APPROVAL_OPTIONS, true),
+          options("lastUpdated", "Last updated", LAST_UPDATED_BUCKETS.map(b => choice(b.id, b.label)), true),
+          options("stageUpdate", "Stage update", STAGE_UPDATE_OPTIONS.map(o => choice(o.id, o.label))),
+          options("dealType", "Deal type", plain(["New Deal", "Renewal", "Expansion"])),
+          options("inquiry", "Inquiry type", plain(FILTER_VALUES.inquiry)),
+          options("lead", "Deal lead", plain(FILTER_VALUES.lead)),
+          options("inactivity", "Days without activity", NO_ACTIVITY_DAYS.map(n => choice(String(n), `${n}+ days`))),
+          options("requirement", "Requirement type", plain(FILTER_VALUES.requirement)),
+          options("manager", "Asset manager", plain(FILTER_VALUES.manager)),
+        ],
+      },
+      {
+        label: "Assets and spaces",
+        fields: [
+          options("owner", "Asset owner", plain(FILTER_VALUES.owner)),
+          options("assetType", "Asset type", plain(FILTER_VALUES.assetType)),
+          options("spaceType", "Space type", plain(FILTER_VALUES.spaceType)),
+          options("space", "Space", spaces),
+          options("industry", "Industry", plain(FILTER_VALUES.industry)),
+          options("spaceCondition", "Space condition", plain(FILTER_VALUES.spaceCondition)),
+          options("client", "Client", plain(FILTER_VALUES.client)),
+          options("fund", "Fund", plain(FILTER_VALUES.fund)),
+          options("jvPartner", "JV partner", plain(FILTER_VALUES.jvPartner)),
+          options("retailDealType", "Retail deal type", plain(FILTER_VALUES.retailDealType)),
+          options("retailSpaceType", "Retail space type", plain(FILTER_VALUES.retailSpaceType)),
+          options("developmentStatus", "Development status", plain(FILTER_VALUES.developmentStatus)),
+        ],
+      },
+      {
+        label: "Location",
+        fields: [
+          options("market", "Market", plain(FILTER_VALUES.market)),
+          options("submarket", "Submarket", plain(FILTER_VALUES.submarket)),
+          options("city", "City", plain(FILTER_VALUES.city)),
+          options("country", "Country", plain(FILTER_VALUES.country)),
+          options("region", "Region", plain(FILTER_VALUES.region)),
+        ],
+      },
+    ],
+  }
+}
 
 // ── Card manager popover ──────────────────────────────────────────────────────
 
@@ -397,13 +464,11 @@ export function CardManager({
 
 // ── Stage tabs ────────────────────────────────────────────────────────────────
 
-/** Annual net effective rent in dollars. Falls back to the budget rate while a deal has no rent yet. */
-function dealValue(d: Deal) { return (d.ner > 0 ? d.ner : d.budgetNer) * d.sf }
-
-function fmtValue(n: number) {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `$${Math.round(n / 1_000)}k`
-  return `$${Math.round(n)}`
+/** Area in square feet, condensed the way the VTS deal pipeline shows it (1.2M, 340K). */
+function fmtArea(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M sf`
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K sf`
+  return `${n} sf`
 }
 
 const ALL_STAGES = "all"
@@ -428,8 +493,8 @@ function StageTabs({ deals, selected, onSelect }: { deals: Deal[]; selected: str
             className="h-auto min-w-32 flex-col items-start gap-0 rounded-none border-0 border-b border-l border-t-2 border-border px-5 py-3 text-left first:rounded-tl-lg first:border-l-0 last:rounded-tr-lg hover:bg-muted data-[on=true]:border-b-transparent data-[on=true]:border-t-primary data-[on=true]:bg-card data-[on=true]:hover:bg-card data-active:bg-card data-active:shadow-none"
           >
             <span className="mb-1 eyebrow text-xs text-muted-foreground">{t.label}</span>
-            <span className="text-xl font-medium text-foreground">{fmtValue(t.list.reduce((a, d) => a + dealValue(d), 0))}</span>
-            <span className="mt-1 text-xs font-medium text-muted-foreground">{t.list.length} {t.list.length === 1 ? "deal" : "deals"}</span>
+            <span className="text-xl font-medium text-foreground">{t.list.length}</span>
+            <span className="mt-1 text-xs font-medium text-muted-foreground">{fmtArea(t.list.reduce((a, d) => a + d.sf, 0))}</span>
           </TabsTrigger>
         ))}
       </TabsList>
@@ -536,16 +601,26 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
   const [form, setForm] = React.useState<{ mode: "add" | "edit"; deal?: Deal } | null>(null)
   const tenantNames = React.useMemo(() => DEALS.map(d => d.tenant), [])
   const leaseNames = React.useMemo(() => DEALS.map(d => `${d.tenant}, ${d.asset}`), [])
-  const filterDefs = React.useMemo(() => {
-    if (assetContext) return FILTER_DEFS.filter(f => f.key !== "asset")
-    if (allowedAssets) return FILTER_DEFS.map(f => f.key === "asset" ? { ...f, options: allowedAssets.map(v => ({ label: v, value: v })) } : f)
-    return FILTER_DEFS
-  }, [assetContext, allowedAssets])
-
-  function onFilterToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
-  function onFilterClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
-  function onClearAll() { setActiveFilters({}) }
-  function onSelectAll(key: string, values: string[]) { setActiveFilters(prev => ({ ...prev, [key]: values })) }
+  const data = React.useMemo(() => filterData(DEALS), [])
+  const pinnedFields = React.useMemo(
+    () => data.groups.flatMap(g => g.fields).filter(f => f.type === "keyword" || ("pinned" in f && f.pinned)).map(f => f.id),
+    [data],
+  )
+  // The keyword lives beside the other filter values in the menu, and apart from them here.
+  const filterValue = React.useMemo<FilterMenuValue>(() => ({ ...activeFilters, [SEARCH_ID]: search }), [activeFilters, search])
+  function onFilterValueChange(next: FilterMenuValue) {
+    const { [SEARCH_ID]: keyword, ...rest } = next
+    setSearch(typeof keyword === "string" ? keyword : "")
+    setActiveFilters(prev => {
+      const out: Record<string, string[]> = {}
+      for (const [key, v] of Object.entries(rest)) {
+        if (!Array.isArray(v) || !v.length) continue
+        // A single-select filter keeps the value picked last.
+        out[key] = SINGLE_SELECT.has(key) && v.length > 1 ? v.filter(x => !(prev[key] ?? []).includes(x)).slice(-1) : v
+      }
+      return out
+    })
+  }
 
   const scopedDeals = React.useMemo(() => {
     const all = [...added, ...DEALS].map(d => edits[d.id] ?? d)
@@ -571,8 +646,13 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
     let r = [...scopedDeals]
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length || key === skip) continue
-      if (key === "health") {
-        r = r.filter(d => values.includes(getDealHealth(d.id, d.stage as never).score))
+      if (key === "lastUpdated") {
+        r = r.filter(d => isOpenDeal(d) && LAST_UPDATED_BUCKETS.some(b => values.includes(b.id) && b.test(daysSince(d.lastUpdated))))
+      } else if (key === "stageUpdate") {
+        const limit = Math.max(...values.map(v => STAGE_UPDATE_OPTIONS.find(o => o.id === v)?.days ?? Infinity))
+        r = r.filter(d => stageDays(d) <= limit)
+      } else if (key === "space") {
+        r = r.filter(d => values.includes(spaceKey(d)))
       } else if (key === "inactivity") {
         const min = Math.min(...values.map(Number))
         r = r.filter(d => daysSince(d.lastUpdated) >= min)
@@ -598,17 +678,9 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
 
       {/* Filters and actions */}
       <div className="flex flex-wrap items-center gap-2">
-        <FilterBar
-          search={search}
-          onSearchChange={setSearch}
-          filters={filterDefs}
-          active={activeFilters}
-          onToggle={onFilterToggle}
-          onClear={onFilterClear}
-          onClearAll={onClearAll}
-          onSelectAll={onSelectAll}
-          visibleCount={5}
-        />
+        <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
+          <FilterMenu data={data} value={filterValue} onValueChange={onFilterValueChange} pinnedFields={pinnedFields} />
+        </div>
         <div className="ml-auto flex items-center gap-2 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
@@ -634,7 +706,7 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
       {/* Deals table */}
       <div className={cn(card, "min-w-0 overflow-hidden")}>
         <StageTabs deals={stageTabDeals} selected={selectedStages} onSelect={st => setActiveFilters(prev => (st ? { ...prev, stage: [st] } : clearFilterKey(prev, "stage")))} />
-        <DealsTable deals={filtered} activeFilters={activeFilters} onDealClick={onDealClick} onEdit={d => setForm({ mode: "edit", deal: d })} />
+        <DealsTable deals={filtered} onDealClick={onDealClick} onEdit={d => setForm({ mode: "edit", deal: d })} />
       </div>
     </div>
     </CardCtx.Provider>

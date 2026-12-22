@@ -1,0 +1,1 @@
+import{Z as e,et as t}from"./button-1km5mJJD.js";var n=t(e(),1),r=[];function i(e){n.useEffect(e,r)}export{i as t};

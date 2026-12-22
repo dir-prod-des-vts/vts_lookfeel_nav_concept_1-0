@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } from "recharts"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { DealTypeBadge } from "@/components/deal-type-badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -352,7 +352,7 @@ function TopActiveDealsCard() {
                 <div className="flex flex-col gap-0.5">
                   <span className="font-medium text-foreground">{d.tenant || <Dash />}</span>
                   <span className="text-xs text-muted-foreground">{d.building}</span>
-                  <Badge variant="neutral" className="w-fit">{d.dealType}</Badge>
+                  <DealTypeBadge dealType={d.dealType} className="w-fit" />
                 </div>
               </TableCell>
               <TableCell>{d.stage}</TableCell>

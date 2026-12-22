@@ -1,1 +1,0 @@
-import{Z as e,et as t}from"./button-C9acwH1a.js";import{c as n,r}from"./DialogTrigger-Bi_JEz6H.js";var i=t(e(),1);function a(e){return r(e,i.useContext(n)?`drawer`:`dialog`)}export{a as t};
