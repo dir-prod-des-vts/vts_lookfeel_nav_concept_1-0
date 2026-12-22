@@ -99,7 +99,7 @@ const NAV: AppNavItem[] = [
     icon: <FileText className={ICON} />,
     href: "#/nav/leases",
     items: [
-      { id: "options-rights", label: "Options & rights", icon: <KeyRound className={ICON} />, href: "#/nav/options-rights" },
+      { id: "options-rights", label: "Options", icon: <KeyRound className={ICON} />, href: "#/nav/options-rights" },
     ],
   },
   { id: "tenants", label: "Tenants", icon: <Users className={ICON} />, href: "#/nav/tenants" },

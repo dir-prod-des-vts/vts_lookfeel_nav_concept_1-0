@@ -813,7 +813,7 @@ export default function App() {
   const PAGE_LABELS: Record<string, string> = {
     "dashboard": "Overview",
     "stacking": hasSitePlan(selectedAssetId) ? "Site plan" : "Stacking plan", "spaces": "Spaces",
-    "leases": "Leases", "critical-dates": "Critical dates", "options-rights": "Options & rights", "tenants": "Tenants",
+    "leases": "Leases", "critical-dates": "Critical dates", "options-rights": "Options", "tenants": "Tenants",
     "deals": "Deals", "deal-tasks": "Deal tasks", "tenant-coord": "Tenant coordination", "requirements": "Requirements",
     "planning": "Planning", "budgets": "Budgets", "appraisals": "Appraisals", "comps": "Comps", "doc-vault": "Doc vault",
     "market": "Market", "buildings": "Buildings", "listings": "Listings", "tourbooks": "My tourbooks",
