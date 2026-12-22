@@ -140,3 +140,7 @@ export function DocUploadDialog({ open, onOpenChange, initialFiles, onUpload }: 
     </Dialog>
   )
 }
+
+// The Doc vault upload wizard lives in ./doc-upload; re-exported here so callers can import either dialog from one place.
+export { DocVaultUploadDialog } from "@/components/doc-upload/doc-vault-upload-dialog"
+export type { DocVaultUploadDialogProps } from "@/components/doc-upload/doc-vault-upload-dialog"

@@ -137,6 +137,8 @@ interface FilterBarProps {
   /** Keyword search shown as the first field. Pass both to turn it on. */
   search?: string
   onSearchChange?: (value: string) => void
+  /** Placeholder for the search field. Defaults to "Search...". */
+  searchPlaceholder?: string
   /** Saved views, with the active one. Pass `onSelectView` to turn the menu on. */
   views?: FilterMenuSavedView[]
   activeViewId?: string
@@ -158,6 +160,7 @@ export function FilterBar({
   className,
   search,
   onSearchChange,
+  searchPlaceholder = "Search...",
   views,
   activeViewId,
   onSelectView,
@@ -174,7 +177,7 @@ export function FilterBar({
         {
           label: "Filters",
           fields: [
-            ...(hasSearch ? [{ type: "keyword" as const, id: SEARCH_ID, label: "Search", placeholder: "Search..." }] : []),
+            ...(hasSearch ? [{ type: "keyword" as const, id: SEARCH_ID, label: "Search", placeholder: searchPlaceholder }] : []),
             ...filters.map((f) => ({
             type: "options" as const,
             id: f.key,
@@ -186,7 +189,7 @@ export function FilterBar({
       ],
       savedViews: views ?? [],
     }),
-    [filters, hasSearch, views],
+    [filters, hasSearch, views, searchPlaceholder],
   )
   const value = React.useMemo<FilterMenuValue>(
     () => ({

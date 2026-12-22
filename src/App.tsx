@@ -728,6 +728,13 @@ export default function App() {
       params.push(`pvDisplay=${portfolioMapView ? "map" : portfolioView}`)
     }
     // ovView intentionally not written to URL — bookmark is source of truth on refresh
+    if (currentPage === "doc-vault" || currentPage === "abstraction") {
+      // These pages keep their own state in the hash query (filters, task, tab, tenant); carry it over.
+      if (selectedAbstract) params.push(`abstract=${encodeURIComponent(selectedAbstract.tenant)}`)
+      const APP_KEYS = new Set(["deal", "pane", "form", "budget", "edit", "view", "nav", "mode", "pvSort", "pvDisplay", "pvView", "ovView", "comp", "agent", "abstract"])
+      const existing = new URLSearchParams(window.location.hash.split("?")[1] ?? "")
+      existing.forEach((value, key) => { if (!APP_KEYS.has(key)) params.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`) })
+    }
     if (params.length) base += `?${params.join("&")}`
     if (window.location.hash !== `#${base}`) {
       programmaticNav.current = true
@@ -738,7 +745,7 @@ export default function App() {
         scrollMainTo(enterPage(nextPageKey) ? scrollByRoute[routeKey(`#${base}`)] ?? 0 : 0)
       }
     }
-  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView])
+  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView, selectedAbstract])
 
   React.useEffect(() => {
     const onScroll = (e: Event) => {
@@ -761,7 +768,10 @@ export default function App() {
       setCurrentPage(page)
       if (page === "spaces") setSelectedSpace(null)
       if (page === "leases") setSelectedLease(null)
-      if (page === "doc-vault" || page === "abstraction") { setSelectedAbstract(null) }
+      if (page === "doc-vault" || page === "abstraction") {
+        const opened = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("abstract")
+        setSelectedAbstract(opened ? leaseForTenant(opened, undefined) ?? null : null)
+      }
       setSelectedTenant(page === "tenants" ? tenant : null)
       setSelectedBudget(page === "budgets" ? findBudgetRef.current(budget) : null)
       setAddingBudget(page === "budgets" && (budget === "new" || budget === "new-ai"))
@@ -1426,7 +1436,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} onViewAbstract={tenant => { const l = leaseForTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
+          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} onSelectAsset={id => { if (ASSETS.some(a => a.id === id)) setSelectedAssetId(id) }} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={tenant => { const l = leaseForTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
         </div>
       )
     }

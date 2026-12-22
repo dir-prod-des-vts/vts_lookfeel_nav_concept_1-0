@@ -1,5 +1,6 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/badge.tsx).
-// Source: shadcn/ui "badge" (base-nova), added 2026-10-26. Modified: status tone variants (success, info, warning, declined, fuchsia, neutral, faded) and a size variant (default, sm, lg, icon) added (upstream to reimagined), and destructive text uses the accessible destructive-text token. This is the only badge component; every variant uses theme tokens only.
+// Synced from reimagined @ 99ae65e7 (design-system/src/ui/badge.tsx, PR #54883).
+// Source: shadcn/ui "badge" (base-nova), added 2026-10-26. Modified (in reimagined): status tone variants (success, info, warning, declined, neutral, faded), destructive text uses the destructive-text token.
+// Prototype only, pending upstream: fuchsia and destructive-solid variants, and a size variant (default, sm, lg, icon). Usage guide: src/lib/badge-guide.ts.
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";

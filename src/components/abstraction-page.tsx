@@ -1,443 +1,45 @@
 import * as React from "react"
 import { toast } from "sonner"
+import type { ExpandedState } from "@tanstack/react-table"
 import { cn, cardBase } from "@/lib/utils"
-import { matchesSearch } from "@/lib/search"
-import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar"
-import { Textarea } from "@/components/ui/textarea"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
-import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
-import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
+import { DataTable, type ColumnDef } from "@/components/ui/data-table"
+import { FilterBar, type FilterDef } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { DocumentViewer } from "@/components/document-viewer"
 import { LEASES, type Lease } from "@/components/leases-page"
-import { docsForLease, fmtDate } from "@/lib/abstract-data"
+import type { ViewerDoc } from "@/lib/abstract-data"
 import {
-  ALL_STATUSES, COUNTRIES, CURRENT_USER, DOC_SET_STATUS_TOOLTIP, PEOPLE, STATUS_LABEL, TASK_STATUS_TOOLTIP,
-  buildAbstractionData, docSetStatus, formatTaskId,
-  type AbstractionData, type AbstractionTask, type DocSetMeta, type Person, type TaskStatus,
-} from "@/lib/abstraction-tasks-data"
-import { PieChart, Pie, Cell } from "recharts"
-import { Progress } from "@/components/ui/progress"
-import { ChevronDown, Settings, CircleCheck, HelpCircle, Hourglass, Inbox, MessageSquare, PenLine, Download, Eye, EyeOff, FileText, Layers, ListChecks, Pencil, Send, Upload, Clock, Bell, User } from "lucide-react"
+  DEFAULT_PAGE_SIZE, DOC_SETS_TOOLTIP, EMPTY_FILTERS, EMPTY_FILTERED, FILTER_LABELS, PAGE_SIZES, STATUS_FILTER_OPTIONS, STATUS_LABEL,
+  buildFilterOptions, clearAllFilters, clearFilter, docSetsCsv, documentTypeLabel, exportFileName, formatDateTime, formatShortDate, formatTaskId,
+  getSnapshot, queryDocSets, querySubtable, queryTasks, selectDocSets, simulateFailure, statusCounts, tasksCsv, taskCountLabel,
+  toggleFilterValue as toggleValue, visibleFilterKeys,
+  type DateRange, type DocSet, type TaskDetail, type FilterKey, type PageFilters, type PageView, type SortField, type SortState, type TaskRow, type TaskStatus,
+} from "@/data/abstraction"
+import { ChevronDown, Download, X, Eye, EyeOff, Layers, ListChecks, Plus, FilePlus, ListPlus } from "lucide-react"
+import { CreatedDateFilter } from "@/components/abstraction/created-date-filter"
+import { NewDocSetDialog, NewTaskDialog } from "@/components/abstraction/create-dialogs"
+import { downloadFile } from "@/components/abstraction/download"
+import { Assignees, TaskStatusLabel, collectPages, head, muted, useAbstractionState } from "@/components/abstraction/shared"
+import { StatusSummary } from "@/components/abstraction/status-summary"
+import { TaskDrawer } from "@/components/abstraction/task-drawer"
+import { readPageState, rememberPageState, writePageState } from "@/components/abstraction/url-state"
 
-// Abstraction management, modeled on the VTS app's abstraction management page. Doc sets group the
-// documents of one tenant lease. Tasks are the abstraction work on a single document. Opening a task
-// shows the task details pane, where an abstractor's question is answered or an abstract is approved.
+// Abstraction management. Doc sets group the documents of one tenant lease. Tasks are the abstraction work
+// on a single document. Opening a task shows the task details pane, where an abstractor's question is
+// answered or an abstract is approved. Data comes from the in-memory store in src/data/abstraction.ts.
+//
+// Filters, the created date range and the open task live in the URL (see abstraction/url-state.ts) and are
+// remembered while the user visits other pages. Nothing is written to web storage.
 
-type View = "doc_sets" | "tasks"
+const SEARCH_DEBOUNCE_MS = 500
+const PAGE_CHUNK = 200
 
-const TODAY = "2026-12-15"
-const OPEN_QUESTIONS: TaskStatus = "question_to_client"
-
-const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
-  submitted: "info",
-  work_in_progress: "info",
-  response_to_abg: "info",
-  approval_requested: "info",
-  question_to_client: "warning",
-  abstract_completed: "success",
-  do_not_process: "neutral",
-}
-
-const initials = (name: string) => name.split(" ").map(w => w[0]).join("").slice(0, 2)
-const day = (iso: string) => iso.slice(0, 10)
-const stamp = (iso: string) => `${fmtDate(day(iso))}${iso.length > 10 ? `, ${iso.slice(11, 16)}` : ""}`
-
-// ─── Rows ─────────────────────────────────────────────────────────────────────
-
-interface TaskRow {
-  id: string
-  task: AbstractionTask
-  meta: DocSetMeta
-  taskId: string
-  status: TaskStatus
-  statusLabel: string
-  tenant: string
-  asset: string
-  country: string
-  documentType: string
-  assignees: Person[]
-  assigneeNames: string
-  updatedOn: string
-  createdOn: string
-}
-
-interface DocSetRow {
-  id: string
-  meta: DocSetMeta
-  tasks: AbstractionTask[]
-  status: TaskStatus
-  statusLabel: string
-  tenant: string
-  asset: string
-  country: string
-  assignees: Person[]
-  assigneeNames: string
-  hasAbstract: boolean
-  updatedOn: string
-}
-
-const peopleFor = (ids: string[]) => ids.map(id => PEOPLE.find(p => p.id === id)).filter((p): p is Person => Boolean(p))
-
-// ─── Small pieces ─────────────────────────────────────────────────────────────
-
-function TaskStatusLabel({ status, docSet = false }: { status: TaskStatus; docSet?: boolean }) {
-  const tip = (docSet ? DOC_SET_STATUS_TOOLTIP[status] : undefined) ?? TASK_STATUS_TOOLTIP[status]
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className="inline-flex" />}>
-        <Badge variant={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-64">{tip}</TooltipContent>
-    </Tooltip>
-  )
-}
-
-function Assignees({ people, size = "sm" }: { people: Person[]; size?: "sm" | "default" }) {
-  if (!people.length) return <span className="text-sm text-muted-foreground">None</span>
-  const sorted = [...people].sort((a, b) => a.name.localeCompare(b.name))
-  const shown = sorted.slice(0, 3)
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className="inline-flex" />}>
-        <AvatarGroup>
-          {shown.map(p => <Avatar key={p.id} size={size}><AvatarFallback>{initials(p.name)}</AvatarFallback></Avatar>)}
-          {sorted.length > shown.length && <AvatarGroupCount>+{sorted.length - shown.length}</AvatarGroupCount>}
-        </AvatarGroup>
-      </TooltipTrigger>
-      <TooltipContent>{sorted.map(p => p.name).join(", ")}</TooltipContent>
-    </Tooltip>
-  )
-}
-
-const head = <T,>(title: string): ColumnDef<T, unknown>["header"] =>
-  ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} />
-
-const muted = (text: string) => <span className="whitespace-nowrap text-sm text-muted-foreground">{text}</span>
-
-// ─── Status summary ───────────────────────────────────────────────────────
-
-// The pipeline in the order a document set moves through it. Laid out like the Deals summary: one card of
-// cells, each with an icon, a label and a count. Click one to filter the table, click again to clear.
-const PIPELINE: { status: TaskStatus; icon: React.ElementType; tone: string; ring: string; bar: string; fill: string }[] = [
-  { status: "submitted", icon: Inbox, tone: "bg-muted-foreground/10 text-muted-foreground", ring: "fill-muted-foreground/40", bar: "**:data-[slot=progress-indicator]:bg-muted-foreground/40", fill: "bg-muted-foreground/40" },
-  { status: "work_in_progress", icon: PenLine, tone: "bg-chart-1/10 text-chart-1", ring: "fill-chart-1", bar: "**:data-[slot=progress-indicator]:bg-chart-1", fill: "bg-chart-1" },
-  { status: OPEN_QUESTIONS, icon: HelpCircle, tone: "bg-warning/10 text-warning-text", ring: "fill-warning", bar: "**:data-[slot=progress-indicator]:bg-warning", fill: "bg-warning" },
-  { status: "response_to_abg", icon: MessageSquare, tone: "bg-chart-2/10 text-chart-2", ring: "fill-chart-2", bar: "**:data-[slot=progress-indicator]:bg-chart-2", fill: "bg-chart-2" },
-  { status: "approval_requested", icon: Hourglass, tone: "bg-chart-3/10 text-chart-3", ring: "fill-chart-3", bar: "**:data-[slot=progress-indicator]:bg-chart-3", fill: "bg-chart-3" },
-  { status: "abstract_completed", icon: CircleCheck, tone: "bg-success/10 text-success-text", ring: "fill-success", bar: "**:data-[slot=progress-indicator]:bg-success", fill: "bg-success" },
-]
-
-// Vertical bar: the fill height follows the share, in 1/20ths. Tailwind needs whole class names, so the
-// sizes are looked up here instead of being set with an inline style.
-const GROW = [
-  "grow-0", "grow-1", "grow-2", "grow-3", "grow-4", "grow-5", "grow-6", "grow-7", "grow-8", "grow-9", "grow-10",
-  "grow-11", "grow-12", "grow-13", "grow-14", "grow-15", "grow-16", "grow-17", "grow-18", "grow-19", "grow-20",
-]
-
-function StatusColumn({ share, fill }: { share: number; fill: string }) {
-  const n = Math.min(20, Math.max(share > 0 ? 1 : 0, Math.round(share * 20)))
-  return (
-    <span className="flex h-9 w-2 shrink-0 flex-col justify-end overflow-hidden rounded-full bg-muted" aria-hidden="true">
-      <span className={cn("basis-0", GROW[20 - n])} />
-      <span className={cn("basis-0 rounded-full", GROW[n], fill)} />
-    </span>
-  )
-}
-
-// A ring per cell: the share of all document sets that sit in that status.
-function StatusRing({ share, ring, children }: { share: number; ring: string; children: React.ReactNode }) {
-  const data = [{ name: "share", value: share }, { name: "rest", value: Math.max(0, 1 - share) }]
-  return (
-    <span className="relative flex size-11 shrink-0 items-center justify-center" aria-hidden="true">
-      <PieChart width={44} height={44}>
-        <Pie data={data} dataKey="value" innerRadius={17} outerRadius={21} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
-          <Cell className={share > 0 ? ring : "fill-muted"} />
-          <Cell className="fill-muted" />
-        </Pie>
-      </PieChart>
-      <span className="absolute inset-0 flex items-center justify-center">{children}</span>
-    </span>
-  )
-}
-
-function PipelineSummary({ counts, selected, onSelect }: { counts: Record<TaskStatus, number>; selected: TaskStatus | null; onSelect: (s: TaskStatus | null) => void }) {
-  const total = PIPELINE.reduce((sum, p) => sum + (counts[p.status] ?? 0), 0)
-  // Hovering a segment lights its cell, and hovering a cell lights its segment. The others fade.
-  const [hovered, setHovered] = React.useState<TaskStatus | null>(null)
-  const [chart, setChart] = React.useState<"ring" | "bar" | "vbar">("vbar")
-  return (
-    <div className={cn(cardBase, "flex flex-col overflow-hidden !p-0")}>
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
-        <h2 className="text-xl font-semibold text-foreground">Abstraction status</h2>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">{total ? Math.round(((counts.abstract_completed ?? 0) / total) * 100) : 0}% completed</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Summary display" />}>
-              <Settings />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuRadioGroup value={chart} onValueChange={v => setChart(v as "ring" | "bar" | "vbar")}>
-                <DropdownMenuRadioItem value="vbar">Vertical bars</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="bar">Horizontal bars</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="ring">Ring charts</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-      <div className="mt-4 border-t border-border/60" />
-      <div className="grid grid-cols-2 divide-border/60 sm:grid-cols-3 lg:grid-cols-6 lg:divide-x [&>button]:border-b [&>button]:border-border/60 lg:[&>button]:border-b-0">
-      {PIPELINE.map(p => {
-        const count = counts[p.status] ?? 0
-        const on = selected === p.status
-        const Icon = p.icon
-        return (
-          <button
-            key={p.status}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onSelect(on ? null : p.status)}
-            onMouseEnter={() => setHovered(p.status)}
-            onMouseLeave={() => setHovered(null)}
-            className={cn("@container flex flex-col gap-3 px-4 py-4 text-left transition-colors", (on || hovered === p.status) && "bg-muted/60")}
-          >
-            <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-3">
-              <span className="order-1 flex items-center gap-3">
-                {chart === "vbar" && <StatusColumn share={total ? count / total : 0} fill={p.fill} />}
-                {chart === "ring" ? (
-                  <StatusRing share={total ? count / total : 0} ring={p.ring}>
-                    <Icon className={cn("h-4 w-4", count > 0 ? "text-foreground" : "text-muted-foreground")} />
-                  </StatusRing>
-                ) : (
-                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", count > 0 ? p.tone : "bg-muted text-muted-foreground")}>
-                    <Icon className="h-4 w-4" />
-                  </span>
-                )}
-              </span>
-              <span className="order-3 w-full text-sm font-medium text-foreground @[11rem]:order-2 @[11rem]:w-auto @[11rem]:min-w-0 @[11rem]:flex-1">{STATUS_LABEL[p.status]}</span>
-              <span className="order-2 ms-auto min-w-6 text-right text-2xl font-semibold leading-none tabular-nums text-foreground @[11rem]:order-3 @[11rem]:ms-0">{count}</span>
-            </span>
-            {chart === "bar" && <Progress value={total ? (count / total) * 100 : 0} className={cn("gap-0 **:data-[slot=progress-track]:h-2", p.bar)} aria-label={`${STATUS_LABEL[p.status]} share`} />}
-          </button>
-        )
-      })}
-      </div>
-    </div>
-  )
-}
-
-// ─── Task details pane ────────────────────────────────────────────────────────
-
-function Attribute({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-semibold text-foreground">{value}</dd>
-    </div>
-  )
-}
-
-function ReassignPopover({ selected, disabled, onApply }: { selected: string[]; disabled: boolean; onApply: (ids: string[]) => void }) {
-  const [open, setOpen] = React.useState(false)
-  const [draft, setDraft] = React.useState(selected)
-  React.useEffect(() => { if (open) setDraft(selected) }, [open, selected])
-  const toggle = (id: string) => setDraft(d => (d.includes(id) ? d.filter(x => x !== id) : [...d, id]))
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" size="icon-sm" disabled={disabled} aria-label="Edit assignees" className="text-muted-foreground" />}>
-        <Pencil />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 gap-3">
-        <div className="flex flex-col gap-2">
-          <Button variant="ghost" size="sm" className="justify-start" onClick={() => setDraft(draft.length === PEOPLE.length ? [] : PEOPLE.map(p => p.id))}>
-            {draft.length === PEOPLE.length ? "Unselect all" : "Select all"}
-          </Button>
-          {PEOPLE.map(p => (
-            <label key={p.id} className="flex items-center gap-2 text-sm">
-              <Checkbox checked={draft.includes(p.id)} onCheckedChange={() => toggle(p.id)} />
-              {p.name}{p.name === CURRENT_USER ? " (Me)" : ""}
-            </label>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">This change will apply to all tasks in this doc set.</p>
-        {!draft.length && <p className="text-xs text-destructive">Select at least one assignee to continue</p>}
-        <Button size="sm" disabled={!draft.length} onClick={() => { onApply(draft); setOpen(false) }}>Apply</Button>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-interface TaskPaneProps {
-  row: TaskRow | null
-  hasAbstract: boolean
-  onClose: () => void
-  onViewAbstract: (leaseId: string) => void
-  onViewFile: (leaseId: string, docId: string) => void
-  onApprove: (id: string) => void
-  onDecline: (id: string, reason: string) => void
-  onComment: (id: string, body: string) => void
-  onNudge: (id: string) => void
-  onReassign: (docSetId: string, ids: string[]) => void
-  onUpload: (id: string) => void
-}
-
-function TaskPane({ row, hasAbstract, onClose, onViewAbstract, onViewFile, onApprove, onDecline, onComment, onNudge, onReassign, onUpload }: TaskPaneProps) {
-  const [shown, setShown] = React.useState<TaskRow | null>(null)
-  const [declining, setDeclining] = React.useState(false)
-  const [reason, setReason] = React.useState("")
-  const [comment, setComment] = React.useState("")
-  React.useEffect(() => { if (row) setShown(row) }, [row])
-  React.useEffect(() => { setDeclining(false); setReason(""); setComment("") }, [row?.id])
-  if (!shown) return null
-  const live = row ?? shown
-  const { task, meta } = live
-  const completed = task.status === "abstract_completed"
-  const trimmed = reason.trim()
-
-  return (
-    <Sheet open={row !== null} onOpenChange={open => { if (!open) onClose() }}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className="gap-1 border-b border-border/60 p-5 pr-12">
-          <p className="eyebrow text-xs text-muted-foreground">Task details</p>
-          <SheetTitle className="text-xl font-semibold">{live.taskId}</SheetTitle>
-          <SheetDescription className="sr-only">Details for task {live.taskId}</SheetDescription>
-          <div className="mt-2"><TaskStatusLabel status={task.status} /></div>
-        </SheetHeader>
-
-        {task.status === "approval_requested" && (
-          <div className="flex flex-col gap-3 border-b border-border/60 bg-warning/10 px-5 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-foreground">
-                Abstraction is done,{" "}
-                <Button variant="link" className="h-auto p-0" disabled={!hasAbstract} onClick={() => onViewAbstract(meta.leaseId)}>review the lease abstract.</Button>
-              </p>
-              <div className="flex shrink-0 gap-2">
-                <Button size="sm" onClick={() => onApprove(task.id)}>Approve</Button>
-                <Button size="sm" variant="outline" onClick={() => setDeclining(true)}>Decline</Button>
-              </div>
-            </div>
-            {declining && (
-              <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
-                <Textarea aria-label="Reason for declining" placeholder="Reason for declining (required)..." rows={2} value={reason} onChange={e => setReason(e.target.value)} />
-                <div className="flex gap-2">
-                  <Button size="sm" disabled={!trimmed} onClick={() => { onDecline(task.id, trimmed); setDeclining(false); setReason("") }}>Confirm decline</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setDeclining(false); setReason("") }}>Cancel</Button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <Button variant="outline" className="self-center" disabled={!hasAbstract} onClick={() => onViewAbstract(meta.leaseId)}>
-            <Eye />View abstract
-          </Button>
-
-          <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-            <div className="flex items-start justify-between gap-3 border-b border-border/60 pb-3">
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-1">
-                  <span className="text-sm text-muted-foreground">Assignees</span>
-                  <ReassignPopover selected={meta.assigneeIds} disabled={completed} onApply={ids => onReassign(meta.id, ids)} />
-                </div>
-                <Assignees people={live.assignees} size="default" />
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <Button variant="outline" size="sm" disabled={completed} onClick={() => onNudge(task.id)}><Bell />Nudge assignee(s)</Button>
-                {task.lastNudged && <span className="text-xs text-muted-foreground">Last nudged {fmtDate(day(task.lastNudged)).replace(/, \d{4}$/, "")}</span>}
-              </div>
-            </div>
-            <dl className="grid grid-cols-2 gap-3">
-              <Attribute label="Asset" value={meta.asset} />
-              <Attribute label="Tenant" value={meta.tenant} />
-              <Attribute label="Document set ID" value={meta.id} />
-              <Attribute label="Country" value={meta.country} />
-              <Attribute label="Document type" value={task.documentType} />
-            </dl>
-          </section>
-
-          <section className="flex flex-col rounded-xl border border-border bg-card p-4">
-            <h3 className="mb-2 text-sm font-semibold text-foreground">Files</h3>
-            {task.files.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No files attached to this task.</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-border/60">
-                {task.files.map(f => (
-                  <li key={f.id} className="flex items-center gap-2.5 py-2 first:pt-0 last:pb-0">
-                    <FileText className="h-4 w-4 shrink-0 text-primary" />
-                    <div className="flex min-w-0 flex-col">
-                      <span className="break-words text-sm text-foreground">{f.filename}</span>
-                      <span className="text-xs text-muted-foreground">{fmtDate(day(f.uploaded))}</span>
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-center">
-                      <Button variant="ghost" size="icon-sm" aria-label={`View document ${f.filename}`} onClick={() => onViewFile(meta.leaseId, f.docId)}><Eye /></Button>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Download ${f.filename}`} onClick={() => toast(`Downloading ${f.filename}`)}><Download /></Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {task.status === "question_to_client" && (
-            <Button variant="outline" className="self-center" onClick={() => onUpload(task.id)}><Upload />Upload documents</Button>
-          )}
-
-          <Tabs defaultValue="comments" className="w-full">
-            <TabsList variant="line" className="mb-3 justify-start">
-              <TabsTrigger value="comments">Comments</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
-            </TabsList>
-            <TabsContent value="comments" className="flex flex-col gap-3">
-              {task.comments.length === 0 ? (
-                <Empty><EmptyHeader><EmptyDescription>No comments yet.</EmptyDescription></EmptyHeader></Empty>
-              ) : task.comments.map(c => (
-                <div key={c.id} className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{c.author}</span>
-                    <Badge variant="outline" className="font-medium">{c.role === "VTS" ? "VTS" : "Abstractor"}</Badge>
-                    <span className="ml-auto text-xs text-muted-foreground">{stamp(c.time)}</span>
-                  </div>
-                  <p className="text-sm text-foreground">{c.body}</p>
-                </div>
-              ))}
-              <div className="flex flex-col gap-2">
-                <Textarea aria-label="Add a comment" placeholder="Add a comment..." rows={2} value={comment} disabled={completed} onChange={e => setComment(e.target.value)} />
-                {completed && <p className="text-xs text-muted-foreground">This task is complete. Comments can no longer be added.</p>}
-                <Button size="sm" className="self-end" disabled={completed || !comment.trim()} onClick={() => { onComment(task.id, comment.trim()); setComment("") }}><Send />Post</Button>
-              </div>
-            </TabsContent>
-            <TabsContent value="activity" className="flex flex-col">
-              {task.activity.length === 0 ? (
-                <Empty><EmptyHeader><EmptyDescription>No activity yet.</EmptyDescription></EmptyHeader></Empty>
-              ) : [...task.activity].reverse().map(a => (
-                <div key={a.id} className="flex items-start gap-2 py-2">
-                  {a.text.includes("nudge") ? <Bell className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> : <User className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
-                  <div className="flex min-w-0 flex-col">
-                    <span className="text-sm text-foreground">{a.text}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3 w-3" />{stamp(a.time)}</span>
-                  </div>
-                </div>
-              ))}
-            </TabsContent>
-          </Tabs>
-        </div>
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
+const sortingOf = (s: SortState) => (s.sortBy ? [{ id: s.sortBy, desc: s.order === "desc" }] : [])
 
 interface AbstractionPageProps {
   className?: string
@@ -447,211 +49,342 @@ interface AbstractionPageProps {
 }
 
 export function AbstractionPage({ className, assetName, allowedAssets, onViewAbstract }: AbstractionPageProps) {
-  const [data, setData] = React.useState<AbstractionData>(buildAbstractionData)
-  const [viewer, setViewer] = React.useState<{ leaseId: string; docId: string } | null>(null)
-  const [view, setView] = React.useState<View>("doc_sets")
-  const [chartVisible, setChartVisible] = React.useState(true)
-  const [search, setSearch] = React.useState("")
-  const [active, setActive] = React.useState<Record<string, string[]>>({})
-  const [taskId, setTaskId] = React.useState<string | null>(null)
-
-  const scoped = React.useMemo(() => {
-    const keep = (asset: string) => (assetName ? asset === assetName : allowedAssets ? allowedAssets.includes(asset) : true)
-    const docSets = data.docSets.filter(d => keep(d.asset))
-    const ids = new Set(docSets.map(d => d.id))
-    return { docSets, tasks: data.tasks.filter(t => ids.has(t.docSetId)) }
-  }, [data, assetName, allowedAssets])
-
-  const taskRows = React.useMemo<TaskRow[]>(() => scoped.tasks.map(task => {
-    const meta = scoped.docSets.find(d => d.id === task.docSetId)!
-    const assignees = peopleFor(meta.assigneeIds)
-    return {
-      id: task.id, task, meta, taskId: formatTaskId(task.id), status: task.status, statusLabel: STATUS_LABEL[task.status],
-      tenant: meta.tenant, asset: meta.asset, country: meta.country, documentType: task.documentType,
-      assignees, assigneeNames: assignees.map(p => p.name).join(", "), updatedOn: task.updatedOn, createdOn: task.createdOn,
-    }
-  }), [scoped])
-
-  const docSetRows = React.useMemo<DocSetRow[]>(() => scoped.docSets.map(meta => {
-    const tasks = scoped.tasks.filter(t => t.docSetId === meta.id)
-    const status = docSetStatus(tasks)
-    const assignees = peopleFor(meta.assigneeIds)
-    return {
-      id: meta.id, meta, tasks, status, statusLabel: STATUS_LABEL[status], tenant: meta.tenant, asset: meta.asset, country: meta.country,
-      assignees, assigneeNames: assignees.map(p => p.name).join(", "),
-      hasAbstract: tasks.some(t => t.status === "abstract_completed"),
-      updatedOn: tasks.reduce((m, t) => (t.updatedOn > m ? t.updatedOn : m), meta.createdOn),
-    }
-  }), [scoped])
+  const snap = useAbstractionState()
+  const [init] = React.useState(readPageState)
+  const [view, setView] = React.useState<PageView>(init.view)
+  const [chartVisible, setChartVisible] = React.useState(init.chartVisible)
+  const [filters, setFilters] = React.useState<PageFilters>(init.filters)
+  const [search, setSearch] = React.useState(init.filters.keywords)
+  const [sorts, setSorts] = React.useState(init.sorts)
+  const [expanded, setExpanded] = React.useState<ExpandedState>({})
+  const [taskId, setTaskId] = React.useState<string | null>(init.taskId)
+  const [viewer, setViewer] = React.useState<{ leaseId: string | null; docId: string; docs: ViewerDoc[] } | null>(null)
+  const [newTaskOpen, setNewTaskOpen] = React.useState(false)
+  const [newDocSetOpen, setNewDocSetOpen] = React.useState(false)
+  const [exporting, setExporting] = React.useState(false)
+  const exportTimers = React.useRef<number[]>([])
 
   const isTasks = view === "tasks"
+  const contactOn = snap.flags.abstractionContact
   const multiAsset = !assetName
+  const readOnly = (snap.users.find(u => u.id === snap.currentUserId) ?? snap.users[0]).role === "viewer"
 
+  // The filter bar's "Clear all" empties the search and the category filters in one pass. Legacy clears the categories only,
+  // so a category clear that arrives right after a search reset puts the search text back.
+  const searchRef = React.useRef(search)
+  searchRef.current = search
+  const resetFrom = React.useRef<string | null>(null)
+  const changeSearch = (value: string) => {
+    if (value === "" && searchRef.current !== "") {
+      resetFrom.current = searchRef.current
+      queueMicrotask(() => { resetFrom.current = null })
+    }
+    setSearch(value)
+    // Emptying the field (the field's own clear button, or select all and delete) drops the keyword filter at once.
+    if (value === "") setFilters(f => (f.keywords === "" ? f : { ...f, keywords: "" }))
+  }
+  const keepSearchOnClearAll = () => { if (resetFrom.current !== null) { setSearch(resetFrom.current); resetFrom.current = null } }
+
+  // Clear search drops the keyword filter at once (legacy cancels the pending debounce); the effect below then has nothing to apply.
+  const clearSearch = () => { setSearch(""); setFilters(f => (f.keywords === "" ? f : { ...f, keywords: "" })) }
+
+  // Search text shows at once and applies after a pause.
+  React.useEffect(() => {
+    const t = window.setTimeout(() => setFilters(f => (f.keywords === search ? f : { ...f, keywords: search })), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(t)
+  }, [search])
+
+  // URL and in-app memory follow the state.
+  React.useEffect(() => {
+    rememberPageState({ view, chartVisible, filters, sorts, taskId: null })
+    writePageState({ taskId, filters })
+  }, [view, chartVisible, filters, sorts, taskId])
+
+  // The shell rewrites the hash from its own state when it mounts, after this page has written its params.
+  // Write them again once it has settled so a shared link keeps its filters, date range and open task.
+  const latest = React.useRef({ taskId, filters })
+  React.useEffect(() => { latest.current = { taskId, filters } }, [taskId, filters])
+  React.useEffect(() => {
+    const t = window.setTimeout(() => writePageState(latest.current), 100)
+    return () => window.clearTimeout(t)
+  }, [])
+
+  React.useEffect(() => () => { exportTimers.current.forEach(t => window.clearTimeout(t)) }, [])
+
+  // Only the assets this page is scoped to.
+  const scoped = React.useMemo(() => {
+    const keep = (asset: string) => (assetName ? asset === assetName : allowedAssets ? allowedAssets.includes(asset) : true)
+    const docSets = snap.docSets.filter(d => keep(d.property.name))
+    const ids = new Set(docSets.map(d => d.id))
+    return { ...snap, docSets, tasks: snap.tasks.filter(t => ids.has(t.docSetId)) }
+  }, [snap, assetName, allowedAssets])
+
+  // Filters as the queries read them. A hidden Document type selection stays stored and still filters doc sets and counts, as in legacy.
+  const effective = React.useMemo<PageFilters>(
+    () => ({ ...filters, propertyIds: multiAsset ? filters.propertyIds : [] }),
+    [filters, multiAsset],
+  )
+  const includeInvalid = filters.statuses.includes("invalid_documents")
+
+  const taskRows = React.useMemo<TaskRow[]>(
+    () => (isTasks ? collectPages(page => queryTasks(scoped, { filters: effective, sort: sorts.tasks, page, pageSize: PAGE_CHUNK, includeInvalid })) : []),
+    [isTasks, scoped, effective, sorts.tasks, includeInvalid],
+  )
+  // Task ids, Updated on and abstract id come from the tasks that survive the filters (invalid ones excluded unless selected).
+  // The table and the doc sets export both read this, so they agree.
+  const withVisibleTasks = React.useCallback((sets: DocSet[], f: PageFilters, inc: boolean): DocSet[] => {
+    const visible = new Map<string, TaskRow[]>()
+    for (const r of collectPages(page => queryTasks(scoped, { filters: f, page, pageSize: PAGE_CHUNK, includeInvalid: inc }))) {
+      visible.set(r.documentSetId, [...(visible.get(r.documentSetId) ?? []), r])
+    }
+    return sets.map(d => {
+      const tasks = visible.get(d.documentSetId) ?? []
+      return {
+        ...d,
+        taskIds: tasks.map(t => t.taskId),
+        updatedOn: tasks.map(t => t.updatedOn).filter((x): x is string => !!x).sort().at(-1) ?? null,
+        abstractId: tasks.find(t => t.abstractId)?.abstractId ?? null,
+      }
+    })
+  }, [scoped])
+  const docSetRows = React.useMemo<DocSet[]>(
+    () => {
+      if (isTasks) return []
+      const sets = collectPages(page => queryDocSets(scoped, { filters: effective, sort: sorts.doc_sets, page, pageSize: PAGE_CHUNK, includeInvalid }))
+      return withVisibleTasks(sets, effective, includeInvalid)
+    },
+    [isTasks, scoped, effective, sorts.doc_sets, includeInvalid, withVisibleTasks],
+  )
+  const counts = React.useMemo(() => statusCounts(scoped, view, effective), [scoped, view, effective])
+  const allDocSets = React.useMemo(() => selectDocSets(snap), [snap])
+
+  // ─── Filters ───
   const filterDefs = React.useMemo<FilterDef[]>(() => {
-    const uniq = (xs: string[]) => Array.from(new Set(xs)).sort().map(v => ({ label: v, value: v }))
-    const rows = isTasks ? taskRows : docSetRows
-    return [
-      ...(multiAsset ? [{ key: "asset", label: "Asset", options: uniq(rows.map(r => r.asset)) }] : []),
-      { key: "tenant", label: "Tenant", options: uniq(rows.map(r => r.tenant)) },
-      ...(isTasks ? [{ key: "documentType", label: "Document type", options: uniq(taskRows.map(r => r.documentType)) }] : []),
-      { key: "country", label: "Country", options: COUNTRIES.map(v => ({ label: v, value: v })) },
-      { key: "status", label: "Status", options: ALL_STATUSES.filter((s, i, a) => a.indexOf(s) === i).map(s => ({ label: STATUS_LABEL[s], value: s })) },
-      { key: "contact", label: "Abstraction contact", options: PEOPLE.map(p => ({ label: p.name, value: p.name })) },
-    ]
-  }, [isTasks, taskRows, docSetRows, multiAsset])
+    const opts = buildFilterOptions(scoped)
+    const statusOpts = [...STATUS_FILTER_OPTIONS, "approval_requested" as TaskStatus]
+      .map(value => ({ value, label: STATUS_LABEL[value] }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+    return visibleFilterKeys(view, scoped.flags)
+      .filter(k => multiAsset || k !== "properties")
+      .map(key => ({
+        key,
+        label: FILTER_LABELS.find(l => l.key === key)!.label,
+        options: (key === "status" ? statusOpts : opts[key]).map(o => ({ label: o.label, value: String(o.value) })),
+      }))
+      .filter(d => d.options.length > 0)
+  }, [scoped, view, multiAsset])
 
-  const matches = React.useCallback((r: TaskRow | DocSetRow, skipStatus: boolean) => {
-    const f = active
-    if (f.asset?.length && !f.asset.includes(r.asset)) return false
-    if (f.tenant?.length && !f.tenant.includes(r.tenant)) return false
-    if (f.country?.length && !f.country.includes(r.country)) return false
-    if (!skipStatus && f.status?.length && !f.status.includes(r.status)) return false
-    if (f.contact?.length && !r.assignees.some(p => f.contact.includes(p.name))) return false
-    if (isTasks && f.documentType?.length && !f.documentType.includes((r as TaskRow).documentType)) return false
-    return matchesSearch({ tenant: r.tenant, asset: r.asset, statusLabel: r.statusLabel, id: r.id, assigneeNames: r.assigneeNames, documentType: (r as TaskRow).documentType ?? "" }, search)
-  }, [active, isTasks, search])
+  const active = React.useMemo<Record<string, string[]>>(() => ({
+    properties: filters.propertyIds,
+    tenant_name: filters.tenantIds.map(String),
+    document_type: filters.documentTypes,
+    country: filters.countryIds.map(String),
+    status: filters.statuses,
+    abstraction_contact: filters.contactIds,
+  }), [filters])
 
-  const filteredTasks = React.useMemo(() => taskRows.filter(r => matches(r, false)), [taskRows, matches])
-  const filteredDocSets = React.useMemo(() => docSetRows.filter(r => matches(r, false)), [docSetRows, matches])
+  const toggleFilter = (key: string, value: string) => setFilters(f => {
+    switch (key as FilterKey) {
+      case "properties": return { ...f, propertyIds: toggleValue(f.propertyIds, value) }
+      case "tenant_name": return { ...f, tenantIds: toggleValue(f.tenantIds, Number(value)) }
+      case "document_type": return { ...f, documentTypes: toggleValue(f.documentTypes, value) }
+      case "country": return { ...f, countryIds: toggleValue(f.countryIds, Number(value)) }
+      case "status": return { ...f, statuses: toggleValue(f.statuses, value as TaskStatus) }
+      case "abstraction_contact": return { ...f, contactIds: toggleValue(f.contactIds, value) }
+      default: return f
+    }
+  })
+  const setDateRange = (dateRange: DateRange) => setFilters(f => ({ ...f, dateRange }))
 
-  const counts = React.useMemo(() => {
-    const base = (isTasks ? taskRows : docSetRows).filter(r => matches(r, true))
-    const c = {} as Record<TaskStatus, number>
-    for (const s of ALL_STATUSES) c[s] = 0
-    for (const r of base) c[r.status] += 1
-    return c
-  }, [isTasks, taskRows, docSetRows, matches])
-
-  const selectedStatuses = (active.status ?? []) as TaskStatus[]
-
-  // ─── Mutations on local state so the pane feels live ───
-  const touch = (id: string, fn: (t: AbstractionTask) => AbstractionTask) =>
-    setData(d => ({ ...d, tasks: d.tasks.map(t => (t.id === id ? { ...fn(t), updatedOn: TODAY } : t)) }))
-  const note = (text: string, suffix = "") => ({ id: `a${Date.now()}${suffix}`, text, time: `${TODAY}T09:30` })
-
-  const approve = (id: string) => {
-    touch(id, t => ({ ...t, status: "abstract_completed", activity: [...t.activity, note(`${CURRENT_USER} approved the abstract`)] }))
-    toast("Task approved and marked as completed.")
+  // ─── Export ───
+  const later = (ms: number, fn: () => void) => { exportTimers.current.push(window.setTimeout(fn, ms)) }
+  const runExport = (scope: "current" | "all") => {
+    const all = scope === "all"
+    const f = all ? EMPTY_FILTERS : effective
+    const fileName = exportFileName(view)
+    let content: string
+    let count: number
+    if (isTasks) {
+      const rows = collectPages(page => queryTasks(scoped, { filters: f, sort: all ? { sortBy: null, order: "asc" } : sorts.tasks, page, pageSize: PAGE_CHUNK, includeInvalid: !all && includeInvalid }))
+      content = tasksCsv(rows, scoped.flags); count = rows.length
+    } else {
+      const rows = collectPages(page => queryDocSets(scoped, { filters: f, sort: all ? undefined : sorts.doc_sets, page, pageSize: PAGE_CHUNK, includeInvalid: !all && includeInvalid }))
+      const shaped = withVisibleTasks(rows, f, !all && includeInvalid)
+      content = docSetsCsv(shaped, scoped.flags); count = shaped.length
+    }
+    const id = toast.loading("Preparing your export...")
+    setExporting(true)
+    let handled = false
+    const finish = () => {
+      if (handled) return
+      handled = true
+      downloadFile(fileName, content)
+      toast.success(`Exported ${count} ${count === 1 ? "row" : "rows"} to ${fileName}`, { id, description: "", duration: 4000 })
+      setExporting(false)
+    }
+    const emailReport = () => {
+      handled = true
+      if (getSnapshot().failNext === "export") { simulateFailure(null); toast.error("There was a problem emailing the report.", { id, description: "", duration: 4000 }) }
+      else toast.success("Export will be delivered to your email inbox.", { id, description: "", duration: 4000 })
+      setExporting(false)
+    }
+    // MOCKED: any export is treated as slow so the email prompt can be reached; legacy shows it after a delay for either item.
+    later(1200, () => {
+      if (handled) return
+      toast("Exporting", {
+        id, duration: Infinity,
+        description: (
+          <div className="flex flex-col gap-2">
+            <p>Your report will download when it's ready or we can email it to you instead.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={emailReport}>Email report when it's ready</Button>
+              <Button size="sm" variant="outline" onClick={() => toast.loading("Preparing your export...", { id, description: "", duration: Infinity })}>Ignore</Button>
+            </div>
+          </div>
+        ),
+      })
+    })
+    later(8000, finish)
   }
-  const decline = (id: string, reason: string) => {
-    touch(id, t => ({
-      ...t, status: "work_in_progress",
-      comments: [...t.comments, { id: `c${Date.now()}`, author: CURRENT_USER, role: "VTS", time: `${TODAY}T09:30`, body: reason }],
-      activity: [...t.activity, note(`${CURRENT_USER} declined the abstract and sent it back`)],
-    }))
-    toast("Task sent back to the abstractor.")
+
+  // ─── Navigation ───
+  const leaseFor = (leaseId: string | null) => (leaseId ? LEASES.find(l => l.id === leaseId) : undefined)
+  // The approval banner link opens the abstract in a new tab so the page and the open task stay as they are.
+  const abstractHref = (lease: Lease) => {
+    const [path, query = ""] = window.location.hash.split("?")
+    const params = new URLSearchParams(query)
+    params.delete("taskId")
+    params.set("abstract", lease.tenant)
+    return `${window.location.pathname}${window.location.search}${path}?${params.toString()}`
   }
-  const comment = (id: string, body: string) =>
-    touch(id, t => ({ ...t, comments: [...t.comments, { id: `c${Date.now()}`, author: CURRENT_USER, role: "VTS", time: `${TODAY}T09:30`, body }] }))
-  const nudge = (id: string) => {
-    const row = taskRows.find(r => r.id === id)
-    touch(id, t => ({ ...t, lastNudged: TODAY, activity: [...t.activity, note(`${CURRENT_USER} sent a nudge to ${row?.assigneeNames ?? "the assignees"}`)] }))
-    toast("Assignees nudged.")
+  // The page unmounts as the abstract opens, before its effects run, so the open task is dropped from the URL here.
+  // Otherwise returning from the abstract would reopen the drawer.
+  const viewAbstract = (lease: Lease) => { setTaskId(null); setViewer(null); writePageState({ taskId: null, filters }); onViewAbstract?.(lease) }
+  // The drawer's abstract button works from the task's abstract, which a doc set can have without a lease.
+  const openAbstract = (lease: Lease | undefined) => {
+    if (lease) viewAbstract(lease)
+    else toast("This prototype has no lease page for this doc set's abstract.") // MOCKED: no lease to open
   }
-  const reassign = (docSetId: string, ids: string[]) => {
-    const names = peopleFor(ids).map(p => p.name).join(", ")
-    setData(d => ({
-      docSets: d.docSets.map(s => (s.id === docSetId ? { ...s, assigneeIds: ids } : s)),
-      tasks: d.tasks.map(t => (t.docSetId === docSetId ? { ...t, activity: [...t.activity, note(`${CURRENT_USER} assigned ${names}`, t.id)] } : t)),
-    }))
-    toast("Assignees updated.")
-  }
-  const upload = (id: string) => {
-    const row = taskRows.find(r => r.id === id)
-    const first = row?.task.files[0]
-    if (!row || !first) return
-    const filename = first.filename.replace(/\.pdf$/i, " response.pdf")
-    touch(id, t => ({
-      ...t, status: "response_to_abg",
-      files: [...t.files, { id: `f${Date.now()}`, docId: first.docId, filename, category: first.category, uploaded: TODAY }],
-      activity: [...t.activity, note(`${CURRENT_USER} uploaded a replacement document - ${filename}`)],
-    }))
-    toast("Document uploaded. The abstractor will review your response.")
+  const viewerLease = leaseFor(viewer?.leaseId ?? null)
+  // Only the task's own files, with the status legacy gives them: verified once the task is complete.
+  const viewTaskFile = (detail: TaskDetail, docId: string) => {
+    const status: ViewerDoc["status"] = detail.status === "abstract_completed" ? "expert_verified" : "processing"
+    const docs = detail.files.map<ViewerDoc>(f => ({ id: f.docId, filename: f.filename, category: f.category, status, uploaded: f.uploaded, scope: "tenant" }))
+    setViewer({ leaseId: allDocSets.find(d => d.documentSetId === detail.documentSetId)?.leaseId ?? null, docId, docs })
   }
 
-  const leaseFor = (leaseId: string) => LEASES.find(l => l.id === leaseId)
-  const viewAbstract = (leaseId: string) => { const l = leaseFor(leaseId); if (l) { setTaskId(null); onViewAbstract?.(l) } }
-  const paneRow = taskId ? taskRows.find(r => r.id === taskId) ?? null : null
-  const paneHasAbstract = paneRow ? docSetRows.find(d => d.id === paneRow.meta.id)?.hasAbstract ?? false : false
+  const onSortChange = (v: PageView) => (state: { sorting: { id: string; desc: boolean }[] }) => {
+    const first = state.sorting[0]
+    const next: SortState = first ? { sortBy: first.id as SortField, order: first.desc ? "desc" : "asc" } : { sortBy: null, order: "asc" }
+    setSorts(prev => (prev[v].sortBy === next.sortBy && prev[v].order === next.order ? prev : { ...prev, [v]: next }))
+  }
 
-  const viewerLease = viewer ? leaseFor(viewer.leaseId) : undefined
-  const viewerDocs = React.useMemo(() => (viewerLease ? docsForLease(viewerLease) : []), [viewerLease])
+  // ─── Columns. Column ids are the sort fields the store understands. ───
+  const country = (c: string | null) => <span className="whitespace-nowrap text-sm">{c ?? ""}</span>
+  const tenantCell = (name: string | null) => (
+    <div className="flex items-center gap-2.5">
+      <TenantAvatar name={name ?? ""} />
+      <span className="text-sm">{name ?? ""}</span>
+    </div>
+  )
 
-
-  // ─── Columns ───
-  const taskActions = (r: TaskRow) => <Button variant="outline" size="sm" onClick={() => setTaskId(r.id)}><ListChecks />View task</Button>
-
-  const docSetColumns = React.useMemo<ColumnDef<DocSetRow, unknown>[]>(() => [
-    { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} docSet /> },
-    { accessorKey: "tenant", header: head("Tenant"), cell: ({ row }) => (
-      <div className="flex items-center gap-2.5">
-        <TenantAvatar name={row.original.tenant} />
-        <span className="text-sm">{row.original.tenant}</span>
-      </div>
-    ) },
-    { id: "tasks", accessorFn: r => r.tasks.length, header: head("Tasks"), cell: ({ row }) => <span className="text-sm tabular-nums">{row.original.tasks.length}</span> },
-    ...(multiAsset ? [{ accessorKey: "asset", header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.asset}</span> } as ColumnDef<DocSetRow, unknown>] : []),
-    { accessorKey: "assigneeNames", header: head("Assignees"), cell: ({ row }) => <Assignees people={row.original.assignees} /> },
-    { accessorKey: "country", header: head("Country"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.country}</span> },
-    { accessorKey: "updatedOn", header: head("Updated on"), cell: ({ row }) => muted(fmtDate(day(row.original.updatedOn))) },
-    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => (
-      <Button variant="outline" size="sm" disabled={!row.original.hasAbstract} onClick={e => { e.stopPropagation(); viewAbstract(row.original.meta.leaseId) }}><Eye />View abstract</Button>
-    ) },
+  const docSetColumns = React.useMemo<ColumnDef<DocSet, unknown>[]>(() => [
+    { id: "status", accessorFn: r => (r.status ? STATUS_LABEL[r.status] : ""), header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} docSet /> },
+    { id: "tenant_name", accessorFn: r => r.tenantName ?? "", header: head("Tenant"), cell: ({ row }) => tenantCell(row.original.tenantName) },
+    { id: "tasks", accessorFn: r => r.taskIds.length, header: head("Tasks"), enableSorting: false, cell: ({ row }) => <span className="whitespace-nowrap text-sm tabular-nums">{taskCountLabel(row.original.taskIds.length)}</span> },
+    ...(multiAsset ? [{ id: "asset", accessorFn: (r: DocSet) => r.property.name, header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.property.name}</span> } as ColumnDef<DocSet, unknown>] : []),
+    ...(contactOn ? [{ id: "assignees", accessorFn: (r: DocSet) => r.assignees.map(a => a.name).join(", "), header: head("Assignees"), enableSorting: false, cell: ({ row }) => <Assignees people={row.original.assignees} /> } as ColumnDef<DocSet, unknown>] : []),
+    { id: "country", accessorFn: r => r.property.country ?? "", header: head("Country"), cell: ({ row }) => country(row.original.property.country) },
+    { id: "updated_on", accessorFn: r => r.updatedOn ?? "", header: head("Updated on"), cell: ({ row }) => muted(formatShortDate(row.original.updatedOn)) },
+    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => {
+      const lease = leaseFor(row.original.leaseId)
+      return (
+        <Button variant="outline" size="sm" disabled={!row.original.abstractId} onClick={e => { e.stopPropagation(); openAbstract(lease) }}><Eye />View abstract</Button>
+      )
+    } },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [multiAsset, onViewAbstract])
+  ], [multiAsset, contactOn, onViewAbstract])
 
   const taskColumns = React.useMemo<ColumnDef<TaskRow, unknown>[]>(() => [
-    { accessorKey: "statusLabel", header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} /> },
-    ...(multiAsset ? [{ accessorKey: "asset", header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.asset}</span> } as ColumnDef<TaskRow, unknown>] : []),
-    { accessorKey: "tenant", header: head("Tenant"), cell: ({ row }) => <div className="flex items-center gap-2.5"><TenantAvatar name={row.original.tenant} /><span className="text-sm">{row.original.tenant}</span></div> },
-    { accessorKey: "assigneeNames", header: head("Assignees"), cell: ({ row }) => <Assignees people={row.original.assignees} /> },
-    { accessorKey: "documentType", header: head("Document type"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.documentType}</span> },
-    { accessorKey: "taskId", header: head("Task ID"), cell: ({ row }) => muted(row.original.taskId) },
-    { accessorKey: "country", header: head("Country"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.country}</span> },
-    { accessorKey: "updatedOn", header: head("Updated on"), cell: ({ row }) => muted(fmtDate(day(row.original.updatedOn))) },
-    { accessorKey: "createdOn", header: head("Created on"), cell: ({ row }) => muted(fmtDate(day(row.original.createdOn))) },
-    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => <div onClick={e => e.stopPropagation()}>{taskActions(row.original)}</div> },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [multiAsset])
+    { id: "status", accessorFn: r => STATUS_LABEL[r.status], header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} /> },
+    ...(multiAsset ? [{ id: "asset", accessorFn: (r: TaskRow) => r.property.name, header: head("Asset"), cell: ({ row }) => <span className="text-sm">{row.original.property.name}</span> } as ColumnDef<TaskRow, unknown>] : []),
+    { id: "tenant_name", accessorFn: r => r.tenantName ?? "", header: head("Tenant"), cell: ({ row }) => tenantCell(row.original.tenantName) },
+    ...(contactOn ? [{ id: "assignees", accessorFn: (r: TaskRow) => r.assignees.map(a => a.name).join(", "), header: head("Assignees"), enableSorting: false, cell: ({ row }) => <Assignees people={row.original.assignees} /> } as ColumnDef<TaskRow, unknown>] : []),
+    { id: "document_type", accessorFn: r => documentTypeLabel(r.documentType), header: head("Document type"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{documentTypeLabel(row.original.documentType)}</span> },
+    { id: "task_id", accessorFn: r => r.taskId, header: head("Task ID"), cell: ({ row }) => muted(formatTaskId(row.original.taskId)) },
+    { id: "country", accessorFn: r => r.property.country ?? "", header: head("Country"), cell: ({ row }) => country(row.original.property.country) },
+    { id: "updated_on", accessorFn: r => r.updatedOn ?? "", header: head("Updated on"), cell: ({ row }) => muted(formatShortDate(row.original.updatedOn)) },
+    { id: "created_on", accessorFn: r => r.createdOn ?? "", header: head("Created on"), cell: ({ row }) => muted(formatShortDate(row.original.createdOn)) },
+    { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => (
+      <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); setTaskId(row.original.taskId) }}><ListChecks />View task</Button>
+    ) },
+  ], [multiAsset, contactOn])
 
-  const subColumns = React.useMemo<ColumnDef<AbstractionTask, unknown>[]>(() => [
-    { accessorKey: "status", header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} /> },
-    { accessorKey: "documentType", header: head("Document type"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.documentType}</span> },
-    { accessorKey: "id", header: head("Task ID"), cell: ({ row }) => muted(formatTaskId(row.original.id)) },
-    { accessorKey: "createdOn", header: head("Created on"), cell: ({ row }) => muted(fmtDate(day(row.original.createdOn))) },
-    { accessorKey: "updatedOn", header: head("Updated on"), cell: ({ row }) => muted(fmtDate(day(row.original.updatedOn))) },
+  const subColumns = React.useMemo<ColumnDef<TaskRow, unknown>[]>(() => [
+    { id: "status", accessorFn: r => STATUS_LABEL[r.status], header: head("Status"), cell: ({ row }) => <TaskStatusLabel status={row.original.status} /> },
+    { id: "document_type", accessorFn: r => documentTypeLabel(r.documentType), header: head("Document type"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{documentTypeLabel(row.original.documentType)}</span> },
+    { id: "task_id", accessorFn: r => r.taskId, header: head("Task ID"), cell: ({ row }) => muted(row.original.taskId) },
+    { id: "created_on", accessorFn: r => r.createdOn ?? "", header: head("Created on"), cell: ({ row }) => muted(formatDateTime(row.original.createdOn)) },
+    { id: "updated_on", accessorFn: r => r.updatedOn ?? "", header: head("Updated on"), cell: ({ row }) => muted(formatDateTime(row.original.updatedOn)) },
     { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, cell: ({ row }) => (
-      <Button variant="outline" size="sm" onClick={() => setTaskId(row.original.id)}><ListChecks />View task</Button>
+      <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); setTaskId(row.original.taskId) }}><ListChecks />View task</Button>
     ) },
   ], [])
+
+  const assetChoices = React.useMemo(() => {
+    const seen = new Map<string, string | null>()
+    for (const d of scoped.docSets) if (!seen.has(d.property.name)) seen.set(d.property.name, d.property.country)
+    return [...seen].map(([name, c]) => ({ name, country: c })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [scoped])
+
+  const pageSize = PAGE_SIZES.includes(DEFAULT_PAGE_SIZE as (typeof PAGE_SIZES)[number]) ? DEFAULT_PAGE_SIZE : PAGE_SIZES[0]
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <div className="flex flex-wrap items-center gap-2">
         <FilterBar
-          search={search} onSearchChange={setSearch}
+          search={search} onSearchChange={changeSearch} searchPlaceholder="Search tasks..."
           filters={filterDefs} active={active}
-          onToggle={(k, v) => setActive(prev => toggleFilterValue(prev, k, v))}
-          onClear={k => setActive(prev => clearFilterKey(prev, k))}
-          onClearAll={() => setActive({})}
+          onToggle={toggleFilter}
+          onClear={k => { keepSearchOnClearAll(); setFilters(f => clearFilter(f, k as FilterKey)) }}
+          onClearAll={() => { keepSearchOnClearAll(); setFilters(f => clearAllFilters(f)) }}
           visibleCount={3}
+          className="lg:min-w-3xl"
         />
-        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
-          <Button variant="outline" aria-pressed={!isTasks} className={cn(!isTasks && "bg-accent")} onClick={() => setView(isTasks ? "doc_sets" : "tasks")}>
-            <Layers />Group by doc set
+        {search && (
+          <Button variant="ghost" size="sm" aria-label="Clear search" onClick={clearSearch}>
+            <X />Clear search
           </Button>
-          <Button variant="outline" onClick={() => setChartVisible(v => !v)}>
+        )}
+        <CreatedDateFilter value={filters.dateRange} onChange={setDateRange} />
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger render={<Button variant="outline" aria-pressed={!isTasks} className={cn(!isTasks && "bg-accent")} onClick={() => setView(isTasks ? "doc_sets" : "tasks")} />}>
+              <Layers />Group by doc set
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{DOC_SETS_TOOLTIP}</TooltipContent>
+          </Tooltip>
+          <Button variant="outline" aria-pressed={chartVisible} onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {chartVisible ? "Hide summary" : "Show summary"}
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" />}>
-              <Download className="h-3.5 w-3.5" />Export<ChevronDown />
+            <DropdownMenuTrigger render={<Button variant="outline" disabled={readOnly} aria-label="Create" />}>
+              <Plus className="h-3.5 w-3.5" />New<ChevronDown />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => setNewTaskOpen(true)}><ListPlus />New task</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => setNewDocSetOpen(true)}><FilePlus />New doc set</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" disabled={exporting} />}>
+              {exporting ? <Spinner data-icon="inline-start" /> : <Download className="h-3.5 w-3.5" />}Export<ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem className="gap-2 text-sm" onClick={() => toast("Exporting the current view to CSV")}>Export to CSV, current view</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => runExport("current")}>Export to CSV, current view</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-sm" onClick={() => toast("Exporting all data to CSV")}>Export to CSV, all data</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => runExport("all")}>Export to CSV, all data</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -659,7 +392,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
 
       <Collapsible open={chartVisible}>
         <CollapsibleContent>
-          <PipelineSummary counts={counts} selected={selectedStatuses.length === 1 ? selectedStatuses[0] : null} onSelect={st => setActive(prev => (st ? { ...prev, status: [st] } : clearFilterKey(prev, "status")))} />
+          <StatusSummary counts={counts} view={view} selected={filters.statuses} onSelect={st => toggleFilter("status", st)} />
         </CollapsibleContent>
       </Collapsible>
 
@@ -667,50 +400,69 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
         {isTasks ? (
           <DataTable
             key="tasks"
-            data={{ columns: taskColumns, rows: filteredTasks, getRowId: r => r.id, initialSorting: [{ id: "updatedOn", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 100], emptyMessage: "No tasks match these filters. Try widening the search or clearing the filters.", features: { globalFilter: false, columnFilters: false } }}
-            onRowClick={r => setTaskId(r.id)}
-            getRowLabel={r => `Open task ${r.taskId}`}
+            data={{
+              columns: taskColumns, rows: taskRows, getRowId: r => r.taskId, state: { sorting: sortingOf(sorts.tasks) }, manual: { sorting: true },
+              pageSize, pageSizeOptions: [...PAGE_SIZES],
+              emptyMessage: EMPTY_FILTERED,
+              features: { globalFilter: false, columnFilters: false },
+            }}
+            onStateChange={onSortChange("tasks")}
+            onRowClick={r => setTaskId(r.taskId)}
+            getRowLabel={r => `Open task ${formatTaskId(r.taskId)}`}
           />
         ) : (
           <DataTable
             key="doc_sets"
-            data={{ columns: docSetColumns, rows: filteredDocSets, getRowId: r => r.id, initialSorting: [{ id: "updatedOn", desc: true }], pageSize: 10, pageSizeOptions: [10, 25, 100], emptyMessage: "No doc sets match these filters. Try widening the search or clearing the filters.", features: { globalFilter: false, columnFilters: false, expanding: true } }}
+            data={{
+              columns: docSetColumns, rows: docSetRows, getRowId: r => r.documentSetId, state: { sorting: sortingOf(sorts.doc_sets), expanded }, manual: { sorting: true },
+              pageSize, pageSizeOptions: [...PAGE_SIZES],
+              emptyMessage: EMPTY_FILTERED,
+              features: { globalFilter: false, columnFilters: false, expanding: true },
+            }}
+            onStateChange={s => { onSortChange("doc_sets")(s); setExpanded(s.expanded) }}
             getRowCanExpand={() => true}
+            onRowClick={r => setExpanded(prev => {
+              const cur = prev === true ? {} : prev
+              return { ...cur, [r.documentSetId]: !cur[r.documentSetId] }
+            })}
+            getRowLabel={r => `Toggle tasks for ${r.tenantName ?? r.documentSetId}`}
             renderSubComponent={({ row }) => (
               <DataTable
-                data={{ columns: subColumns, rows: row.original.tasks, getRowId: t => t.id, emptyMessage: "No tasks in this doc set.", features: { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false } }}
-                onRowClick={t => setTaskId(t.id)}
-                getRowLabel={t => `Open task ${formatTaskId(t.id)}`}
+                data={{
+                  columns: subColumns, rows: querySubtable(scoped, row.original.documentSetId, effective.propertyIds), getRowId: t => t.taskId,
+                  emptyMessage: "No tasks match these filters. Try widening the date range or clearing the search.", initialSorting: [{ id: "created_on", desc: false }],
+                  features: { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false },
+                }}
+                onRowClick={t => setTaskId(t.taskId)}
+                getRowLabel={t => `Open task ${formatTaskId(t.taskId)}`}
               />
             )}
           />
         )}
       </div>
 
-      <TaskPane
-        row={paneRow}
-        hasAbstract={paneHasAbstract}
+      <TaskDrawer
+        taskId={taskId} state={snap} docSets={allDocSets}
         onClose={() => setTaskId(null)}
-        onViewAbstract={viewAbstract}
-        onViewFile={(leaseId, docId) => setViewer({ leaseId, docId })}
-        onApprove={approve}
-        onDecline={decline}
-        onComment={comment}
-        onNudge={nudge}
-        onReassign={reassign}
-        onUpload={upload}
+        onViewAbstract={openAbstract}
+        abstractHref={abstractHref}
+        onViewFile={viewTaskFile}
       />
 
-      {viewerLease && (
+      <NewTaskDialog open={newTaskOpen} onOpenChange={setNewTaskOpen} docSets={allDocSets.filter(d => scoped.docSets.some(s => s.id === d.documentSetId))} onCreated={id => setTaskId(id)} />
+      <NewDocSetDialog open={newDocSetOpen} onOpenChange={setNewDocSetOpen} assets={assetChoices} />
+
+      {viewer && (
         <DocumentViewer
-          open={viewer !== null}
+          open
           onOpenChange={open => { if (!open) setViewer(null) }}
           lease={viewerLease}
-          docs={viewerDocs}
+          docs={viewer.docs}
           initialDocId={viewer?.docId}
-          onViewAbstract={l => { setViewer(null); setTaskId(null); onViewAbstract?.(l) }}
+          onViewAbstract={viewAbstract}
         />
       )}
     </div>
   )
 }
+
