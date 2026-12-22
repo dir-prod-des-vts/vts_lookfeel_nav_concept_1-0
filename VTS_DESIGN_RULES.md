@@ -189,15 +189,24 @@ Overview page uses a 3-column grid at `md` and above:
 <p className="text-xs text-muted-foreground">Subtitle</p>
 ```
 
-### Health / status badges
-```tsx
-<span className={cn(
-  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border",
-  healthCfg.cls  // derived from getDealHealth()
-)}>
-  {healthCfg.label}
-</span>
-```
+### Badges
+Always use `<Badge variant="...">` from `src/components/ui/badge.tsx`. Never hand-roll a `<span>` pill and never set color through `className`.
+
+Pick the variant by role (full descriptions and use cases live in `src/lib/badge-guide.ts` and render on `badge-showcase.html`):
+
+| Role | Variants | Use for |
+|---|---|---|
+| Status | `success`, `info`, `warning`, `destructive`, `neutral`, `faded` | State. success = live or good, info = in progress or current, warning = needs attention, destructive = overdue, at risk or blocking, neutral = inactive, past or not started |
+| Category | `declined`, `fuchsia` | Telling kinds apart with a hue when no state is implied (document type, right type) |
+| Label | `secondary`, `outline` | `secondary` = stage, draft, preview. `outline` = type, scope, attribute tags |
+| Count | `secondary`, `destructive` | Numbers beside tabs and toggles. `destructive` only when the count needs action |
+| Emphasis | `default`, `destructive-solid` | Solid fills. `destructive-solid` only over imagery |
+
+Size is its own prop: `size="default" | "sm" | "lg" | "icon"` (see `BADGE_SIZES`). Never set `h-`, `px-` or `text-` classes on a Badge.
+
+`ghost` and `link` are not for badges. For a status mapped from data, type the map as `Record<..., BadgeTone>` so tsc checks it.
+
+Compliance: `npm run lint` runs `scripts/check-badges.mjs`, which fails on unknown or banned variants and on color or size classes in a Badge `className`. A deliberate exception needs `badge-ok: reason` on the line above or the same line. Adding a variant to the component fails `tsc` until it has an entry in `src/lib/badge-guide.ts`.
 
 ### Agent task items
 ```tsx

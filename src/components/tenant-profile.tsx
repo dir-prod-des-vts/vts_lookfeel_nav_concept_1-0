@@ -963,8 +963,8 @@ function CriticalDatesCard({ insights, onJump }: { insights: LeaseInsight[]; onJ
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-semibold text-foreground group-hover:text-primary">{d.kind}</span>
-                    <Badge variant={u.tone} className="h-4 px-1.5">{d.months === 0 ? "This month" : `In ${d.months} ${d.months === 1 ? "month" : "months"}`}</Badge>
-                    {d.deal && <Badge variant="secondary" className="h-4 px-1.5">{dealTypeLabel(d.deal.dealType)} in {d.deal.stage}</Badge>}
+                    <Badge size="sm" variant={u.tone}>{d.months === 0 ? "This month" : `In ${d.months} ${d.months === 1 ? "month" : "months"}`}</Badge>
+                    {d.deal && <Badge size="sm" variant="secondary">{dealTypeLabel(d.deal.dealType)} in {d.deal.stage}</Badge>}
                   </span>
                   <span className="text-xs text-muted-foreground">{d.lease.tenant}, {d.lease.asset}, {leaseUnit(d.lease)}</span>
                 </span>
@@ -1064,7 +1064,7 @@ function SignalCard({ kind, title, empty, signals, onJump, embedded }: {
             <h3 className="text-base font-semibold text-foreground leading-none">{title}</h3>
             <p className="text-xs text-muted-foreground mt-1">{cfg.subtitle}</p>
           </div>
-          <Badge variant="secondary" className="min-w-6 h-6 tabular-nums">{signals.length}</Badge>
+          <Badge size="lg" variant="secondary" className="min-w-6 tabular-nums">{signals.length}</Badge>
         </div>
       )}
       {signals.length === 0 && <p className="text-sm text-muted-foreground">{empty}</p>}
@@ -1084,11 +1084,11 @@ function SignalCard({ kind, title, empty, signals, onJump, embedded }: {
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-semibold text-foreground group-enabled:group-hover:text-primary">{s.title}</span>
-                    {tag && <Badge variant={tag.tone} className="h-4 px-1.5">{tag.label}</Badge>}
+                    {tag && <Badge size="sm" variant={tag.tone}>{tag.label}</Badge>}
                   </span>
                   <span className="text-xs text-muted-foreground">{s.detail}</span>
                 </span>
-                {s.due && <Badge variant="neutral" className="shrink-0 font-normal">{s.due}</Badge>}
+                {s.due && <Badge variant="outline" className="shrink-0 font-normal">{s.due}</Badge>}
                 {linked && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />}
               </Button>
             </li>
@@ -1112,8 +1112,8 @@ function SignalsCard({ risks, opportunities, onJump }: { risks: Signal[]; opport
         <div className="flex items-center gap-2.5 mb-3 min-w-0">
           <IconAvatar icon={view === "risks" ? ShieldAlert : TrendingUp} className={view === "risks" ? "bg-destructive/10 text-destructive-text" : "bg-success/10 text-success-text"} />
           <TabsList variant="line" className="min-w-0 max-w-full overflow-x-auto justify-start">
-            <TabsTrigger value="risks">Risks <Badge variant="secondary" className="ml-1 h-4 px-1.5 tabular-nums">{risks.length}</Badge></TabsTrigger>
-            <TabsTrigger value="opportunities">Opportunities <Badge variant="secondary" className="ml-1 h-4 px-1.5 tabular-nums">{opportunities.length}</Badge></TabsTrigger>
+            <TabsTrigger value="risks">Risks <Badge size="sm" variant="secondary" className="ml-1 tabular-nums">{risks.length}</Badge></TabsTrigger>
+            <TabsTrigger value="opportunities">Opportunities <Badge size="sm" variant="secondary" className="ml-1 tabular-nums">{opportunities.length}</Badge></TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="risks"><SignalCard embedded kind="risk" title="Risks" empty="No risks found." signals={risks} onJump={onJump} /></TabsContent>
@@ -1134,7 +1134,8 @@ function ActionsSection({ actions, completed, onRun, onDismiss }: {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-medium text-sidebar-foreground/90">Recommended actions</h3>
-        {actions.length > 0 && <Badge className="h-5 min-w-5 tabular-nums bg-sidebar-primary/20 text-sidebar-primary">{actions.length}</Badge>}
+        {/* badge-ok: sits on the dark sidebar surface */}
+        {actions.length > 0 && <Badge className="min-w-5 tabular-nums bg-sidebar-primary/20 text-sidebar-primary">{actions.length}</Badge>}
         {completed > 0 && <span className="text-xs text-sidebar-foreground/60">{completed} done</span>}
       </div>
       {actions.length === 0 && (
@@ -1435,10 +1436,10 @@ function RequirementCards({ requirements, onDealClick, onTask }: { requirements:
           ]} />
           <div className="flex flex-wrap gap-1">
             <Badge variant="secondary">{r.floors}</Badge>
-            {r.mustHaves.slice(0, 3).map(m => <Badge key={m} variant="neutral" className="font-normal">{m}</Badge>)}
+            {r.mustHaves.slice(0, 3).map(m => <Badge key={m} variant="outline" className="font-normal">{m}</Badge>)}
             {r.mustHaves.length > 3 && (
               <Tooltip>
-                <TooltipTrigger render={<span />}><Badge variant="neutral" className="font-normal">+{r.mustHaves.length - 3}</Badge></TooltipTrigger>
+                <TooltipTrigger render={<span />}><Badge variant="outline" className="font-normal">+{r.mustHaves.length - 3}</Badge></TooltipTrigger>
                 <TooltipContent>{r.mustHaves.slice(3).join(", ")}</TooltipContent>
               </Tooltip>
             )}
@@ -1951,12 +1952,12 @@ function ContactRow({ contact }: { contact: Contact }) {
           <Building2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
           <div className="flex flex-wrap gap-1">
             {contact.assets.slice(0, 2).map(a => (
-              <Badge key={a} variant="neutral" className="rounded-md font-normal">{a}</Badge>
+              <Badge key={a} variant="outline" className="rounded-md font-normal">{a}</Badge>
             ))}
             {contact.assets.length > 2 && (
               <Tooltip>
                 <TooltipTrigger render={<span />}>
-                  <Badge variant="neutral" className="rounded-md font-normal">+{contact.assets.length - 2} more</Badge>
+                  <Badge variant="outline" className="rounded-md font-normal">+{contact.assets.length - 2} more</Badge>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-64">{contact.assets.slice(2).join(", ")}</TooltipContent>
               </Tooltip>

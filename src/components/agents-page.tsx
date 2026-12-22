@@ -1804,7 +1804,7 @@ function AgentGridCard({ agent, onClick }: { agent: AgentDef; onClick: () => voi
           <Badge variant="success" className="shrink-0">Active</Badge>
         )}
         {!agent.available && (
-          <Badge variant="secondary" className="text-xs h-5 px-2 shrink-0 gap-1">
+          <Badge variant="secondary" className="shrink-0 gap-1">
             <Lock className="h-3 w-3" />
             Soon
           </Badge>

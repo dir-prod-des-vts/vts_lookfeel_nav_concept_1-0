@@ -790,7 +790,7 @@ function EditBuildingSheet({ open, onOpenChange, buildingId, buildingName, image
                         <FieldLabel>Notable tenants</FieldLabel>
                         <div className="flex flex-wrap gap-1.5">
                           {tenants.map(t => (
-                            <Badge key={t} variant="neutral" className="gap-1.5">
+                            <Badge key={t} variant="outline" className="gap-1.5">
                               {t}
                               <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${t}`} onClick={() => { setTenants(prev => prev.filter(x => x !== t)); touch() }}><X /></Button>
                             </Badge>

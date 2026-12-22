@@ -118,7 +118,7 @@ const termCols: ColumnDef<TermRow, unknown>[] = [
 ]
 const stepCols: ColumnDef<StepRow, unknown>[] = [
   { accessorKey: "period", header: head("Period"), cell: ({ row }) => (
-    <span className="flex items-center gap-2 text-sm font-medium text-foreground">{row.original.period}{row.original.current && <Badge variant="secondary">Current</Badge>}</span>
+    <span className="flex items-center gap-2 text-sm font-medium text-foreground">{row.original.period}{row.original.current && <Badge variant="info">Current</Badge>}</span>
   ) },
   { accessorKey: "from", header: head("From"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.from}</span> },
   { accessorKey: "to", header: head("To"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{row.original.to}</span> },

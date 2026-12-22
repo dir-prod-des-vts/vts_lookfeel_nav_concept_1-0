@@ -78,7 +78,7 @@ function EmailPreviewPage({ title, children }: EmailPreviewPageProps) {
           <span className="text-sm font-semibold">Deal monitor</span>
           <span className="text-muted-foreground text-sm">·</span>
           <span className="text-sm">{title}</span>
-          <Badge variant="secondary" className="text-xs">Preview</Badge>
+          <Badge variant="secondary">Preview</Badge>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => { window.location.hash = "#/deal-monitor" }}>

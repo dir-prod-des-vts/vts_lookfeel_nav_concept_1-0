@@ -101,7 +101,7 @@ function ContactCell({ share, showType }: { share: MarketShare; showType: boolea
         )}
         <div className="flex items-center gap-2">
           <p className="text-xs text-muted-foreground">{createdLabel(share.createdAt)}</p>
-          {showType && <Badge variant="neutral">{isEmail ? "Email" : "Personal link"}</Badge>}
+          {showType && <Badge variant="outline">{isEmail ? "Email" : "Personal link"}</Badge>}
         </div>
       </div>
     </div>

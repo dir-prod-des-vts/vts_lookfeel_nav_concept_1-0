@@ -280,7 +280,7 @@ export function DealMonitorCard({ deals, className }: {
           const label = st.kind === "posted" ? "Posted" : st.kind === "snoozed" ? `Snoozed ${st.weeks}w` : "Not stalled"
           return (
             <div className="flex items-center justify-end gap-1">
-              <Badge variant="secondary" className="text-xs">{label}</Badge>
+              <Badge variant="secondary">{label}</Badge>
               {st.kind !== "posted" && (
                 <Button variant="ghost" size="icon" className="size-7" aria-label="Undo" onClick={() => setState(id, null)}>
                   <Undo2 className="h-3.5 w-3.5" />
@@ -470,7 +470,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
         if (done) {
           return (
             <div className="flex items-center justify-end gap-1">
-              <Badge variant="secondary" className="text-xs">{done}</Badge>
+              <Badge variant="secondary">{done}</Badge>
               <Button variant="ghost" size="icon" className="size-7" aria-label="Undo" onClick={() => setPairs(p => { const n = { ...p }; delete n[pair.id]; return n })}>
                 <Undo2 className="h-3.5 w-3.5" />
               </Button>
@@ -517,7 +517,7 @@ export function DealHygieneCard({ deals, className }: { deals: Deal[]; className
         if (leases[l.id]) {
           return (
             <div className="flex items-center justify-end gap-1">
-              <Badge variant="secondary" className="text-xs capitalize">{leases[l.id]}</Badge>
+              <Badge variant="secondary" className="capitalize">{leases[l.id]}</Badge>
               <Button variant="ghost" size="icon" className="size-7" aria-label="Undo" onClick={() => setLeases(p => { const n = { ...p }; delete n[l.id]; return n })}>
                 <Undo2 className="h-3.5 w-3.5" />
               </Button>

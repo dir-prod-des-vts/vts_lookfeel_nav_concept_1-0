@@ -52,7 +52,7 @@ export function FilterChip({ filter, selected, onToggle, onClear, onSelectAll, t
       />}>
         {filter.label}
         {isActive && (
-          <Badge className="size-4 rounded-full p-0 flex items-center justify-center text-xxs">
+          <Badge size="icon">
             {selected.length}
           </Badge>
         )}
@@ -261,7 +261,7 @@ export function MobileFilterSheet({
         <SlidersHorizontal className="h-3.5 w-3.5" />
         Filters
         {hasAny && (
-          <Badge className="size-4 rounded-full p-0 flex items-center justify-center text-xxs">{activeCount}</Badge>
+          <Badge size="icon">{activeCount}</Badge>
         )}
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[80vh] rounded-t-2xl flex flex-col overflow-hidden">

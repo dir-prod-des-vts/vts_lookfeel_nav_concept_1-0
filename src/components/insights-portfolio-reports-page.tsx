@@ -284,7 +284,7 @@ function LeasingExcelDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                       <FieldLegend variant="label">Stage order</FieldLegend>
                       {stages.map((s, i) => (
                         <div key={s} className="flex items-center gap-2">
-                          <Badge variant="neutral">{i + 1}</Badge>
+                          <Badge variant="secondary">{i + 1}</Badge>
                           <span className="flex-1 text-sm">{s}</span>
                           <Button variant="ghost" size="icon-sm" aria-label={`Move ${s} up`} disabled={i === 0} onClick={() => moveStage(i, -1)}><ArrowUp /></Button>
                           <Button variant="ghost" size="icon-sm" aria-label={`Move ${s} down`} disabled={i === stages.length - 1} onClick={() => moveStage(i, 1)}><ArrowDown /></Button>

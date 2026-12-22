@@ -99,7 +99,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
           <div key={f.label} className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm cursor-pointer ${f.label === "Inbox" ? "bg-blue-50 text-blue-700 font-medium" : "text-gray-600 hover:bg-gray-100"}`}>
             <span>{f.label}</span>
             {f.count != null && (
-              <Badge className="px-1.5">{f.count}</Badge>
+              <Badge>{f.count}</Badge>
             )}
           </div>
         ))}
@@ -415,7 +415,7 @@ export function EmailFlow({ step }: EmailFlowProps) {
         `}>
           <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between shrink-0">
             <span className="text-sm font-semibold text-gray-900">Inbox</span>
-            <Badge variant="neutral">{step === "confirm" ? 4 : 3}</Badge>
+            <Badge variant="secondary">{step === "confirm" ? 4 : 3}</Badge>
           </div>
           <div className="flex-1 overflow-auto">
             {confirmEmails.map(email => (

@@ -1,0 +1,1 @@
+import{y as e}from"./button-B0-d0q09.js";function t(t){return e(19)?t:t?`true`:void 0}export{t};

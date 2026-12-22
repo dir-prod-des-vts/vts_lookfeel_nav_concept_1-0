@@ -231,7 +231,7 @@ export function ApprovalsCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="approval" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty="No deals are waiting on approval."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="secondary">{x.d.stage}</Badge> },
           { key: "ner", label: "NER", right: true, value: x => x.d.ner, cell: x => (x.d.ner ? `$${x.d.ner.toFixed(2)}` : "–") },
           { key: "approval", label: "Approval", value: x => (x.approval === "Your approval" ? 0 : 100000) - daysSince(x.d.lastUpdated), cell: x => (x.approval === "Your approval" ? <Badge variant="destructive" className="tabular-nums">Your approval</Badge> : <Badge variant="secondary">In approval</Badge>) },
         ]} />
@@ -257,7 +257,7 @@ export function IdleDealsCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="idle" dir="desc" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty="Every open deal has been updated in the last 14 days."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="secondary">{x.d.stage}</Badge> },
           { key: "where", label: showAsset ? "Asset" : "Space", value: x => (showAsset ? x.d.asset : x.d.space || x.d.floor || ""), cell: x => (showAsset ? x.d.asset : x.d.space || x.d.floor || "–") },
           { key: "idle", label: "Idle", right: true, value: x => x.days, cell: x => <Badge variant={x.days >= 30 ? "destructive" : "warning"} className="tabular-nums">{x.days} days</Badge> },
         ]} />
@@ -304,7 +304,7 @@ export function RollingLeasesCard({ deals, assetNames, nav, className }: Persona
           { key: "tenant", label: "Tenant", value: l => l.tenant, cell: l => <TenantCell name={l.tenant} /> },
           { key: "where", label: showAsset ? "Asset" : "Suite", value: l => (showAsset ? l.asset : l.suite), cell: l => (showAsset ? l.asset : l.suite) },
           { key: "time", label: "Time", right: true, value: l => l.remaining, cell: l => <Badge variant={l.remaining <= 6 ? "destructive" : l.remaining <= 12 ? "warning" : "info"} className="tabular-nums">{l.remaining} mo</Badge> },
-          { key: "deal", label: "Renewing", value: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? 1 : 0), cell: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? <Badge variant="secondary">Yes</Badge> : <Badge variant="outline">No</Badge>) },
+          { key: "deal", label: "Renewing", value: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? 1 : 0), cell: l => (dealFor.has(`${l.tenant}|${l.asset}`) ? <Badge variant="secondary">Yes</Badge> : <Badge variant="neutral">No</Badge>) },
         ]} />
     </ActionCard>
   )
@@ -455,7 +455,7 @@ export function MoveInsOutsCard({ deals, assetNames, nav, className }: PersonaCa
             { key: "tenant", label: "Tenant", value: d => d.tenant, cell: d => <TenantCell name={d.tenant} /> },
             { key: "where", label: showAsset ? "Asset" : "Space", value: d => (showAsset ? d.asset : d.space || d.floor), cell: d => (showAsset ? d.asset : d.space || d.floor || "TBD") },
             { key: "sf", label: "Size", right: true, value: d => d.sf, cell: d => fmtSf(d.sf) },
-            { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <Badge variant="outline">{d.stage}</Badge> },
+            { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <Badge variant="secondary">{d.stage}</Badge> },
           ]} />
       ) : (
         <DataTable rows={outs} sort="time" rowKey={l => l.id} entity="Lease" label={l => l.tenant} onRow={l => nav.lease(l)} empty="No tenants are leaving."
@@ -487,8 +487,8 @@ export function TenantCoordinationCard({ deals, assetNames, nav, className }: Pe
         cols={[
           { key: "tenant", label: "Tenant", value: d => d.tenant, cell: d => <TenantCell name={d.tenant} sub={d.dealType} /> },
           { key: "where", label: showAsset ? "Asset" : "Space", value: d => (showAsset ? d.asset : d.space || d.floor), cell: d => (showAsset ? d.asset : d.space || d.floor || "TBD") },
-          { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <Badge variant="outline">{d.stage}</Badge> },
-          { key: "coord", label: "Coordination", right: true, value: d => MOVE_STAGES.indexOf(d.stage), cell: () => <Badge variant="info" className="tabular-nums">Not started</Badge> },
+          { key: "stage", label: "Stage", value: d => MOVE_STAGES.indexOf(d.stage), cell: d => <Badge variant="secondary">{d.stage}</Badge> },
+          { key: "coord", label: "Coordination", right: true, value: d => MOVE_STAGES.indexOf(d.stage), cell: () => <Badge variant="neutral" className="tabular-nums">Not started</Badge> },
         ]} />
     </ActionCard>
   )
@@ -511,7 +511,7 @@ export function DealsVsBudgetCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="vs" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d, "proposals")} empty="No priced deals to compare."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="secondary">{x.d.stage}</Badge> },
           { key: "ner", label: "NER / budget", right: true, value: x => x.d.ner, cell: x => (
             <div className="tabular-nums">
               <div className="text-sm font-medium text-foreground">${x.d.ner.toFixed(2)}</div>
@@ -566,7 +566,7 @@ export function DealsInLegalCard({ deals, nav, className }: PersonaCardProps) {
       <DataTable rows={list.shown} sort="waiting" dir="desc" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d, "documents")} empty="No deals are in legal."
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
-          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="outline">{x.d.stage}</Badge> },
+          { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="secondary">{x.d.stage}</Badge> },
           { key: "term", label: "Term", right: true, value: x => x.d.term ?? 0, cell: x => (x.d.term ? `${x.d.term} mo` : "–") },
           { key: "waiting", label: "Waiting", right: true, value: x => x.days, cell: x => <Badge variant={x.days >= 30 ? "destructive" : x.days >= 14 ? "warning" : "info"} className="tabular-nums">{x.days} days</Badge> },
         ]} />

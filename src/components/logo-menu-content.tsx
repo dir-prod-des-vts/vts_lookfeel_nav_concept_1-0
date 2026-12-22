@@ -108,7 +108,7 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
               </span>
               {active
                 ? <span className={`h-2 w-2 rounded-full transition-colors ${pattern === id ? "bg-primary" : "bg-muted-foreground/25"}`} />
-                : <Badge variant="secondary" className="text-xxs h-4 px-1.5">Coming soon</Badge>
+                : <Badge size="sm" variant="secondary">Coming soon</Badge>
               }
             </div>
           ))}

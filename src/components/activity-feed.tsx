@@ -75,7 +75,7 @@ function FeedFooterMeta({ meta }: { meta: FeedMeta }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {meta.sentiment && (
-        <Badge variant={SENTIMENT_TONE[meta.sentiment]} className="h-4 px-1.5 font-normal">{SENTIMENT_LABEL[meta.sentiment]}</Badge>
+        <Badge size="sm" variant={SENTIMENT_TONE[meta.sentiment]} className="font-normal">{SENTIMENT_LABEL[meta.sentiment]}</Badge>
       )}
       {meta.asset && (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="h-3 w-3" />{meta.asset}</span>

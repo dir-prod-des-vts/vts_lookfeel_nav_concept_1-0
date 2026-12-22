@@ -921,7 +921,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             />} />}>
               <Plus className="h-3.5 w-3.5" />
               {selectedRefs.size > 0 && (
-                <Badge className="absolute -right-1.5 -top-1.5 size-4 px-0 text-xxs font-bold">
+                <Badge size="icon" className="absolute -right-1.5 -top-1.5 font-bold">
                   {selectedRefs.size}
                 </Badge>
               )}
@@ -973,7 +973,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             <TooltipTrigger render={<PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Choose proposals to show"
               className={cn("relative", ICON_BTN_CLS, picked.size > 0 && "bg-primary/10")} />} />}>
               <Eye className="h-3.5 w-3.5" />
-              <Badge className="absolute -right-1.5 -top-1.5 h-4 min-w-4 px-1 text-xxs font-bold">
+              <Badge size="sm" className="absolute -right-1.5 -top-1.5 min-w-4 font-bold">
                 {visible.length}
               </Badge>
             </TooltipTrigger>
@@ -3384,7 +3384,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                     ].map(({ value, label, badge, badgeTone }) => (
                       <TabsTrigger key={value} value={value}>
                         {label}
-                        {badge ? <Badge variant={badgeTone ?? "destructive"} className="ml-1 h-4 min-w-4 px-1 text-xxs font-bold">{badge}</Badge> : null}
+                        {badge ? <Badge size="sm" variant={badgeTone ?? "destructive"} className="ml-1 min-w-4 font-bold">{badge}</Badge> : null}
                       </TabsTrigger>
                     ))}
                   </TabsList>

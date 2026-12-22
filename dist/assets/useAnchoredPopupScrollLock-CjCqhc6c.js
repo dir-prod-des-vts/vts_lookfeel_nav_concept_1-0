@@ -1,0 +1,1 @@
+import{Z as e,et as t,q as n}from"./button-B0-d0q09.js";import{t as r}from"./owner-NnnQFEU-.js";import{r as i}from"./useOpenInteractionType-C7yiR29n.js";var a=t(e(),1),o=20;function s(e,t,s,c){let[l,u]=a.useState(!1);n(()=>{if(!e||!t||s==null){u(!1);return}let n=r(s).documentElement.clientWidth,i=s.offsetWidth;u(n>0&&i>0&&i>=n-o)},[e,t,s]),i(e&&(!t||l),c)}export{s as t};

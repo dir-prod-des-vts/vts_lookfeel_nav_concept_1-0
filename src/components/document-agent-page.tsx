@@ -1001,7 +1001,7 @@ export function DocumentAgentPage({ className, isDark = false, onToggleDark }: {
             <span className="text-sm font-medium text-foreground truncate">
               {activeDoc ? activeDoc.title : "No document open"}
             </span>
-            {activeDoc && <Badge variant="secondary" className="text-xxs h-4 px-1.5 shrink-0">Draft</Badge>}
+            {activeDoc && <Badge size="sm" variant="secondary" className="shrink-0">Draft</Badge>}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {activeDoc && (<>

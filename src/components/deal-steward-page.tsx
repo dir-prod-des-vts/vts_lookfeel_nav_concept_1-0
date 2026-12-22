@@ -509,12 +509,12 @@ function AgentSettingsPanel({
             className="text-sm font-medium border-transparent shadow-none bg-transparent focus-visible:border-input focus-visible:bg-card h-7 px-1.5 min-w-0 flex-1"
           />
           {agent && !isCustomRule && (
-            <Badge variant={agent.status === "active" ? "success" : "warning"} className="h-7 px-2.5 shrink-0">
+            <Badge size="lg" variant={agent.status === "active" ? "success" : "warning"} className="shrink-0">
               {agent.status === "active" ? "Active" : "Paused"}
             </Badge>
           )}
           {(isNew || typeData || isCustomRule) && (
-            <Badge variant="neutral" className="h-7 px-2.5 shrink-0">
+            <Badge size="lg" variant="secondary" className="shrink-0">
               {isCustomRule ? "Waiting for approval" : "Draft"}
             </Badge>
           )}

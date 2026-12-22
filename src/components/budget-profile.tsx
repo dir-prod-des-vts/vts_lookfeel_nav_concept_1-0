@@ -391,13 +391,13 @@ function VersusDealTab({ d, onDealClick }: { d: BudgetDetail; onDealClick: (deal
               <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-sm font-semibold text-foreground group-hover:text-primary">{deal.tenant}</span>
-                  <Badge variant="secondary" className="h-4 px-1.5">{deal.stage}</Badge>
+                  <Badge size="sm" variant="secondary">{deal.stage}</Badge>
                 </span>
                 <span className="text-xs text-muted-foreground">{dealTypeLabel(deal.dealType)}, {sf(deal.sf)}{deal.space ? `, ${deal.space}` : ""}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className="text-sm font-semibold tabular-nums text-foreground">{psf(deal.ner)}</span>
-                <Badge variant={spreadTone(leasingSpread)} className="h-4 px-1.5 tabular-nums">{spreadLabel(leasingSpread)}</Badge>
+                <Badge size="sm" variant={spreadTone(leasingSpread)} className="tabular-nums">{spreadLabel(leasingSpread)}</Badge>
               </span>
             </Button>
           </li>

@@ -250,7 +250,7 @@ export function MarketInquiriesPage({ onOpenListing }: { onOpenListing: (id: str
           <ToggleGroupItem value="open" size="sm">Open</ToggleGroupItem>
           <ToggleGroupItem value="archived" size="sm">Archived</ToggleGroupItem>
         </ToggleGroup>
-        <Badge variant="faded">{rows.length}</Badge>
+        <Badge variant="secondary">{rows.length}</Badge>
       </div>
 
       <div className={cn(cardBase, "min-w-0")}>

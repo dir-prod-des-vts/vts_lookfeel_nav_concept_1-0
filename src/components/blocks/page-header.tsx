@@ -1,4 +1,5 @@
 // Synced from reimagined @ 149b3d52 (design-system/src/blocks/page-header.tsx). Edit only to fix imports.
+// Modified: the eyebrow uses the prototype eyebrow style (uppercase, tracked) to match card eyebrows.
 import { defineMessages, useMessages } from "@/components/foundations/vts-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -59,7 +60,7 @@ export function PageHeader({ data, onBadgeItemClick }: PageHeaderProps) {
   if (data.type === "simple") {
     return (
       <div className="flex flex-col gap-1">
-        {eyebrow && <p className="text-muted-foreground text-sm">{eyebrow}</p>}
+        {eyebrow && <p className="eyebrow text-muted-foreground text-xs">{eyebrow}</p>}
         <TitleLine title={title} pageName={pageName} />
         {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
       </div>
@@ -92,13 +93,14 @@ export function PageHeader({ data, onBadgeItemClick }: PageHeaderProps) {
         </AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {eyebrow && <p className="text-muted-foreground text-sm">{eyebrow}</p>}
+        {eyebrow && <p className="eyebrow text-muted-foreground text-xs">{eyebrow}</p>}
         <TitleLine title={title} pageName={pageName} />
         {badge ? (
           badgeItems && badgeItems.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
+                  // badge-ok: header asset pill uses the accent surface
                   <Badge
                     variant="secondary"
                     // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- `badge` is the button's label; the static check can't see Base UI's runtime projection.
@@ -119,6 +121,7 @@ export function PageHeader({ data, onBadgeItemClick }: PageHeaderProps) {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
+            // badge-ok: header asset pill uses the accent surface
             <Badge
               variant="secondary"
               className="bg-accent text-primary mt-1 h-6 w-fit px-2.5 text-sm"

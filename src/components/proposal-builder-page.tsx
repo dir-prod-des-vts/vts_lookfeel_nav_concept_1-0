@@ -196,7 +196,7 @@ function CollapsibleSection({ label, children, defaultOpen = true, onAdd, badge 
       >
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-foreground">{label}</span>
-          {badge && <Badge variant="secondary" className="text-xxs h-4 px-1.5">{badge}</Badge>}
+          {badge && <Badge size="sm" variant="secondary">{badge}</Badge>}
         </div>
         <div className="flex items-center gap-1.5">
           {onAdd && open && (
@@ -521,7 +521,7 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
             <div className="flex items-center gap-2.5 min-w-0">
               <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
               <span className="text-sm font-medium text-foreground truncate">Amazon Inc. — VTS Tower, Fl. 8</span>
-              <Badge variant="secondary" className="text-xxs h-4 px-1.5 shrink-0">Draft</Badge>
+              <Badge size="sm" variant="secondary" className="shrink-0">Draft</Badge>
               {!aiOpen && (
                 <Button
                   variant="outline"
@@ -531,7 +531,7 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
                 >
                   <Sparkle className="h-3.5 w-3.5 text-primary" />
                   Proposal AI
-                  <Badge variant="secondary" className="text-xxs h-4 px-1">Beta</Badge>
+                  <Badge size="sm" variant="secondary">Beta</Badge>
                 </Button>
               )}
             </div>
@@ -751,8 +751,8 @@ function ProposalHistoryCard() {
               <span className="text-xs text-muted-foreground">{round.date}</span>
             </div>
             <Badge
+              size="sm"
               variant={idx === PROPOSAL_HISTORY.length - 1 ? "default" : "secondary"}
-              className="text-xxs h-4 px-1.5"
             >
               {round.status}
             </Badge>
@@ -880,7 +880,7 @@ function OptionsTab() {
             <div key={opt.title} className="rounded-xl border border-border/60 bg-background/60 p-3 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground">{opt.title}</span>
-                <Badge variant="outline" className="text-xxs">{opt.type}</Badge>
+                <Badge size="sm" variant="outline">{opt.type}</Badge>
               </div>
               <p className="text-xs text-muted-foreground">{opt.desc}</p>
             </div>

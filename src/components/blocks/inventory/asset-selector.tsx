@@ -222,7 +222,7 @@ function SwitcherContainer({
         {text}
       </span>
       {count !== null && (
-        <Badge className="h-5 min-w-5 justify-center rounded-full px-1 group-data-[collapsible=icon]:hidden">
+        <Badge className="min-w-5 group-data-[collapsible=icon]:hidden">
           {count}
         </Badge>
       )}

@@ -4,6 +4,7 @@ import "./index.css"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { CheckCircle2, AlertTriangle, Clock, Building2, TrendingUp, Star, Bell } from "lucide-react"
+import { BADGE_GUIDE, BADGE_ROLES, BADGE_SIZES, type BadgeRole, type BadgeVariant } from "@/lib/badge-guide"
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -14,7 +15,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-const VARIANTS = ["default", "secondary", "outline", "destructive", "ghost"] as const
+const ROLE_ORDER: BadgeRole[] = ["status", "category", "label", "count", "emphasis", "unused"]
+const VARIANTS = Object.keys(BADGE_GUIDE) as BadgeVariant[]
 
 function App() {
   const [isDark, setIsDark] = React.useState(false)
@@ -31,7 +33,7 @@ function App() {
           <p className="eyebrow text-xs text-muted-foreground mb-1">VTS design system</p>
           <h1 className="text-3xl font-semibold text-foreground">Badge</h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-prose">
-            Small status labels with five variants, optional icons, and composable render prop.
+            Small labels for status, category, stage and counts. Every variant has one job; the guide below is generated from src/lib/badge-guide.ts, which the lint guard enforces.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setIsDark(d => !d)}>
@@ -43,14 +45,53 @@ function App() {
 
         {/* Variants */}
         <section>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants</p>
-          <div className="flex flex-col gap-5">
-            {VARIANTS.map(v => (
-              <Row key={v} label={v}>
-                <Badge variant={v}>Active</Badge>
-                <Badge variant={v}>Expiring soon</Badge>
-                <Badge variant={v}>Critical</Badge>
-                <Badge variant={v}>New deal</Badge>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">01 · Variants and when to use them</p>
+          <div className="flex flex-col gap-10">
+            {ROLE_ORDER.map(role => {
+              const names = VARIANTS.filter(v => BADGE_GUIDE[v].role === role)
+              if (names.length === 0) return null
+              return (
+                <div key={role} className="flex flex-col gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-foreground">{BADGE_ROLES[role].title}</h2>
+                    <p className="text-sm text-muted-foreground max-w-prose">{BADGE_ROLES[role].blurb}</p>
+                  </div>
+                  <div className="flex flex-col divide-y divide-border rounded-xl border">
+                    {names.map(v => {
+                      const g: (typeof BADGE_GUIDE)[BadgeVariant] = BADGE_GUIDE[v]
+                      return (
+                        <div key={v} className="grid grid-cols-[10rem_1fr_1fr] gap-6 px-4 py-4">
+                          <div className="flex flex-col items-start gap-2">
+                            <span className="font-mono text-xs text-muted-foreground">{v}</span>
+                            <div className="flex flex-wrap gap-2">
+                              {g.examples.map(e => <Badge key={e} variant={v}>{e}</Badge>)}
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <p className="text-sm font-medium text-foreground">{g.summary}</p>
+                            {g.useFor.length > 0 && <p className="text-sm text-muted-foreground">Use for: {g.useFor.join(", ")}.</p>}
+                          </div>
+                          <p className="text-sm text-muted-foreground">{g.avoid}</p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        <div className="border-t border-border" />
+
+        {/* Sizes */}
+        <section>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">Sizes</p>
+          <div className="flex flex-col gap-4">
+            {(Object.keys(BADGE_SIZES) as (keyof typeof BADGE_SIZES)[]).map(sz => (
+              <Row key={sz} label={sz}>
+                <Badge size={sz} variant="secondary">{sz === "icon" ? "3" : "Proposal"}</Badge>
+                <span className="text-sm text-muted-foreground">{BADGE_SIZES[sz].spec}. {BADGE_SIZES[sz].useFor}.</span>
               </Row>
             ))}
           </div>
@@ -62,14 +103,14 @@ function App() {
         <section>
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">02 · With icons</p>
           <Row label="leading icon">
-            <Badge variant="default"><CheckCircle2 data-icon="inline-start" />Executed</Badge>
-            <Badge variant="secondary"><Clock data-icon="inline-start" />Pending review</Badge>
+            <Badge variant="success"><CheckCircle2 data-icon="inline-start" />Executed</Badge>
+            <Badge variant="warning"><Clock data-icon="inline-start" />Pending review</Badge>
             <Badge variant="destructive"><AlertTriangle data-icon="inline-start" />Critical date</Badge>
             <Badge variant="outline"><Building2 data-icon="inline-start" />Class A</Badge>
           </Row>
           <div className="mt-5" />
           <Row label="trailing icon">
-            <Badge variant="default">Trending<TrendingUp data-icon="inline-end" /></Badge>
+            <Badge variant="info">Trending<TrendingUp data-icon="inline-end" /></Badge>
             <Badge variant="secondary">Featured<Star data-icon="inline-end" /></Badge>
             <Badge variant="outline">Alerts<Bell data-icon="inline-end" /></Badge>
           </Row>
@@ -79,27 +120,27 @@ function App() {
 
         {/* Deal status badges */}
         <section>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Deal and lease status</p>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.07em] text-primary mb-6">03 · Stage, status and type in context</p>
           <Row label="deal stage">
             <Badge variant="secondary">Prospect</Badge>
-            <Badge variant="outline">Touring</Badge>
-            <Badge variant="secondary">Proposing</Badge>
-            <Badge variant="secondary">Negotiating</Badge>
-            <Badge variant="default">Executed</Badge>
-            <Badge variant="ghost">Lost</Badge>
+            <Badge variant="secondary">Touring</Badge>
+            <Badge variant="secondary">Proposal</Badge>
+            <Badge variant="secondary">LOI</Badge>
+            <Badge variant="secondary">Lease out</Badge>
+            <Badge variant="neutral">Dead</Badge>
           </Row>
           <div className="mt-5" />
-          <Row label="lease health">
-            <Badge variant="default"><CheckCircle2 data-icon="inline-start" />Healthy</Badge>
-            <Badge variant="secondary"><Clock data-icon="inline-start" />Expiring 90d</Badge>
-            <Badge variant="destructive"><AlertTriangle data-icon="inline-start" />Critical</Badge>
+          <Row label="lease status">
+            <Badge variant="success">In place</Badge>
+            <Badge variant="info">Committed</Badge>
+            <Badge variant="warning">Subleased</Badge>
+            <Badge variant="neutral">Expired</Badge>
           </Row>
           <div className="mt-5" />
-          <Row label="building class">
-            <Badge variant="outline">Class A+</Badge>
-            <Badge variant="outline">Class A</Badge>
-            <Badge variant="outline">Class B</Badge>
-            <Badge variant="ghost">Trophy</Badge>
+          <Row label="space type">
+            <Badge variant="outline">Listed</Badge>
+            <Badge variant="outline">Sublease</Badge>
+            <Badge variant="outline">Committed lease</Badge>
           </Row>
         </section>
 
@@ -121,10 +162,10 @@ function App() {
                 </thead>
                 <tbody>
                   {[
-                    { tenant: "Acme Corp", building: "101 Park Ave", expiry: "Dec 31, 2029", badge: <Badge variant="default">Active</Badge> },
-                    { tenant: "Globex LLC", building: "Tower SF", expiry: "Mar 15, 2025", badge: <Badge variant="secondary"><Clock data-icon="inline-start" />Expiring</Badge> },
+                    { tenant: "Acme Corp", building: "101 Park Ave", expiry: "Dec 31, 2029", badge: <Badge variant="success">Active</Badge> },
+                    { tenant: "Globex LLC", building: "Tower SF", expiry: "Mar 15, 2025", badge: <Badge variant="warning"><Clock data-icon="inline-start" />Expiring</Badge> },
                     { tenant: "Initech Inc", building: "One World", expiry: "Jan 1, 2025", badge: <Badge variant="destructive"><AlertTriangle data-icon="inline-start" />Critical</Badge> },
-                    { tenant: "Umbrella Co", building: "Park Place", expiry: "Jun 30, 2027", badge: <Badge variant="outline">Renewal sent</Badge> },
+                    { tenant: "Umbrella Co", building: "Park Place", expiry: "Jun 30, 2027", badge: <Badge variant="info">Renewal sent</Badge> },
                   ].map(row => (
                     <tr key={row.tenant} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-medium">{row.tenant}</td>
@@ -147,11 +188,11 @@ function App() {
           <Row label="count badges">
             <div className="relative inline-flex">
               <Button variant="outline" size="icon"><Bell /></Button>
-              <Badge variant="destructive" className="absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full px-1 text-xxs">3</Badge>
+              <Badge size="sm" variant="destructive" className="absolute -top-1.5 -right-1.5 min-w-4">3</Badge>
             </div>
             <div className="relative inline-flex">
               <Button variant="outline">Critical dates</Button>
-              <Badge variant="destructive" className="absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full px-1 text-xxs">12</Badge>
+              <Badge size="sm" variant="destructive" className="absolute -top-1.5 -right-1.5 min-w-4">12</Badge>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm">Deals needing attention</span>

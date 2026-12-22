@@ -1,8 +1,9 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/kpi.tsx). Edit only to fix imports.
+// Synced from reimagined @ 7a5b8816 (design-system/src/ui/kpi.tsx). Edit only to fix imports.
 // Source: VTS, added 2026-11-18. Modified: kpi-label uses the prototype eyebrow style (uppercase, tracked) to match card eyebrows.
 // KPIs: one figure, a ruled strip of them, and a set of them that filters.
 //
-// `Kpi` is a single figure: a label, a value and optional context, including a breakdown.
+// `Kpi` is a single figure: a label, a value and optional context, including a breakdown. Give it
+// `onClick` or `href` and the whole figure becomes a button or a link.
 // On its own it is a plain stack with no frame, so it sits anywhere. `KpiGroup` lays KPIs out as a
 // ruled strip and styles them through child selectors, so a KPI never needs to know where it
 // sits. `KpiFilter` is the same figures as a single-select toggle group of outlined tiles.
@@ -15,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { InfoIcon } from "lucide-react";
-import { Children, type ComponentProps, type ReactNode } from "react";
+import { Children, type ComponentProps, type MouseEventHandler, type ReactNode } from "react";
 
 // Fixed UI copy; the app translates it through VtsProvider.
 const MESSAGES = defineMessages("kpi", {
@@ -27,14 +28,20 @@ const MESSAGES = defineMessages("kpi", {
 // Columns step up with the width of the nearest `@container` (each group wraps itself in one), so
 // a group reflows by its own width, not the screen's: one column, then two from 18rem, three from
 // 28rem and four from 36rem, which keeps every column at least 9rem wide. A group never uses more
-// columns than it has KPIs, so a short group still fills its width, and five or six KPIs use three
-// columns so wrapped rows come out even (3 + 2, 3 + 3) rather than leaving one KPI alone. Full
-// class names, so Tailwind can find them.
+// columns than it has KPIs, so a short group still fills its width.
+// Narrow and medium widths wrap evenly rather than leaving one KPI alone: five or six KPIs use
+// three columns (3 + 2, 3 + 3), and a multiple of four skips three (2 × 2, then 4 across).
+// From 48rem, five to eight KPIs go on one row, each column at least 9rem wide. Full class names,
+// so Tailwind can find them.
 const COLUMNS = {
   1: "grid grid-cols-1",
   2: "grid grid-cols-1 @2xs:grid-cols-2",
   3: "grid grid-cols-1 @2xs:grid-cols-2 @md:grid-cols-3",
   4: "grid grid-cols-1 @2xs:grid-cols-2 @md:grid-cols-3 @xl:grid-cols-4",
+  5: "grid grid-cols-1 @2xs:grid-cols-2 @md:grid-cols-3 @3xl:grid-cols-5",
+  6: "grid grid-cols-1 @2xs:grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6",
+  7: "grid grid-cols-1 @2xs:grid-cols-2 @md:grid-cols-3 @xl:grid-cols-4 @5xl:grid-cols-7",
+  8: "grid grid-cols-1 @2xs:grid-cols-2 @xl:grid-cols-4 @6xl:grid-cols-8",
   // Skips three columns, so a multiple of four KPIs never wraps as 3 + 1: 2 × 2, then 4 across.
   even: "grid grid-cols-1 @2xs:grid-cols-2 @xl:grid-cols-4",
 } as const;
@@ -42,7 +49,11 @@ const COLUMNS = {
 function columns(count: number) {
   if (count <= 1) return COLUMNS[1];
   if (count === 2) return COLUMNS[2];
-  if (count === 3 || count === 5 || count === 6) return COLUMNS[3];
+  if (count === 3) return COLUMNS[3];
+  if (count === 5) return COLUMNS[5];
+  if (count === 6) return COLUMNS[6];
+  if (count === 7) return COLUMNS[7];
+  if (count === 8) return COLUMNS[8];
   if (count % 4 === 0) return COLUMNS.even;
   return COLUMNS[4];
 }
@@ -53,6 +64,8 @@ const valueVariants = cva("text-xl font-semibold tracking-tight tabular-nums", {
       default: "text-foreground",
       primary: "text-primary",
       success: "text-success",
+      // `-text` is the status color deepened for text; plain `text-warning` is too light on white.
+      warning: "text-warning-text",
       destructive: "text-destructive",
     },
   },
@@ -67,20 +80,34 @@ type KpiContentProps = VariantProps<typeof valueVariants> & {
   subtext?: string;
 };
 
-export type KpiProps = Omit<ComponentProps<"div">, "children"> &
-  KpiContentProps & {
+// What pressing the KPI does, if anything. A breakdown makes the value itself the button, so it
+// can't share a KPI with a whole-KPI action: a button inside a button is invalid.
+type KpiActionProps =
+  | { onClick?: undefined; href?: undefined; breakdown?: KpiBreakdownData }
+  | { onClick: MouseEventHandler<HTMLButtonElement>; href?: undefined; breakdown?: never }
+  | { onClick?: undefined; href: string; breakdown?: never };
+
+export type KpiProps = Omit<ComponentProps<"div">, "children" | "onClick"> &
+  KpiContentProps &
+  KpiActionProps & {
     /** Tooltip content, shown from an info button beside the label. */
     info?: ReactNode;
     /** Turns the subtext into a link to this URL. */
     subtextHref?: string;
-    /**
-     * A popover table that explains the value. The value becomes the trigger, with a chevron. A
-     * blank value has nothing to press, so it shows no breakdown.
-     */
-    breakdown?: KpiBreakdownData;
-    /** Shows a skeleton in place of the value and subtext. */
+    /** Shows a skeleton in place of the value and subtext, and turns off `onClick` and `href`. */
     loading?: boolean;
   };
+
+// A pressable KPI's button or link is stretched over it, rather than the KPI sitting inside a
+// button: a button can't hold the info button or the subtext link, so those sit above it and stay
+// separately pressable. The KPI draws the hover from the action inside it, in the light indigo of
+// a ghost button's hover; the `accent` tint is too dark, and drops the muted label below 4.5:1. The
+// action draws only the focus ring, inset so a strip's edge doesn't clip it.
+const ACTION_HOST = "relative transition-colors has-data-[slot=kpi-action]:hover:bg-primary/10";
+// `mt-0!` beats the `mt-1` that the KPI gives every child after the first, which would shift the
+// stretched action down.
+const ACTION =
+  "absolute inset-0 mt-0! h-auto min-w-0 cursor-pointer rounded-none bg-transparent p-0 hover:bg-transparent focus-visible:ring-inset dark:hover:bg-transparent";
 
 export function Kpi({
   label,
@@ -90,15 +117,22 @@ export function Kpi({
   subtextHref,
   info,
   breakdown,
+  onClick,
+  href,
   loading = false,
   className,
   ...props
 }: KpiProps) {
   const m = useMessages(MESSAGES);
+  const pressable = Boolean(onClick || href) && !loading;
   return (
     <div
       data-slot="kpi"
-      className={cn("flex min-w-0 flex-col text-start *:not-first:mt-1", className)}
+      className={cn(
+        "flex min-w-0 flex-col text-start *:not-first:mt-1",
+        pressable && ACTION_HOST,
+        className,
+      )}
       {...props}
     >
       <KpiContent
@@ -129,9 +163,38 @@ export function Kpi({
         }
         loading={loading}
       />
+      {pressable ? (
+        <KpiAction onClick={onClick} href={href}>
+          {/* The action's name: the label, then the value when there is one. */}
+          <span className="sr-only">
+            {label}
+            {isBlank(value) ? null : <>, {value}</>}
+          </span>
+        </KpiAction>
+      ) : null}
       {/* Absolutely positioned, so it takes no row in a strip. */}
       {loading ? <span className="sr-only">{m("loading")}</span> : null}
     </div>
+  );
+}
+
+function KpiAction({
+  onClick,
+  href,
+  children,
+}: Pick<KpiActionProps, "onClick" | "href"> & { children: ReactNode }) {
+  return href ? (
+    <a
+      href={href}
+      data-slot="kpi-action"
+      className={cn(buttonVariants({ variant: "ghost" }), ACTION)}
+    >
+      {children}
+    </a>
+  ) : (
+    <Button data-slot="kpi-action" variant="ghost" onClick={onClick} className={ACTION}>
+      {children}
+    </Button>
   );
 }
 
@@ -300,7 +363,7 @@ export interface KpiFilterProps {
 // button: a button can't hold the info button or the subtext link, so those sit above the toggle
 // and stay separately pressable. The tile reads its states from the toggle inside it.
 const FILTER_TILE =
-  "relative min-w-0 rounded-lg border p-4 text-card-foreground transition-colors hover:bg-accent has-aria-pressed:border-primary has-aria-pressed:bg-accent/50 has-disabled:opacity-50";
+  "relative min-w-0 rounded-lg border p-4 text-card-foreground transition-colors hover:bg-primary/10 has-aria-pressed:border-primary has-aria-pressed:bg-accent/50 has-disabled:opacity-50";
 // The toggle covers the whole tile and draws only the focus ring; the tile draws the rest.
 const FILTER_TOGGLE =
   "absolute inset-0 h-auto min-w-0 cursor-pointer rounded-lg bg-transparent p-0 hover:bg-transparent aria-pressed:bg-transparent disabled:opacity-100";
