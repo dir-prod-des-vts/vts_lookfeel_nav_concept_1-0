@@ -38,7 +38,7 @@ import { readPageState, rememberPageState, writePageState } from "@/components/a
 
 // Abstraction management. Doc sets group the documents of one tenant lease. Tasks are the abstraction work
 // on a single document. Opening a task shows the task details pane, where an abstractor's question is
-// answered or an abstract is approved. Data comes from the hooks in src/api/abstraction (mock or live, see the handoff docs).
+// answered or an abstract is approved. Data comes from the hooks in src/api/abstraction (mock or live).
 //
 // Filters, the created date range and the open task live in the URL (see abstraction/url-state.ts) and are
 // remembered while the user visits other pages. Nothing is written to web storage.

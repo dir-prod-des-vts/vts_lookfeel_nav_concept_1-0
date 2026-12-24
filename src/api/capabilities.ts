@@ -1,6 +1,6 @@
 import { isLive } from "./client"
 
-// Fields and features the prototype shows that the real API does not provide yet (see the handoff docs).
+// Fields and features the prototype shows that the real API does not provide yet.
 // In mock mode they stay on, so the designs are unchanged. In live mode they turn off until the backend adds them,
 // and the UI hides them instead of showing empty cells. Flip a flag to true when the field ships.
 const mockOnly = (shipped: boolean) => !isLive || shipped

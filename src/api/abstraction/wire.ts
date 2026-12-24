@@ -1,5 +1,5 @@
 // Wire shapes for Abstraction, exactly as /__ROUTE__ returns them (snake_case, real id types).
-// Sources: the handoff docs section 8 (live check) and the legacy serializers in
+// Sources: the live API check and the legacy serializers in
 // the adapters treat it as optional.
 
 /** Ids are strings for tasks and doc sets, numbers for tenants, properties and users. Adapters turn them into strings. */

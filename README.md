@@ -20,9 +20,8 @@ npm run lint:data-layer
 
 These pages read and write only through hooks in `src/api/`. Mock mode (default) serves the real wire shapes from in-memory stores. `VITE_API_MODE=live` calls `/__ROUTE__`.
 
-- `the handoff docs`: the pattern, the live-mode checklist, page chat (Ask VTS), session and uploader hook points.
-- `the handoff docs`: what is left before go live (backend gaps, shell wiring, differences from the live app, tests, what to delete).
-- `the handoff docs`: mock vs real API, endpoint map, live production check, implementation status (section 9).
+The handoff documentation lives in Confluence (space TSP), as three pages titled "Doc vault and Abstraction: data layer", "handoff gaps" and "API verification".
+
 - `the handoff docs`: per page parity notes and checklists.
 
 Host app hook points (all in `src/api/`): `client.ts` (`http`, `ApiError`), `session.tsx` (`SessionProvider`), `uploads/file-uploader.ts` (`configureFileUploader`), `capabilities.ts` (fields hidden in live until the backend ships them).

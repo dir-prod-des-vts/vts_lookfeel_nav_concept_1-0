@@ -1,5 +1,5 @@
 // Wire shapes for the Abstract page and the document viewer: exactly what the real /__ROUTE__ routes return
-// (snake_case, real id types). Sources: the handoff docs sections 2.2, 2.4, 3.4 and 8, and the
+// (snake_case, real id types). Sources: the live API check and the
 //
 // Things that are NOT confirmed against a real response are marked UNKNOWN. Things only the mock sends are marked MOCK ONLY.
 // The mock endpoint in mock.ts builds these same shapes, so one adapter (adapters.ts) serves both modes.
@@ -19,7 +19,7 @@ export interface WireBoundingBox {
 export interface WireCitation {
   /** TS type and JSON schema key. */
   bounding_box?: WireBoundingBox[]
-  /** UNKNOWN (API verification 6.9): the Ruby `Source` struct serializes `bounding_boxes` plus `page_dimension`. The adapter reads either key. */
+  /** UNKNOWN: the Ruby `Source` struct serializes `bounding_boxes` plus `page_dimension`. The adapter reads either key. */
   bounding_boxes?: WireBoundingBox[]
   page_dimension?: { width: number; height: number } | null
   /** UNKNOWN: integer in the TS type, String in the Ruby struct, `doc_6dcf7600` in the mock JSON. The adapter stringifies it and joins on `documents[].id`. */

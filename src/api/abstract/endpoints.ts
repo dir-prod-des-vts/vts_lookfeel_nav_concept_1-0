@@ -201,7 +201,7 @@ const EXPORT_TIMEOUT_MS = 5 * 60 * 1000
 
 /**
  * Called by whatever listens to the real completion signal: the websocket event (`url_to_pdf`, `finished`) for PDF and
- * the report channel for Excel. Pass the `requestId` of the job. UNKNOWN (API verification 6.11): the payload shapes of
+ * the report channel for Excel. Pass the `requestId` of the job. UNKNOWN: the payload shapes of
  * both channels, so nothing in this repo calls it yet. For Excel the file can be fetched at /__ROUTE__
  */
 export function completeExport(requestId: string, result: ExportFile | ApiError) {

@@ -1,4 +1,4 @@
-// Exact wire shapes for uploads. Sources: the handoff docs section 2.1 and 2.4, and the legacy controllers
+// Exact wire shapes for uploads. Sources: the live API check and the legacy controllers
 
 /** GET /__ROUTE__?property_id&term */
 export interface TenantSearchParamsWire { property_id: string | number; term: string }

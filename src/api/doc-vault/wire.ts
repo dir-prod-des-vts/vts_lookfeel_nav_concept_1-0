@@ -1,5 +1,4 @@
 // Doc vault wire types: the exact JSON the real /__ROUTE__ routes return and accept (snake_case, real id types,
-// real pagination keys). Source of truth: the handoff docs section 8 (live check) and section 2.1,
 // Mock endpoints return these same shapes, so the adapters run unchanged in both modes.
 //
 // Fields marked "mock only" are not provided by the real API. They are optional, the adapters tolerate their
@@ -61,7 +60,7 @@ export interface TenantCountsWire { documents_count: number; abstracts_count: nu
 
 // ─── Documents ────────────────────────────────────────────────────────────────
 
-/** Mock only. The real list serializers have no modified date, uploader or size (API verification section 8). */
+/** Mock only. The real list serializers have no modified date, uploader or size. */
 export interface MockDocExtrasWire {
   modified?: string | null
   uploaded_by?: string
