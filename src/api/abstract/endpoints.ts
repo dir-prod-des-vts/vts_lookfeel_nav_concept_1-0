@@ -1,4 +1,5 @@
 import { ApiError, endpoint, http } from "../client"
+import { ROUTES } from "../routes"
 import { documentTypeLabel, getSnapshot, simulateFailure, uploadSuccessMessage, UPLOAD_FAILED_COPY } from "@/data/abstraction"
 import type { WireAbstract, WireDocumentUrl, WireExcelExportResponse, WirePdfExportRequest } from "./wire"
 import { toAbstractView, toExcelRequest, toViewerDocument } from "./adapters"
@@ -9,7 +10,7 @@ import type {
   AbstractUploadFile, AbstractUploadResult, AbstractView, ChatAnswer, DocumentMatch, ExportFile, ExportJob, ExportKind, ExportOptions, ViewerDocRef, ViewerDocument,
 } from "./ui-model"
 
-// One function per real route. In mock mode they read the sample data; in live mode they call /__ROUTE__.
+// One function per real route. In mock mode they read the sample data; in live mode they call the API routes.
 // They return UI models (wire -> adapter runs inside), so hooks stay trivial.
 
 /** How a caller names an abstract. In live mode only `abstractId` is used. The rest lets the mock find the sample lease. */
@@ -18,7 +19,6 @@ export type AbstractRef = string | { abstractId?: string | null; leaseId?: strin
 export const normalizeRef = (ref: AbstractRef): Exclude<AbstractRef, string> => (typeof ref === "string" ? { abstractId: ref } : ref)
 export const abstractRefKey = (ref: AbstractRef) => { const r = normalizeRef(ref); return [r.abstractId ?? null, r.leaseId ?? null, r.tenantName ?? null, r.assetName ?? null] }
 
-const API = "/__ROUTE__"
 
 // ─── Abstract ─────────────────────────────────────────────────────────────────
 
@@ -27,7 +27,7 @@ const API = "/__ROUTE__"
 const FAIL_REPEAT_MS = 150
 let lastFailure: { key: string; at: number } | null = null
 
-/** GET /__ROUTE__ */
+/** GET abstractById */
 export const showAbstract = endpoint<[AbstractRef], AbstractView>({
   mock: ref => {
     const snap = getSnapshot()
@@ -46,7 +46,7 @@ export const showAbstract = endpoint<[AbstractRef], AbstractView>({
     const r = normalizeRef(ref)
     // UNKNOWN: there is no lease id to abstract id lookup. The doc vault documents carry `abstract_id`, pass that.
     if (!r.abstractId) throw new ApiError("This lease has no abstract.", 404)
-    const wire = await http<WireAbstract>("GET", `${API}/__ROUTE__${encodeURIComponent(r.abstractId)}`)
+    const wire = await http<WireAbstract>("GET", ROUTES.abstractById(encodeURIComponent(r.abstractId)))
     return toAbstractView(wire, { canUpload: r.canUpload })
   },
 })
@@ -60,7 +60,7 @@ export interface UploadToAbstractInput { abstract: AbstractRef; tenantName: stri
  * MOCKED in live mode: the real flow uploads files to Cloudinary, then POSTs the metadata to the doc vault tenant
  * document route (which also starts the abstraction task server side). That flow lives in the doc vault data layer
  * (src/api/doc-vault). UNKNOWN: which route attaches documents to an existing abstract (the task drawer route,
- * POST /__ROUTE__, takes `files[]: { public_id, filename, document_type }`).
+ * POST taskDocuments, takes `files[]: { public_id, filename, document_type }`).
  */
 export const uploadToAbstract = endpoint<[UploadToAbstractInput], AbstractUploadResult>({
   mock: ({ abstract, tenantName, files }) => {
@@ -82,8 +82,8 @@ export const uploadToAbstract = endpoint<[UploadToAbstractInput], AbstractUpload
 
 // ─── Viewer ───────────────────────────────────────────────────────────────────
 
-/** GET /__ROUTE__ The signed URL expires in 90 seconds, so fetch it when the document is shown. */
-const signedUrl = (publicId: string, suffix = "") => http<WireDocumentUrl>("GET", `${API}/__ROUTE__${encodeURI(publicId)}${suffix}`).then(r => r.url)
+/** GET documentView. The signed URL expires in 90 seconds, so fetch it when the document is shown. */
+const signedUrl = (publicId: string, download = false) => http<WireDocumentUrl>("GET", (download ? ROUTES.documentDownload : ROUTES.documentView)(encodeURI(publicId))).then(r => r.url)
 
 /**
  * The file to render and, in mock mode, its paragraph text. In live mode `pages` is empty: the real API has no text
@@ -155,7 +155,7 @@ export const downloadDocument = endpoint<[ViewerDocRef], ExportFile>({
   },
   live: async ref => {
     if (!ref.publicId) throw new ApiError("Document not found", 404)
-    return { fileName: ref.filename, url: await signedUrl(ref.publicId, "/download") }
+    return { fileName: ref.filename, url: await signedUrl(ref.publicId, true) }
   },
 })
 
@@ -172,8 +172,8 @@ const today = () => new Date().toISOString().slice(0, 10)
 const mockFiles = new Map<string, ExportFile>()
 
 /**
- * PDF: POST /__ROUTE__ (200, empty body, the file follows on a websocket).
- * Excel: POST /__ROUTE__ (200 `{ id }`, the file follows on the report channel).
+ * PDF: POST pdfExport (200, empty body, the file follows on a websocket).
+ * Excel: POST excelExport (200 `{ id }`, the file follows on the report channel).
  * 403 without access, 422 when the Excel payload is over the caps (10000 rows).
  */
 export const startExport = endpoint<[StartExportInput], ExportJob>({
@@ -187,10 +187,10 @@ export const startExport = endpoint<[StartExportInput], ExportJob>({
     const rid = requestId()
     if (kind === "pdf") {
       const body: WirePdfExportRequest = { abstract_id: view.abstractId, original_request_id: rid, hide_silent_fields: options.hideSilent }
-      await http<void>("POST", "/__ROUTE__", { body })
+      await http<void>("POST", ROUTES.pdfExport, { body })
       return { id: rid, kind, requestId: rid, options }
     }
-    const res = await http<WireExcelExportResponse>("POST", `${API}/__ROUTE__`, { body: toExcelRequest(view, options, rid, today()) })
+    const res = await http<WireExcelExportResponse>("POST", ROUTES.excelExport, { body: toExcelRequest(view, options, rid, today()) })
     return { id: String(res.id), kind, requestId: rid, options }
   },
 })
@@ -202,7 +202,7 @@ const EXPORT_TIMEOUT_MS = 5 * 60 * 1000
 /**
  * Called by whatever listens to the real completion signal: the websocket event (`url_to_pdf`, `finished`) for PDF and
  * the report channel for Excel. Pass the `requestId` of the job. UNKNOWN: the payload shapes of
- * both channels, so nothing in this repo calls it yet. For Excel the file can be fetched at /__ROUTE__
+ * both channels, so nothing in this repo calls it yet. For Excel the file can be fetched at exportDownload.
  */
 export function completeExport(requestId: string, result: ExportFile | ApiError) {
   const w = waiters.get(requestId)

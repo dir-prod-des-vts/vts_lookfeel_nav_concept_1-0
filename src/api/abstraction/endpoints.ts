@@ -1,6 +1,7 @@
 // One function per real route. Mock mode answers from the in-memory store with WIRE shaped data; live mode calls
-// /__ROUTE__. Pages never import this file: they use hooks.ts.
+// the API routes (src/api/routes.ts). Pages never import this file: they use hooks.ts.
 import { ApiError, endpoint, http, isLive } from "../client"
+import { ROUTES } from "../routes"
 import {
   EMPTY_FILTERS, FLAGS_ALL_ON, MAX_PAGE_SIZE, STATUS_FILTER_OPTIONS, buildFilterOptions, docSetsCsv, exportFileName, getSnapshot, nudgeAssignees, openQuestionsCount,
   queryDocSets, querySubtable, queryTasks, reassignDocSet, selectCurrentUser, selectDocSets, selectTaskDetail, statusCounts, tasksCsv, uploadTaskDocuments, addComment, approveTask, declineTask,
@@ -12,8 +13,6 @@ import type {
   WireOpenQuestionsResponse, WireStatusCounts, WireTask, WireTaskDetail, WireTasksResponse,
 } from "./wire"
 
-const BASE = "/__ROUTE__"
-const LA = `${BASE}/__ROUTE__`
 
 // ─── Mock helpers ─────────────────────────────────────────────────────────────
 
@@ -71,7 +70,7 @@ export const listTasks = endpoint<[WireListParams], WireTasksResponse>({
     const r = queryTasks(s, { filters: q.filters, sort: q.sort, page: q.page, pageSize: q.pageSize, includeInvalid: q.includeInvalid })
     return { data: { status_counts: counts }, tasks: r.rows.map(wireTask), page: r.page + 1, page_size: r.pageSize, total: r.totalCount, total_pages: r.totalPages }
   },
-  live: params => http<WireTasksResponse>("GET", `${LA}/tasks`, { query: toLiveQuery(params) }),
+  live: params => http<WireTasksResponse>("GET", ROUTES.tasks, { query: toLiveQuery(params) }),
 })
 
 export const listDocSets = endpoint<[WireListParams], WireDocSetsResponse>({
@@ -91,7 +90,7 @@ export const listDocSets = endpoint<[WireListParams], WireDocSetsResponse>({
     })
     return { data: { status_counts: wireCounts(statusCounts(s, "doc_sets", q.filters)) }, document_sets: rows.map(wireDocSet), page: r.page + 1, page_size: r.pageSize, total_count: r.totalCount, total_pages: r.totalPages }
   },
-  live: params => http<WireDocSetsResponse>("GET", `${LA}/document_sets`, { query: toLiveQuery(params) }),
+  live: params => http<WireDocSetsResponse>("GET", ROUTES.docSets, { query: toLiveQuery(params) }),
 })
 
 /** Status counts alone. The real API returns them inside the list responses, so live asks for one row. */
@@ -102,8 +101,8 @@ export const getStatusCounts = endpoint<[PageView, WireListParams], WireStatusCo
   },
   live: async (view, params) => {
     const small = { ...params, page: 1, page_size: 1 }
-    if (view === "tasks") return (await http<WireTasksResponse>("GET", `${LA}/tasks`, { query: toLiveQuery(small) })).data?.status_counts ?? {}
-    return (await http<WireDocSetsResponse>("GET", `${LA}/document_sets`, { query: toLiveQuery(small) })).data?.status_counts ?? {}
+    if (view === "tasks") return (await http<WireTasksResponse>("GET", ROUTES.tasks, { query: toLiveQuery(small) })).data?.status_counts ?? {}
+    return (await http<WireDocSetsResponse>("GET", ROUTES.docSets, { query: toLiveQuery(small) })).data?.status_counts ?? {}
   },
 })
 
@@ -113,7 +112,7 @@ export const getOpenQuestions = endpoint<[string[] | undefined], WireOpenQuestio
     const s = scoped(getSnapshot(), assetNames)
     return { status_counts: { question_to_client: { tasks: openQuestionsCount(s, "tasks"), document_sets: openQuestionsCount(s, "doc_sets") } } }
   },
-  live: () => http<WireOpenQuestionsResponse>("GET", `${LA}/status_counts`),
+  live: () => http<WireOpenQuestionsResponse>("GET", ROUTES.statusCounts),
 })
 
 export const getFilters = endpoint<[string[] | undefined], WireFiltersResponse>({
@@ -130,7 +129,7 @@ export const getFilters = endpoint<[string[] | undefined], WireFiltersResponse>(
       abstraction_contacts: o.abstraction_contact.filter(c => c.value !== "0").map(c => ({ id: c.value, name: c.label })),
     }
   },
-  live: () => http<WireFiltersResponse>("GET", `${BASE}/__ROUTE__`),
+  live: () => http<WireFiltersResponse>("GET", ROUTES.filters),
 })
 
 // ─── Task detail and thread ───────────────────────────────────────────────────
@@ -156,18 +155,18 @@ function wireDetail(taskId: string): WireTaskDetail {
 
 export const getTaskDetail = endpoint<[string], WireTaskDetail>({
   mock: id => wireDetail(id),
-  live: id => http<WireTaskDetail>("GET", `${LA}/tasks/${encodeURIComponent(id)}`),
+  live: id => http<WireTaskDetail>("GET", ROUTES.task(encodeURIComponent(id))),
 })
 
 /** Comment posting. The real API answers 201 with the full task detail. */
 export const postComment = endpoint<[string, string], WireTaskDetail>({
   mock: (id, body) => { unwrap(addComment(id, body)); return wireDetail(id) },
-  live: (id, body) => http<WireTaskDetail>("POST", `${LA}/tasks/${encodeURIComponent(id)}/comments`, { body: { body } }),
+  live: (id, body) => http<WireTaskDetail>("POST", ROUTES.taskComments(encodeURIComponent(id)), { body: { body } }),
 })
 
 export const getAssignableContacts = endpoint<[string], WireContact[]>({
   mock: () => getSnapshot().users.map(u => ({ id: u.id, name: u.name, photo: u.photo })),
-  live: docSetId => http<WireContact[]>("GET", `${LA}/document_sets/${encodeURIComponent(docSetId)}/assignable_contacts`),
+  live: docSetId => http<WireContact[]>("GET", ROUTES.docSetAssignable(encodeURIComponent(docSetId))),
 })
 
 /** Answers with the doc set's contacts after the change. */
@@ -178,13 +177,13 @@ export const putContacts = endpoint<[string, string[]], WireContact[]>({
     if (!d) throw notFound("Doc set")
     return d.assignees.map(wireContact)
   },
-  live: (docSetId, userIds) => http<WireContact[]>("PUT", `${LA}/document_sets/${encodeURIComponent(docSetId)}/contacts`, { body: { user_ids: userIds } }),
+  live: (docSetId, userIds) => http<WireContact[]>("PUT", ROUTES.docSetContacts(encodeURIComponent(docSetId)), { body: { user_ids: userIds } }),
 })
 
 /** 200 with an empty body. 422 when no task in the set has an open question. */
 export const postNudge = endpoint<[string, string], void>({
   mock: (_docSetId, taskId) => { unwrap(nudgeAssignees(taskId)) },
-  live: async (docSetId, taskId) => { await http<void>("POST", `${LA}/document_sets/${encodeURIComponent(docSetId)}/nudge`, { body: { task_id: taskId } }) },
+  live: async (docSetId, taskId) => { await http<void>("POST", ROUTES.docSetNudge(encodeURIComponent(docSetId)), { body: { task_id: taskId } }) },
 })
 
 // MOCKED: approve and decline are backend stubs (204, no effect) and `approval_requested` does not exist there.
@@ -205,7 +204,7 @@ export const postTaskDocuments = endpoint<[string, WireAttachedFile[]], { task_i
     // MOCKED upload: the dialog simulates the file transfer, so it has no public_id yet. Wire the real presigned
     // upload (see the doc vault uploader) and pass each file's public_id; until then live mode refuses the call.
     if (files.some(f => !f.public_id)) return Promise.reject(new ApiError("These files must finish uploading before they can be attached.", 422))
-    return http<{ task_id: string }>("POST", `${LA}/tasks/${encodeURIComponent(id)}/documents`, { body: { files } })
+    return http<{ task_id: string }>("POST", ROUTES.taskDocuments(encodeURIComponent(id)), { body: { files } })
   },
 })
 
@@ -218,12 +217,12 @@ export const getSession = (): { user: User; flags: FeatureFlags } => {
 }
 
 /**
- * "Email report when it's ready": PUT /__ROUTE__ with { export_download: { deliver_in_email: true } }
- * (legacy the export controller, not under /__ROUTE__). Mock: succeeds and sends nothing.
+ * "Email report when it's ready": PUT exportDownload with { export_download: { deliver_in_email: true } }
+ *. Mock: succeeds and sends nothing.
  */
 export const putExportDelivery = endpoint<[string], void>({
   mock: () => undefined,
-  live: async id => { await http<void>("PUT", `/__ROUTE__${encodeURIComponent(id)}`, { body: { export_download: { deliver_in_email: true } } }) },
+  live: async id => { await http<void>("PUT", ROUTES.exportDownload(encodeURIComponent(id)), { body: { export_download: { deliver_in_email: true } } }) },
 })
 
 // ─── CSV export ───────────────────────────────────────────────────────────────
@@ -253,7 +252,7 @@ export const postExport = endpoint<[PageView, WireListParams | null], ExportOutc
     return { kind: "file", fileName: exportFileName("doc_sets"), content: docSetsCsv(shaped, s.flags), rowCount: shaped.length }
   },
   live: async (view, params) => {
-    const path = view === "tasks" ? "tasks_reports" : "doc_sets_reports"
+    const route = view === "tasks" ? ROUTES.csvTasks : ROUTES.csvDocSets
     const body: Record<string, unknown> = { original_request_id: crypto.randomUUID() }
     if (params) {
       // The reports endpoint takes the filters and sort only: no paging, no include_invalid, no document_set_ids.
@@ -264,7 +263,7 @@ export const postExport = endpoint<[PageView, WireListParams | null], ExportOutc
         ...(Object.keys(filters).length ? { filters } : {}),
       })
     }
-    const res = await http<WireExportResponse>("POST", `${LA}/csv/${path}`, { body })
+    const res = await http<WireExportResponse>("POST", route, { body })
     return { kind: "queued", id: String(res.id) }
   },
 })

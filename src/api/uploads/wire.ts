@@ -1,6 +1,6 @@
 // Exact wire shapes for uploads. Source: the live API check. All keys are snake_case.
 
-/** GET /__ROUTE__?property_id&term */
+/** GET tenantSearch?property_id&term */
 export interface TenantSearchParamsWire { property_id: string | number; term: string }
 
 export interface VaultTenantWire {
@@ -64,7 +64,7 @@ export interface UploadGroupWire {
   files: UploadFilePayloadWire[]
 }
 
-/** POST /__ROUTE__ Response 200 `{}` (created documents are not returned). Errors: 400, 404, 422 `{ errors: string[] }`. */
+/** POST uploads. Response 200 `{}` (created documents are not returned). Errors: 400, 404, 422 `{ errors: string[] }`. */
 export interface CreateUploadsRequestWire {
   property_id: string | number
   /** deal_id and source are sent together or not at all. */
@@ -74,7 +74,7 @@ export interface CreateUploadsRequestWire {
 }
 export type CreateUploadsResponseWire = Record<string, never>
 
-/** POST /__ROUTE__ 1 to 5 files. */
+/** POST taskDocuments. 1 to 5 files. */
 export interface AttachTaskDocumentsRequestWire {
   files: { public_id: string; filename: string; document_type: string }[]
 }
@@ -83,7 +83,7 @@ export interface AttachTaskDocumentsResponseWire { task_id: string }
 
 /**
  * Create a task or a doc set from the prototype's create dialogs. There is no real route: tasks and doc sets are created
- * server side by POST /__ROUTE__ (batch_create_lease_abstraction_tasks). These shapes belong to the mock.
+ * server side by POST uploads . These shapes belong to the mock.
  */
 export interface CreateTaskRequestWire { document_set_id: string; document_type: string }
 export interface CreateTaskResponseWire { task_id: string }

@@ -1,10 +1,11 @@
 // Doc vault endpoints: one function per real route. Each is `endpoint({ mock, live })`.
 //   mock: reads the in-memory store (src/data/doc-vault.ts) and returns WIRE shapes, synchronously.
-//   live: http() to /__ROUTE__ with the wire types from ./wire.ts.
+//   live: http() to the routes in src/api/routes.ts with the wire types from ./wire.ts.
 // Hooks call these; pages never do. Rules the real API does not follow are noted `// MOCKED:`.
 
 import * as store from "@/data/doc-vault"
 import { ApiError, endpoint, http, isLive } from "../client"
+import { ROUTES } from "../routes"
 import type {
   AssetListQueryWire, AssetListWire, BuildingDocumentWire, DocumentUrlWire, MockDocExtrasWire, PortfolioCountsWire, TenantCountsWire,
   TenantDocumentGroupWire, TenantDocumentWire, VaultAssetWire,
@@ -13,7 +14,6 @@ import type {
 /** Mock stores notify on change so lists refetch after a mutation. Live mode has no store to follow. */
 export const mockSubscribe = isLive ? undefined : store.subscribe
 
-const BASE = "/__ROUTE__"
 /** A mock request that never settles: the loading scenario. The store notifying again refetches it. */
 const pending = <T,>() => new Promise<T>(() => {})
 const encodePath = (p: string) => p.split("/").map(encodeURIComponent).join("/") // public ids can contain slashes
@@ -55,7 +55,7 @@ const abstractsIn = (docs: readonly store.VaultDoc[]) =>
 
 // ─── Asset list ───────────────────────────────────────────────────────────────
 
-/** GET /__ROUTE__. Server side: keywords, sort, order, paging, property and park filters. */
+/** GET assetList. Server side: keywords, sort, order, paging, property and park filters. */
 export const getVaultAssets = endpoint<[AssetListQueryWire?], AssetListWire>({
   mock: (q = {}) => {
     const s = store.getSnapshot()
@@ -73,14 +73,14 @@ export const getVaultAssets = endpoint<[AssetListQueryWire?], AssetListWire>({
       current_page: q.page, num_pages: Math.max(1, Math.ceil(list.length / size)), total_count: list.length,
     }
   },
-  live: (q = {}) => http<AssetListWire>("GET", `${BASE}/__ROUTE__`, { query: { ...q } }),
+  live: (q = {}) => http<AssetListWire>("GET", ROUTES.assetList, { query: { ...q } }),
 })
 
 // ─── Counts ───────────────────────────────────────────────────────────────────
 
 export const getPortfolioCounts = endpoint<[], PortfolioCountsWire>({
   mock: () => ({ abstracts_count: abstractsIn(store.getSnapshot().docs) }),
-  live: () => http<PortfolioCountsWire>("GET", `${BASE}/__ROUTE__`),
+  live: () => http<PortfolioCountsWire>("GET", ROUTES.portfolioCounts),
 })
 
 export const getTenantCounts = endpoint<[{ property_id: string; tenant_id?: number }], TenantCountsWire>({
@@ -88,7 +88,7 @@ export const getTenantCounts = endpoint<[{ property_id: string; tenant_id?: numb
     const docs = store.selectAssetDocs(store.getSnapshot(), property_id).filter(d => d.scope === "tenant" && (tenant_id == null || d.tenantId === tenant_id))
     return { documents_count: docs.length, abstracts_count: abstractsIn(docs) }
   },
-  live: q => http<TenantCountsWire>("GET", `${BASE}/__ROUTE__`, { query: q }),
+  live: q => http<TenantCountsWire>("GET", ROUTES.tenantCounts, { query: q }),
 })
 
 // ─── Documents ────────────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ function scenario(propertyId: string, opts?: ProfileScenarioOpts) {
   if (load === "error") throw new ApiError(store.NOTIFICATIONS.profileError, 500)
 }
 
-/** GET /__ROUTE__ A bare array, one group per document set. Keyword search is server side on the real API. */
+/** GET tenantGroups. A bare array, one group per document set. Keyword search is server side on the real API. */
 export const getTenantDocumentGroups = endpoint<[{ property_id: string; keywords?: string }, ProfileScenarioOpts?], TenantDocumentGroupWire[]>({
   mock: ({ property_id, keywords = "" }, opts) => {
     const held = scenario(property_id, opts)
@@ -117,10 +117,10 @@ export const getTenantDocumentGroups = endpoint<[{ property_id: string; keywords
       .filter(g => !keywords.trim() || g.documents.length > 0)
       .map(groupToWire)
   },
-  live: q => http<TenantDocumentGroupWire[]>("GET", `${BASE}/__ROUTE__`, { query: q }),
+  live: q => http<TenantDocumentGroupWire[]>("GET", ROUTES.tenantGroups, { query: q }),
 })
 
-/** GET /__ROUTE__ A bare array. */
+/** GET buildingDocuments. A bare array. */
 export const getBuildingDocuments = endpoint<[{ property_id: string; keywords?: string }, ProfileScenarioOpts?], BuildingDocumentWire[]>({
   mock: ({ property_id, keywords = "" }, opts) => {
     const held = scenario(property_id, opts)
@@ -129,10 +129,10 @@ export const getBuildingDocuments = endpoint<[{ property_id: string; keywords?: 
     const matched = store.searchDocs(store.selectAssetDocs(s, property_id) as store.VaultDoc[], keywords)
     return store.sortDocs(matched.filter(d => d.scope === "building"), "uploaded", true).map(buildingDocToWire) // newest first
   },
-  live: q => http<BuildingDocumentWire[]>("GET", `${BASE}/__ROUTE__`, { query: q }),
+  live: q => http<BuildingDocumentWire[]>("GET", ROUTES.buildingDocuments, { query: q }),
 })
 
-/** DELETE /__ROUTE__?property_id. 204. Building documents only. */
+/** DELETE buildingDocument?property_id. 204. Building documents only. */
 export const deleteBuildingDocument = endpoint<[{ id: number; property_id: string }], void>({
   mock: ({ id, property_id }) => {
     const storeId = toStore.get(id)
@@ -141,23 +141,23 @@ export const deleteBuildingDocument = endpoint<[{ id: number; property_id: strin
     const res = store.deleteDocument(doc.id)
     if (!res.ok) throw new ApiError(res.error, 422)
   },
-  live: async ({ id, property_id }) => { await http<void>("DELETE", `${BASE}/__ROUTE__${id}`, { query: { property_id } }) },
+  live: async ({ id, property_id }) => { await http<void>("DELETE", ROUTES.buildingDocument(String(id)), { query: { property_id } }) },
 })
 
 // ─── View and download (keyed by public_id) ───────────────────────────────────
 
 const docByPublicId = (publicId: string) => store.getSnapshot().docs.find(d => d.publicId === publicId)
 
-/** GET /__ROUTE__ The signed url expires in 90 seconds, so fetch it when the viewer opens. */
+/** GET documentView. The signed url expires in 90 seconds, so fetch it when the viewer opens. */
 export const getDocumentViewUrl = endpoint<[string], DocumentUrlWire>({
   mock: publicId => {
     if (!docByPublicId(publicId)) throw new ApiError("Document not found", 404)
     return { url: `mock-view://${publicId}` } // MOCKED: no real files exist
   },
-  live: publicId => http<DocumentUrlWire>("GET", `${BASE}/__ROUTE__${encodePath(publicId)}`),
+  live: publicId => http<DocumentUrlWire>("GET", ROUTES.documentView(encodePath(publicId))),
 })
 
-/** GET /__ROUTE__ */
+/** GET documentDownload. */
 export const getDocumentDownloadUrl = endpoint<[string], DocumentUrlWire>({
   mock: publicId => {
     const d = docByPublicId(publicId)
@@ -166,5 +166,5 @@ export const getDocumentDownloadUrl = endpoint<[string], DocumentUrlWire>({
     if (!res.ok) throw new ApiError(res.error, 500)
     return { url: `mock-download://${publicId}` } // MOCKED: the hook builds a text file instead of following this url
   },
-  live: publicId => http<DocumentUrlWire>("GET", `${BASE}/__ROUTE__${encodePath(publicId)}/download`),
+  live: publicId => http<DocumentUrlWire>("GET", ROUTES.documentDownload(encodePath(publicId))),
 })

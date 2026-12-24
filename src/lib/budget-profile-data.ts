@@ -1,5 +1,5 @@
 // Mock budget detail for the budget profile, shaped after the frontend's typed client for the legacy
-// /__ROUTE__ budget endpoints (BudgetForm line items, BudgetCard metrics, ComparativeBudget, BudgetCalculation).
+// budget endpoints (BudgetForm line items, BudgetCard metrics, ComparativeBudget, BudgetCalculation).
 // Fields keep the API's names in camelCase. Values are derived deterministically from the budgets list row.
 import { type Budget } from "@/components/budgets-page"
 import { DEALS, type Deal } from "@/components/deals-page"

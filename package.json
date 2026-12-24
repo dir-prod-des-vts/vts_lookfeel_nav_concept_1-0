@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "lint:badges": "node scripts/check-badges.mjs",
     "lint:data-layer": "node scripts/check-data-layer.mjs",
+    "lint:routes": "node scripts/check-routes.mjs",
+    "lint:routes:live": "node scripts/check-routes.mjs --live",
     "lint": "node scripts/check-badges.mjs && oxlint",
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist"

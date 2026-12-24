@@ -230,7 +230,7 @@ export const toViewerDocs = (source: VaultDoc, docs: VaultDoc[]): ViewerDoc[] =>
 
 export interface ViewAbstractTarget {
   tenant: string
-  /** The abstract id of the most recently uploaded document that has one (GET /__ROUTE__). */
+  /** The abstract id of the most recently uploaded document that has one (GET abstractById). */
   abstractId: string
   /** The lease behind the tenant. MOCKED in live mode: there is no lease lookup by abstract id yet. */
   lease?: Lease

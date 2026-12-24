@@ -1,11 +1,11 @@
-// Doc vault wire types: the exact JSON the real /__ROUTE__ routes return and accept (snake_case, real id types,
+// Doc vault wire types: the exact JSON the real API routes return and accept (snake_case, real id types,
 // real pagination keys). Source of truth: the live API check.
 // Mock endpoints return these same shapes, so the adapters run unchanged in both modes.
 //
 // Fields marked "mock only" are not provided by the real API. They are optional, the adapters tolerate their
 // absence, and they disappear together with the in-memory store.
 
-// ─── Asset list: GET /__ROUTE__ ─────────────────────────
+// ─── Asset list: GET assetList ─────────────────────────
 
 export interface AssetPhotoWire { url?: string | null; medium?: { url?: string | null } | null }
 
@@ -54,9 +54,9 @@ export interface AssetListWire {
 
 // ─── Counts ───────────────────────────────────────────────────────────────────
 
-/** GET /__ROUTE__ */
+/** GET portfolioCounts */
 export interface PortfolioCountsWire { abstracts_count: number }
-/** GET /__ROUTE__?property_id&tenant_id */
+/** GET tenantCounts?property_id&tenant_id */
 export interface TenantCountsWire { documents_count: number; abstracts_count: number }
 
 // ─── Documents ────────────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ export interface TenantDocumentWire {
   mock_extras?: MockDocExtrasWire
 }
 
-/** GET /__ROUTE__?property_id&keywords. A bare array. */
+/** GET tenantGroups?property_id&keywords. A bare array. */
 export interface TenantDocumentGroupWire {
   /** The document set id, or "tenant-<tenantId>". Several groups can share one tenant_id. */
   id: string
@@ -96,7 +96,7 @@ export interface TenantDocumentGroupWire {
   documents: TenantDocumentWire[]
 }
 
-/** GET /__ROUTE__?property_id&keywords. A bare array. */
+/** GET buildingDocuments?property_id&keywords. A bare array. */
 export interface BuildingDocumentWire {
   id: number
   public_id: string | null
@@ -108,5 +108,5 @@ export interface BuildingDocumentWire {
 
 // ─── View and download ────────────────────────────────────────────────────────
 
-/** GET /__ROUTE__ and /download. The view url is signed and expires in 90 seconds. */
+/** GET documentView and documentDownload. The view url is signed and expires in 90 seconds. */
 export interface DocumentUrlWire { url: string }

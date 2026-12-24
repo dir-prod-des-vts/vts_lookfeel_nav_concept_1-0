@@ -1,7 +1,8 @@
 // One endpoint function per real route. The mock side reads and writes the in-memory stores and returns wire shapes;
-// the live side calls /__ROUTE__. Mock only helpers (progress, stages, sizes) are kept here so the hooks and the
+// the live side calls the API routes. Mock only helpers (progress, stages, sizes) are kept here so the hooks and the
 // components stay free of simulation code.
 import { ApiError, endpoint, http } from "../client"
+import { ROUTES } from "../routes"
 import {
   NOTIFICATIONS, searchTenantDirectory, submitUploads,
   type CapIqTenantResult, type UploadDraft, type UploadFile, type UploadScope, type VaultTenantResult,
@@ -61,13 +62,13 @@ const capIqToWire = (t: CapIqTenantResult): CapIqTenantWire => ({
   alternate_names: [...t.alternateNames], city: t.city, state: t.state, ultimate_parent_name: t.ultimateParentName, score: t.score, rank: t.rank,
 })
 
-/** GET /__ROUTE__ `excludeKeys` is MOCK only: the real search does not exclude. */
+/** GET tenantSearch. `excludeKeys` is MOCK only: the real search does not exclude. */
 export const searchTenants = endpoint({
   mock: (p: TenantSearchParamsWire, excludeKeys: string[] = []): TenantSearchResponseWire => {
     const r = searchTenantDirectory(p.term, excludeKeys)
     return { vault_tenants: r.vaultTenants.map(vaultToWire), cap_iq_tenants: r.capIqTenants.map(capIqToWire), allow_create: r.allowCreate }
   },
-  live: (p: TenantSearchParamsWire, _excludeKeys?: string[]) => http<TenantSearchResponseWire>("GET", "/__ROUTE__", { query: { property_id: p.property_id, term: p.term } }),
+  live: (p: TenantSearchParamsWire, _excludeKeys?: string[]) => http<TenantSearchResponseWire>("GET", ROUTES.tenantSearch, { query: { property_id: p.property_id, term: p.term } }),
 })
 
 // ─── File upload (browser to Cloudinary) ──────────────────────────────────────
@@ -125,7 +126,7 @@ function draftsFromWire(req: CreateUploadsRequestWire, sizes: Record<string, num
   })
 }
 
-/** POST /__ROUTE__ The real response is `{}`; the caller refetches the lists. */
+/** POST uploads. The real response is `{}`; the caller refetches the lists. */
 export const createUploads = endpoint({
   mock: async (req: CreateUploadsRequestWire, opts: SubmitOptions = {}): Promise<CreateUploadsResponseWire> => {
     await runMockStages(UPLOAD_CONFIG.vault.stages, opts.onStage)
@@ -136,7 +137,7 @@ export const createUploads = endpoint({
   },
   live: (req: CreateUploadsRequestWire, opts: SubmitOptions = {}) => {
     refuseSimulated(req.uploads.flatMap(u => u.files.map(f => f.public_id)))
-    return runLiveStages(UPLOAD_CONFIG.vault.stages, opts.onStage, () => http<CreateUploadsResponseWire>("POST", "/__ROUTE__", { body: req }))
+    return runLiveStages(UPLOAD_CONFIG.vault.stages, opts.onStage, () => http<CreateUploadsResponseWire>("POST", ROUTES.uploads, { body: req }))
   },
 })
 
@@ -154,13 +155,13 @@ export const createProfileUploads = endpoint({
   // MOCKED: the legacy documents tab route is assumed to be the vault uploads route; confirm with the backend team.
   live: (req: CreateUploadsRequestWire, opts: SubmitOptions & { abstractId: string }) => {
     refuseSimulated(req.uploads.flatMap(u => u.files.map(f => f.public_id)))
-    return runLiveStages(UPLOAD_CONFIG.abstraction.stages, opts.onStage, () => http<CreateUploadsResponseWire>("POST", "/__ROUTE__", { body: req }))
+    return runLiveStages(UPLOAD_CONFIG.abstraction.stages, opts.onStage, () => http<CreateUploadsResponseWire>("POST", ROUTES.uploads, { body: req }))
   },
 })
 
 // ─── Attach documents to a task (task drawer) ─────────────────────────────────
 
-/** POST /__ROUTE__ 201 `{ task_id }`. */
+/** POST taskDocuments. 201 `{ task_id }`. */
 export const attachTaskDocuments = endpoint({
   mock: async (taskId: string, req: AttachTaskDocumentsRequestWire, opts: SubmitOptions = {}): Promise<AttachTaskDocumentsResponseWire> => {
     await runMockStages(UPLOAD_CONFIG.abstraction.stages, opts.onStage)
@@ -169,7 +170,7 @@ export const attachTaskDocuments = endpoint({
   },
   live: (taskId: string, req: AttachTaskDocumentsRequestWire, opts: SubmitOptions = {}) => {
     refuseSimulated(req.files.map(f => f.public_id))
-    return runLiveStages(UPLOAD_CONFIG.abstraction.stages, opts.onStage, () => http<AttachTaskDocumentsResponseWire>("POST", `/__ROUTE__${encodeURIComponent(taskId)}/documents`, { body: req }))
+    return runLiveStages(UPLOAD_CONFIG.abstraction.stages, opts.onStage, () => http<AttachTaskDocumentsResponseWire>("POST", ROUTES.taskDocuments(encodeURIComponent(taskId)), { body: req }))
   },
 })
 

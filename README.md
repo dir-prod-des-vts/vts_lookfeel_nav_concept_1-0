@@ -18,7 +18,7 @@ npm run lint:data-layer
 
 ## Doc vault and Abstraction: handing off to Reimagined
 
-These pages read and write only through hooks in `src/api/`. Mock mode (default) serves the real wire shapes from in-memory stores. `VITE_API_MODE=live` calls `/__ROUTE__`.
+These pages read and write only through hooks in `src/api/`. Mock mode (default) serves the real wire shapes from in-memory stores. `VITE_API_MODE=live` calls the routes in `src/api/routes.ts`. Those are placeholders until an engineer fills them in (see the route key page in Confluence); `npm run lint:routes:live` fails while any placeholder is left.
 
 The handoff documentation lives in Confluence (space TSP), as three pages titled "Doc vault and Abstraction: data layer", "handoff gaps" and "API verification".
 

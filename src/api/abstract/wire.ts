@@ -1,4 +1,4 @@
-// Wire shapes for the Abstract page and the document viewer: exactly what the real /__ROUTE__ routes return
+// Wire shapes for the Abstract page and the document viewer: exactly what the real API routes return
 // (snake_case, real id types). Source: the live API check.
 //
 // Things that are NOT confirmed against a real response are marked UNKNOWN. Things only the mock sends are marked MOCK ONLY.
@@ -66,7 +66,7 @@ export interface WireTenantDocument {
   lease_document_date?: string | null
 }
 
-/** GET /__ROUTE__ 404 when all documents are invalidated, there are none, or no abstract exists. */
+/** GET abstractById. 404 when all documents are invalidated, there are none, or no abstract exists. */
 export interface WireAbstract {
   abstract_id: string
   version: number
@@ -95,7 +95,7 @@ export interface WireAbstract {
   ui_context?: { can_upload: boolean; flags: { silent_fields_toggle: boolean; out_of_scope_status: boolean } }
 }
 
-/** GET /__ROUTE__ and /download. Signed URL, expires in 90 seconds. 404 `{ error: 'Document not found' }`. */
+/** GET documentView and documentDownload. Signed URL, expires in 90 seconds. 404 `{ error: 'Document not found' }`. */
 export interface WireDocumentUrl { url: string }
 
 /** MOCK ONLY: the text of a document. UNKNOWN: the real API has no text endpoint, the viewer renders the PDF from the signed URL. */
@@ -106,7 +106,7 @@ export interface WireDocumentText {
 
 // ─── Exports ──────────────────────────────────────────────────────────────────
 
-/** POST /__ROUTE__ 200 with an empty body. The file arrives over a websocket (`url_to_pdf`, event `finished`). */
+/** POST pdfExport. 200 with an empty body. The file arrives over a websocket (`url_to_pdf`, event `finished`). */
 export interface WirePdfExportRequest { abstract_id: string; original_request_id: string; hide_silent_fields: boolean }
 
 /** One resolved cell. UNKNOWN: the exact accepted row keys beyond abstract-export-v2.ts. */
@@ -129,7 +129,7 @@ export interface WireExportClause {
 }
 
 /**
- * POST /__ROUTE__ (version 2). 200 `{ id }`, 422 `{ error }` over the caps
+ * POST excelExport (version 2). 200 `{ id }`, 422 `{ error }` over the caps
  * (10000 rows, 1000 field selections for v1). The file arrives later over the report channel.
  */
 export interface WireExcelExportRequest {

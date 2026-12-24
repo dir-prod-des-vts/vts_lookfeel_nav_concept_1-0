@@ -1,4 +1,4 @@
-// Wire shapes for Abstraction, exactly as /__ROUTE__ returns them (snake_case, real id types).
+// Wire shapes for Abstraction, exactly as the API returns them (snake_case, real id types).
 // Source: the live API check.
 // Anything marked "mock only" is an extension the real API does not send;
 // the adapters treat it as optional.
