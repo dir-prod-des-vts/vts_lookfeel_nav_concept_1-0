@@ -78,7 +78,7 @@ import { DocVaultPage } from "@/components/doc-vault-page"
 import { AbstractionPage } from "@/components/abstraction-page"
 import { DOCS_ONLY, DOCS_ONLY_PAGES } from "@/lib/docs-only"
 import { AbstractPage } from "@/components/abstract-page"
-import { leaseForTenant } from "@/lib/abstract-data"
+import { leaseForTenant, leaseForVaultTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
 import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, MoveInsOutsCard, TenantCoordinationCard, type PersonaNav } from "@/components/persona-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
@@ -1416,8 +1416,9 @@ export default function App() {
         city: selectedAbstract.asset,
         name: selectedAbstract.tenant,
         pageName: "Abstract",
-        address: `Suite ${selectedAbstract.suite} · ${selectedAbstract.floor} · ${selectedAbstract.sf.toLocaleString()} sf`,
+        address: `${selectedAbstract.asset} · Suite ${selectedAbstract.suite} · ${selectedAbstract.floor} · ${selectedAbstract.sf.toLocaleString()} sf`,
         image: <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-full overflow-hidden border border-border/30 shadow-sm"><TenantLogoImage name={selectedAbstract.tenant} /></div>,
+        badges: undefined,
         actions: undefined,
       }
       return (
@@ -1436,7 +1437,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={tenant => { const l = leaseForTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
+          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={tenant => { const l = leaseForVaultTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
         </div>
       )
     }
@@ -1840,6 +1841,7 @@ export default function App() {
           setSelectedDeal={setSelectedDeal}
           onSpacesNav={() => setSelectedSpace(null)}
           onLeasesNav={() => setSelectedLease(null)}
+          onAbstractNav={() => setSelectedAbstract(null)}
           onTenantsNav={() => setSelectedTenant(null)}
           onBudgetsNav={() => { setSelectedBudget(null); setAddingBudget(false); setEditingBudget(false) }}
           onRequirementsNav={() => { setAddingRequirement(false); setEditingRequirement(null) }}
@@ -1867,6 +1869,7 @@ interface AppShellProps {
   setSelectedDeal: (d: null) => void
   onSpacesNav: () => void
   onLeasesNav: () => void
+  onAbstractNav: () => void
   onTenantsNav: () => void
   onBudgetsNav: () => void
   onRequirementsNav: () => void
@@ -1879,7 +1882,7 @@ interface AppShellProps {
   renderPage: (page: string) => React.ReactNode
 }
 
-function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedAssetId, currentPage, setCurrentPage, setSelectedDeal, onSpacesNav, onLeasesNav, onTenantsNav, onBudgetsNav, onRequirementsNav, onMarketNav, hideNav, setAskVtsKey, isDark, toggleDark, renderPage }: AppShellProps) {
+function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedAssetId, currentPage, setCurrentPage, setSelectedDeal, onSpacesNav, onLeasesNav, onAbstractNav, onTenantsNav, onBudgetsNav, onRequirementsNav, onMarketNav, hideNav, setAskVtsKey, isDark, toggleDark, renderPage }: AppShellProps) {
   const { closeSideOver, closeSidePush, sidePushOpen } = useChatPattern()
   React.useEffect(() => {
     closeSideOver()
@@ -1899,6 +1902,7 @@ function AppShell({ navCollapsed, setNavCollapsed, selectedAssetId, setSelectedA
     setSelectedDeal(null)
     if (id === "spaces") onSpacesNav()
     if (id === "leases") onLeasesNav()
+    if (id === "doc-vault" || id === "abstraction") onAbstractNav()
     if (id === "tenants") onTenantsNav()
     if (id === "budgets") onBudgetsNav()
     if (id === "requirements") onRequirementsNav()

@@ -93,9 +93,12 @@ export const FieldGrid = React.forwardRef<HTMLDivElement, FieldGridProps>(functi
       {[...groups].map(([scope, list]) => (
         <div key={scope || "base"} className="flex flex-col">
           {scope && <Badge variant="neutral" className="mt-2 self-start">Applies to {scope}</Badge>}
-          <dl className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
-            {list.map(f => <FieldRow key={f.path} field={f} docs={docs} onOpen={onOpen} />)}
-          </dl>
+          {/* The last row's divider is clipped so it never doubles up with the card border. */}
+          <div className="overflow-hidden">
+            <dl className="-mb-px grid grid-cols-1 gap-x-8 lg:grid-cols-2">
+              {list.map(f => <FieldRow key={f.path} field={f} docs={docs} onOpen={onOpen} />)}
+            </dl>
+          </div>
         </div>
       ))}
     </div>

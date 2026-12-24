@@ -16,7 +16,7 @@ import { ErrorState } from "@/components/ui/error-state"
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Spinner } from "@/components/ui/spinner"
 import { DocumentViewer } from "@/components/document-viewer"
-import { leaseForTenant, type ViewerDoc } from "@/lib/abstract-data"
+import { leaseForVaultTenant, type ViewerDoc } from "@/lib/abstract-data"
 import {
   ALL_CATEGORIES, BUILDING_CATEGORY_OPTIONS, NOTIFICATIONS, SCOPE_LABEL, TENANT_CATEGORY_OPTIONS, SEARCH_DEBOUNCE_MS,
   categoryLabel, deleteDocument, docCountText, docFilename, docSpaces, formatDocDate, getSnapshot,
@@ -63,7 +63,7 @@ const Dash = () => <span className="text-sm text-muted-foreground">-</span>
 function AbstractCell({ docs, group, onView }: { docs: VaultDoc[]; group?: boolean; onView?: (tenant: string) => void }) {
   const tenant = docs[0]?.tenant
   if (!tenant || !docs.every(d => d.tenant === tenant)) return <Dash />
-  const hasAbstract = Boolean(mostRecentAbstractDoc(docs))
+  const hasAbstract = Boolean(mostRecentAbstractDoc(docs)) && Boolean(leaseForVaultTenant(tenant))
   if (!hasAbstract && !group) return <Dash />
   return <div onClick={e => e.stopPropagation()}><Button variant="outline" size="sm" disabled={!hasAbstract} onClick={() => onView?.(tenant)}><Eye />View abstract</Button></div>
 }
@@ -228,7 +228,7 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
   const [lastViewed, setLastViewed] = React.useState<VaultDoc | null>(null)
   React.useEffect(() => { if (viewing) setLastViewed(viewing) }, [viewing])
   const viewerSource = viewing ?? lastViewed
-  const viewerLease = viewerSource?.tenant ? leaseForTenant(viewerSource.tenant, assetTitles?.[viewerSource.assetId] ?? displayName) : undefined
+  const viewerLease = viewerSource?.tenant ? leaseForVaultTenant(viewerSource.tenant, assetTitles?.[viewerSource.assetId] ?? displayName) : undefined
   const viewerDocs = React.useMemo<ViewerDoc[]>(() => viewerSource
     ? viewerDocsFor(viewerSource, docs).map(d => ({ id: d.id, filename: docFilename(d), category: categoryLabel(d), status: d.status, uploaded: d.uploaded ?? "", scope: d.scope }))
     : [], [docs, viewerSource])

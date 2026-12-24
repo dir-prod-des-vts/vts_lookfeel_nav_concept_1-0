@@ -224,7 +224,7 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
         {readOnly && <p className="text-sm text-muted-foreground">You have view-only access. Changes are turned off.</p>}
 
-        <Button variant="outline" className="self-center" disabled={!hasAbstract} onClick={() => onViewAbstract(lease)}>
+        <Button variant="outline" className="self-center" disabled={!hasAbstract || !lease} onClick={() => onViewAbstract(lease)}>
           <Eye />View full lease abstract
         </Button>
 

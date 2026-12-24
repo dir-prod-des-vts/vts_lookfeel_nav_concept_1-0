@@ -24,7 +24,6 @@ import {
   type Citation, type CriticalDate, type LeaseAbstract, type ViewerDoc,
 } from "@/lib/abstract-data"
 import { abstractStatusTag, documentTypeLabel, DOCUMENT_TYPE_LABEL, uploadSuccessMessage, type MutationResult, type UploadedFileInput, getSnapshot, resolveDocStatus, type FeatureFlags, parseAbstractTab, selectCurrentUser, selectProfile, simulateFailure, subscribe, TODAY, type AbstractTab } from "@/data/abstraction"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { CircleCheck, Download, Ellipsis, Eye, FileText, Search, Upload } from "lucide-react"
 
 // Abstract page, modeled on the VTS app's document vault abstract profile. Four tabs: the abstract
@@ -87,7 +86,7 @@ function DocumentsTab({ docs, flags, canUpload, assetName, tenantName, onOpen, o
         <Accordion multiple value={openValue} onValueChange={v => { if (!q) setManualOpen(v as string[]) }}>
           {categories.map(cat => (
             <AccordionItem key={cat} value={cat}>
-              <AccordionTrigger className="text-sm font-semibold">{cat}<span className="ml-auto mr-2 text-sm font-normal text-muted-foreground">{filtered.filter(d => d.category === cat).length}</span></AccordionTrigger>
+              <AccordionTrigger className="text-sm font-semibold"><span className="flex-1 text-left">{cat}</span><span className="mr-2 text-sm font-normal tabular-nums text-muted-foreground">{filtered.filter(d => d.category === cat).length}</span></AccordionTrigger>
               <AccordionContent>
                 <ItemGroup>
                   {filtered.filter(d => d.category === cat).map((d, i, arr) => (
@@ -201,33 +200,21 @@ const TAB_LABEL: Record<AbstractTab, string> = { summary: "Abstract", documents:
 const TAB_ORDER: AbstractTab[] = ["summary", "documents", "timeline", "critical_dates"]
 const LOAD_DELAY_MS = 450
 
-const RENTABLE_AREA_PATH = "overview.leased_premise.total_rentable_area"
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join("")
 
-function AbstractHeader({ abstract, logoUrl }: { abstract: LeaseAbstract; logoUrl: string | null }) {
+/** The page header already names the tenant, suite and size, so this strip carries only what is specific to the abstract: its review status and last edit. */
+function AbstractHeader({ abstract }: { abstract: LeaseAbstract }) {
   const tag = abstractStatusTag(abstract.docs.map(d => ({ status: d.status ?? null })))
-  const sizeField = abstract.categories.flatMap(c => c.sections.flatMap(s => s.fields)).find(f => f.path === RENTABLE_AREA_PATH)
-  const sizeText = sizeField && !sizeField.silent && sizeField.value ? String(sizeField.value) : null
   return (
-    <header className="flex items-start gap-3 pb-4">
-      <Avatar size="lg" className="rounded-lg after:rounded-lg">
-        {logoUrl && <AvatarImage src={logoUrl} alt={abstract.tenant} className="rounded-lg" />}
-        <AvatarFallback className="rounded-lg">{initials(abstract.tenant)}</AvatarFallback>
-      </Avatar>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="line-clamp-2 min-w-0 break-words text-lg font-semibold text-foreground" title={abstract.tenant}>{abstract.tenant}</h1>
-          <Tooltip>
-            <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
-              <Badge variant={tag.tone === "success" ? "success" : "neutral"}>{tag.label}</Badge>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{tag.tooltip}</TooltipContent>
-          </Tooltip>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {abstract.asset}{sizeText && ` · ${sizeText}`} · Modified {fmtDate(abstract.modified)}
-        </p>
-      </div>
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-4">
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
+          <Badge variant={tag.tone === "success" ? "success" : "neutral"}>{tag.label}</Badge>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64">{tag.tooltip}</TooltipContent>
+      </Tooltip>
+      <p className="text-sm text-muted-foreground">
+        Modified {fmtDate(abstract.modified)}
+      </p>
     </header>
   )
 }
@@ -310,7 +297,7 @@ export const AbstractPage = React.forwardRef<HTMLDivElement, AbstractPageProps>(
         )}
         {phase === "ready" && (
           <>
-            <AbstractHeader abstract={abstract} logoUrl={profile?.tenant.logoUrl ?? null} />
+            <AbstractHeader abstract={abstract} />
             <Tabs value={tab} onValueChange={v => changeTab(parseAbstractTab(String(v)))} className="w-full">
               <TabsList variant="line" className="mb-4 max-w-full justify-start overflow-x-auto">
                 {TAB_ORDER.map(t => <TabsTrigger key={t} value={t}>{TAB_LABEL[t]}</TabsTrigger>)}

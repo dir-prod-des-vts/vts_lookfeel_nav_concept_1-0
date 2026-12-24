@@ -110,6 +110,20 @@ export function leaseForTenant(tenant: string, asset?: string): Lease | undefine
   return (asset ? matches.find(l => l.asset === asset) : undefined) ?? matches[0]
 }
 
+/** Doc vault tenant names that differ from the lease's tenant name but are the same company. */
+const VAULT_TENANT_ALIAS: Record<string, string> = {
+  "Amazon MGM Studios": "Amazon.com Inc.",
+  "Northgate Capital Management Partners International Holdings Group LLC": "Northgate Advisors",
+}
+const stripLegal = (n: string) => n.toLowerCase().replace(/[,.]/g, "").replace(/\s+(inc|llp|lp|llc|group)$/i, "").trim()
+
+/** The lease behind a Doc vault tenant. Unlike leaseForTenant it never guesses from the first word, so a tenant with no lease returns undefined. */
+export function leaseForVaultTenant(tenant: string, asset?: string): Lease | undefined {
+  const target = stripLegal(VAULT_TENANT_ALIAS[tenant] ?? tenant)
+  const matches = LEASES.filter(l => stripLegal(l.tenant) === target)
+  return (asset ? matches.find(l => l.asset === asset) : undefined) ?? matches[0]
+}
+
 const AMENDMENT_MONTHS = 18
 const ABSTRACTED_CATEGORIES = ["Master lease", "Amendment"]
 

@@ -260,11 +260,8 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
   // The page unmounts as the abstract opens, before its effects run, so the open task is dropped from the URL here.
   // Otherwise returning from the abstract would reopen the drawer.
   const viewAbstract = (lease: Lease) => { setTaskId(null); setViewer(null); writePageState({ taskId: null, filters }); onViewAbstract?.(lease) }
-  // The drawer's abstract button works from the task's abstract, which a doc set can have without a lease.
-  const openAbstract = (lease: Lease | undefined) => {
-    if (lease) viewAbstract(lease)
-    else toast("This prototype has no lease page for this doc set's abstract.") // MOCKED: no lease to open
-  }
+  // A doc set can have an abstract without a lease; its button is disabled then, so there is nothing to open.
+  const openAbstract = (lease: Lease | undefined) => { if (lease) viewAbstract(lease) }
   const viewerLease = leaseFor(viewer?.leaseId ?? null)
   // Only the task's own files, with the status legacy gives them: verified once the task is complete.
   const viewTaskFile = (detail: TaskDetail, docId: string) => {
@@ -299,7 +296,7 @@ export function AbstractionPage({ className, assetName, allowedAssets, onViewAbs
     { id: "actions", header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, cell: ({ row }) => {
       const lease = leaseFor(row.original.leaseId)
       return (
-        <Button variant="outline" size="sm" disabled={!row.original.abstractId} onClick={e => { e.stopPropagation(); openAbstract(lease) }}><Eye />View abstract</Button>
+        <Button variant="outline" size="sm" disabled={!row.original.abstractId || !lease} onClick={e => { e.stopPropagation(); openAbstract(lease) }}><Eye />View abstract</Button>
       )
     } },
   // eslint-disable-next-line react-hooks/exhaustive-deps
