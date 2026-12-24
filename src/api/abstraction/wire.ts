@@ -1,5 +1,6 @@
 // Wire shapes for Abstraction, exactly as /__ROUTE__ returns them (snake_case, real id types).
-// Sources: the live API check and the legacy serializers in
+// Source: the live API check.
+// Anything marked "mock only" is an extension the real API does not send;
 // the adapters treat it as optional.
 
 /** Ids are strings for tasks and doc sets, numbers for tenants, properties and users. Adapters turn them into strings. */

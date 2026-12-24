@@ -1,1 +1,0 @@
-import{C as e,p as t}from"./button-DWv2K0a0.js";import{t as n}from"./Separator-Bl_9t2J8.js";var r=e();function i({className:e,orientation:i=`horizontal`,...a}){return(0,r.jsx)(n,{"data-slot":`separator`,orientation:i,className:t(`shrink-0 bg-border data-horizontal:h-px data-horizontal:w-full data-vertical:w-px data-vertical:self-stretch`,e),...a})}export{i as t};

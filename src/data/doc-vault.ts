@@ -1,6 +1,6 @@
 // Doc vault mock data layer: typed entities, legacy enums and label maps, seed records, an in-memory
 // store and the pure helpers the page and the verification agents share.
-// Source of truth for shapes and rules: the handoff docs (DOC-D-*, DOC-S-*, DOC-F-*).
+// Source of truth for shapes and rules: the legacy Doc vault behavior (DOC-D-*, DOC-S-*, DOC-F-*).
 // Every record, name, size and date here is MOCK data. Nothing is real market or tenant data.
 // No React, no UI components. The store works with React.useSyncExternalStore(subscribe, getSnapshot).
 

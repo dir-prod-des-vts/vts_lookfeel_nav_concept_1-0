@@ -1,5 +1,5 @@
 // Wire shapes for the Abstract page and the document viewer: exactly what the real /__ROUTE__ routes return
-// (snake_case, real id types). Sources: the live API check and the
+// (snake_case, real id types). Source: the live API check.
 //
 // Things that are NOT confirmed against a real response are marked UNKNOWN. Things only the mock sends are marked MOCK ONLY.
 // The mock endpoint in mock.ts builds these same shapes, so one adapter (adapters.ts) serves both modes.

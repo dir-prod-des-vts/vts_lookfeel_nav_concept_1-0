@@ -1,4 +1,4 @@
-// Exact wire shapes for uploads. Sources: the live API check and the legacy controllers
+// Exact wire shapes for uploads. Source: the live API check. All keys are snake_case.
 
 /** GET /__ROUTE__?property_id&term */
 export interface TenantSearchParamsWire { property_id: string | number; term: string }

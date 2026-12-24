@@ -1,0 +1,1 @@
+import{C as e,p as t}from"./button-BsVOanwz.js";import{t as n}from"./loader-circle-CgaPe2vM.js";import{i as r,r as i}from"./vts-provider-Zv4-hR7l.js";var a=e(),o=i(`spinner`,{loading:`Loading`});function s({className:e,...i}){return(0,a.jsx)(n,{"data-slot":`spinner`,role:`status`,"aria-label":r(o)(`loading`),className:t(`size-4 animate-spin`,e),...i})}export{s as t};

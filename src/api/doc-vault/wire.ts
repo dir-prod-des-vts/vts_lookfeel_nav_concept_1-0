@@ -1,4 +1,5 @@
 // Doc vault wire types: the exact JSON the real /__ROUTE__ routes return and accept (snake_case, real id types,
+// real pagination keys). Source of truth: the live API check.
 // Mock endpoints return these same shapes, so the adapters run unchanged in both modes.
 //
 // Fields marked "mock only" are not provided by the real API. They are optional, the adapters tolerate their

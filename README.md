@@ -22,7 +22,6 @@ These pages read and write only through hooks in `src/api/`. Mock mode (default)
 
 The handoff documentation lives in Confluence (space TSP), as three pages titled "Doc vault and Abstraction: data layer", "handoff gaps" and "API verification".
 
-- `the handoff docs`: per page parity notes and checklists.
 
 Host app hook points (all in `src/api/`): `client.ts` (`http`, `ApiError`), `session.tsx` (`SessionProvider`), `uploads/file-uploader.ts` (`configureFileUploader`), `capabilities.ts` (fields hidden in live until the backend ships them).
 
