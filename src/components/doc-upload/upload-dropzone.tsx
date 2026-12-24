@@ -7,7 +7,8 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle }
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { UPLOAD_LIMITS, formatBytes, type UploadFile } from "@/data/doc-vault"
+import { useUploadConfig } from "@/api/uploads"
+import { formatBytes, type UploadFile } from "@/data/doc-vault"
 
 export interface UploadDropzoneProps extends Omit<React.ComponentProps<"div">, "onDrop"> {
   files: UploadFile[]
@@ -22,6 +23,7 @@ export interface UploadDropzoneProps extends Omit<React.ComponentProps<"div">, "
 export const UploadDropzone = React.forwardRef<HTMLDivElement, UploadDropzoneProps>(function UploadDropzone(
   { files, categories, onAdd, onCategory, onRemove, onRemoveAll, className, ...props }, ref,
 ) {
+  const { vault: limits } = useUploadConfig()
   const inputRef = React.useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = React.useState(false)
   const items = categories.map(c => ({ label: c, value: c }))
@@ -41,7 +43,7 @@ export const UploadDropzone = React.forwardRef<HTMLDivElement, UploadDropzonePro
           <EmptyHeader>
             <EmptyMedia variant="icon"><Upload /></EmptyMedia>
             <EmptyTitle>Drag and drop documents here, or</EmptyTitle>
-            <EmptyDescription>PDF · Max {UPLOAD_LIMITS.maxFileMb} MB · Up to {UPLOAD_LIMITS.maxFiles} files</EmptyDescription>
+            <EmptyDescription>PDF · Max {limits.maxFileMb} MB · Up to {limits.maxFiles} files</EmptyDescription>
           </EmptyHeader>
           <EmptyContent><Button variant="outline" onClick={() => inputRef.current?.click()}>Browse files</Button></EmptyContent>
         </Empty>
@@ -75,7 +77,7 @@ export const UploadDropzone = React.forwardRef<HTMLDivElement, UploadDropzonePro
             )
           })}
           <div className="flex items-center justify-between">
-            {files.length < UPLOAD_LIMITS.maxFiles
+            {files.length < limits.maxFiles
               ? <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()}><Plus />Upload more files</Button>
               : <span />}
             {files.length >= 2 && <Button variant="ghost" size="sm" onClick={onRemoveAll}>Remove all files</Button>}

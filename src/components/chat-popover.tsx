@@ -4,8 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Sparkle, ArrowUp, X, Maximize2 } from "lucide-react"
 import { SUGGESTED } from "@/components/ask-vts"
-import { useChatPattern } from "@/contexts/chat-pattern"
-import type { ChatCommand } from "@/contexts/chat-pattern"
+import { pageAnswer, useChatPattern, type ChatCommand } from "@/contexts/chat-pattern"
 
 interface Message {
   id: string
@@ -74,8 +73,10 @@ export function ChatPopoverContent({ initialMessage, suggestions, commandSuggest
     const userMsg: Message = { id: "u0", role: "user", content: initialMessage }
     const thinkId = "t0"
     setMessages([userMsg, { id: thinkId, role: "assistant", content: "Thinking…" }])
-    setTimeout(() => {
-      setMessages([userMsg, { id: "r0", role: "assistant", content: generateQuickResponse(initialMessage) }])
+    const answered = pageAnswer(pageContext, initialMessage)
+    setTimeout(async () => {
+      const fromPage = await answered
+      setMessages([userMsg, { id: "r0", role: "assistant", content: fromPage ?? generateQuickResponse(initialMessage) }])
       setSuggestionsVisible(true)
       setTimeout(() => inputRef.current?.focus(), 50)
     }, 900)
@@ -86,6 +87,7 @@ export function ChatPopoverContent({ initialMessage, suggestions, commandSuggest
   }, [messages.length])
 
   const sendCommand = (cs: ChatCommand) => {
+    if (cs.ask) { sendText(cs.ask); return }
     setSuggestionsVisible(false)
     const id = `u${Date.now()}`
     const thinkId = `t${Date.now()}`
@@ -111,12 +113,14 @@ export function ChatPopoverContent({ initialMessage, suggestions, commandSuggest
       { id, role: "user", content: text },
       { id: thinkId, role: "assistant", content: "Thinking…" }
     ])
-    setTimeout(() => {
+    const answered = pageAnswer(pageContext, text)
+    setTimeout(async () => {
+      const fromPage = await answered
       setMessages(prev => {
         const filtered = prev.filter(m => m.id !== thinkId)
         return [...filtered, {
           id: `r${Date.now()}`, role: "assistant",
-          content: "I'm analyzing your request in context of this deal. In production, this draws from live deal data, agent outputs, and portfolio intelligence.",
+          content: fromPage ?? "I'm analyzing your request in context of this deal. In production, this draws from live deal data, agent outputs, and portfolio intelligence.",
         }]
       })
     }, 1000)

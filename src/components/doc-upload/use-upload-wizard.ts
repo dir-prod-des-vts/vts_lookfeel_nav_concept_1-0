@@ -1,12 +1,13 @@
 import * as React from "react"
 import { toast } from "sonner"
 import {
-  BUILDING_CATEGORY_OPTIONS, NOTIFICATIONS, TENANT_CATEGORY_OPTIONS, UPLOAD_LIMITS, UPLOAD_STAGES,
-  canReviewUpload, draftSubmittable, submitUploads, takeFiles, uploadSuccessMessage, validateUploadFile,
-  type UploadDraft, type UploadFile, type UploadScope, type UploadTenant, type VaultDoc,
+  canReviewDrafts, checkVaultFiles, isDraftSubmittable, useFileUploader, useUploadConfig, useUploadDocuments,
+  type UploadDraftWithRefs, type UploadFileWithRef, type UploadResult, type UploadTenantModel,
+} from "@/api/uploads"
+import {
+  NOTIFICATIONS, type UploadScope,
 } from "@/data/doc-vault"
 import { DroppedFilesNotice } from "./dropped-files-notice"
-import { hasPdfHeader, runFileUpload } from "./mock-upload"
 
 export type UploadStep = "scope" | "upload" | "review"
 export const UPLOAD_STEPS: { id: UploadStep; label: string }[] = [
@@ -16,10 +17,10 @@ export const UPLOAD_STEPS: { id: UploadStep; label: string }[] = [
 const TOAST_MS = 8000
 let draftCounter = 0
 let fileCounter = 0
-const newDraft = (scope: UploadScope): UploadDraft => ({ id: `draft-${++draftCounter}`, scope, tenant: null, files: [], edit: false })
-const hasContent = (d: UploadDraft) => d.files.length > 0 || d.tenant != null
+const newDraft = (scope: UploadScope): UploadDraftWithRefs => ({ id: `draft-${++draftCounter}`, scope, tenant: null, files: [], edit: false })
+const hasContent = (d: UploadDraftWithRefs) => d.files.length > 0 || d.tenant != null
 
-export interface SubmitOutcome { created: VaultDoc[]; scope: UploadScope }
+export interface SubmitOutcome { result: UploadResult; scope: UploadScope }
 export interface UseUploadWizardOptions {
   assetId: string
   uploadedBy?: string
@@ -29,15 +30,18 @@ export interface UseUploadWizardOptions {
   onClose: () => void
 }
 
-/** State machine for the upload dialog: steps, drafts (one per tenant), mocked per-file uploads and submit. */
+/** State machine for the upload dialog: steps, drafts (one per tenant), per-file uploads and submit. Data comes from src/api/uploads. */
 export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: UseUploadWizardOptions) {
   const [step, setStep] = React.useState<UploadStep>("scope")
   const [scope, setScopeState] = React.useState<UploadScope | null>(null)
-  const [drafts, setDrafts] = React.useState<UploadDraft[]>([])
+  const [drafts, setDrafts] = React.useState<UploadDraftWithRefs[]>([])
   const [activeId, setActiveId] = React.useState<string | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
-  const [stageIndex, setStageIndex] = React.useState(0)
-  const [stagePercent, setStagePercent] = React.useState(0)
+  const config = useUploadConfig()
+  const uploader = useFileUploader()
+  const uploadDocuments = useUploadDocuments()
+  const { stageIndex, stagePercent } = uploadDocuments
+  const limits = config.vault
   const [submitError, setSubmitError] = React.useState<string | null>(null)
 
   const session = React.useRef(0)
@@ -46,24 +50,26 @@ export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: U
   draftsRef.current = drafts
 
   const active = drafts.find(d => d.id === activeId) ?? null
-  const categories = scope === "building_documents" ? BUILDING_CATEGORY_OPTIONS : TENANT_CATEGORY_OPTIONS
-  const committed = drafts.filter(d => d.id !== activeId && !d.edit && draftSubmittable(d))
+  const categoryOptions = React.useMemo(() => (scope ? config.categoriesFor(scope) : config.categoriesFor("tenant_documents")), [config, scope])
+  // The wizard works in display labels; the key conversion for the wire happens in the upload hook.
+  const categories = React.useMemo(() => categoryOptions.map(o => o.label), [categoryOptions])
+  const committed = drafts.filter(d => d.id !== activeId && !d.edit && isDraftSubmittable(d))
   const activeHasFiles = (active?.files.length ?? 0) > 0
   const tenantCount = committed.length + (activeHasFiles ? 1 : 0)
-  const atTenantLimit = scope === "tenant_documents" && committed.length >= UPLOAD_LIMITS.maxTenants
-  const canAddTenant = scope === "tenant_documents" && !!active && draftSubmittable(active) && committed.length + 1 < UPLOAD_LIMITS.maxTenants
-  const reviewable = !!activeId && canReviewUpload(drafts, activeId)
-  const summaryDrafts = drafts.filter(d => !d.edit && draftSubmittable(d))
+  const atTenantLimit = scope === "tenant_documents" && committed.length >= limits.maxTenants
+  const canAddTenant = scope === "tenant_documents" && !!active && isDraftSubmittable(active) && committed.length + 1 < limits.maxTenants
+  const reviewable = !!activeId && canReviewDrafts(drafts, activeId)
+  const summaryDrafts = drafts.filter(d => !d.edit && isDraftSubmittable(d))
 
   const reset = React.useCallback(() => {
     session.current += 1
     removed.current.clear()
     setStep("scope"); setScopeState(null); setDrafts([]); setActiveId(null)
-    setSubmitting(false); setStageIndex(0); setStagePercent(0); setSubmitError(null)
+    setSubmitting(false); setSubmitError(null)
   }, [])
 
-  const patchDraft = (id: string, fn: (d: UploadDraft) => UploadDraft) => setDrafts(prev => prev.map(d => (d.id === id ? fn(d) : d)))
-  const patchFile = (draftId: string, fileId: string, patch: Partial<UploadFile>) =>
+  const patchDraft = (id: string, fn: (d: UploadDraftWithRefs) => UploadDraftWithRefs) => setDrafts(prev => prev.map(d => (d.id === id ? fn(d) : d)))
+  const patchFile = (draftId: string, fileId: string, patch: Partial<UploadFileWithRef>) =>
     patchDraft(draftId, d => ({ ...d, files: d.files.map(f => (f.id === fileId ? { ...f, ...patch } : f)) }))
 
   const chooseScope = (next: UploadScope) => {
@@ -76,14 +82,14 @@ export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: U
   const goToScope = () => setStep("scope")
   const goToUpload = () => setStep("upload")
 
-  const startUpload = (draftId: string, file: UploadFile) => {
+  const startUpload = (draftId: string, file: UploadFileWithRef, source: File) => {
     const token = session.current
     const alive = () => session.current === token && !removed.current.has(file.id)
-    void runFileUpload(file.name, {
+    void uploader.upload({ id: file.id, name: file.name, file: source }, {
       alive,
       onUploading: percent => patchFile(draftId, file.id, { status: "uploading", progress: percent, error: undefined }),
       onPending: () => patchFile(draftId, file.id, { status: "pending", progress: 0, error: undefined }),
-      onSuccess: () => patchFile(draftId, file.id, { status: "success", progress: 100, error: undefined }),
+      onSuccess: ref => patchFile(draftId, file.id, { status: "success", progress: 100, error: undefined, cloudinary: ref }),
       onFailed: () => {
         patchDraft(draftId, d => ({ ...d, files: d.files.filter(f => f.id !== file.id) }))
         toast.error(NOTIFICATIONS.retryFailure, { description: file.name, duration: TOAST_MS, position: "top-center" })
@@ -97,27 +103,18 @@ export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: U
     const token = session.current
     const existing = draftsRef.current.find(d => d.id === target)?.files.length ?? 0
     // Legacy order: validate every selected file first (type, size, header), then slice the valid ones to the free slots.
-    const checked = await Promise.all(list.map(async f => {
-      const mime = f.type.toLowerCase()
-      if (mime !== "application/pdf") return { file: f, error: `${f.name} is not a supported file type.` }
-      const headerValid = await hasPdfHeader(f)
-      return { file: f, error: validateUploadFile({ name: f.name, size: f.size, type: mime, headerValid }) }
-    }))
+    const checked = await checkVaultFiles(list, existing)
     if (session.current !== token) return
-    const valid: File[] = []
-    for (const c of checked) {
-      if (c.error) toast.error(c.error, { duration: TOAST_MS, position: "top-center" })
-      else valid.push(c.file)
-    }
-    const { accepted, overflow } = takeFiles(existing, valid)
+    for (const message of checked.errors) toast.error(message, { duration: TOAST_MS, position: "top-center" })
+    const { accepted, overflow } = checked
     if (overflow.length) toast.error(React.createElement(DroppedFilesNotice, { names: overflow.map(f => f.name) }), { duration: TOAST_MS, position: "top-center" })
-    const good: UploadFile[] = []
+    const good: { draft: UploadFileWithRef; source: File }[] = []
     for (const file of accepted) {
-      good.push({ id: `file-${++fileCounter}`, name: file.name, size: file.size, category: categories[0] ?? null, status: "pending", progress: 0 })
+      good.push({ source: file, draft: { id: `file-${++fileCounter}`, name: file.name, size: file.size, category: categories[0] ?? null, status: "pending", progress: 0 } })
     }
     if (good.length === 0) return
-    patchDraft(target, d => ({ ...d, files: [...d.files, ...good] }))
-    good.forEach(f => startUpload(target, f))
+    patchDraft(target, d => ({ ...d, files: [...d.files, ...good.map(g => g.draft)] }))
+    good.forEach(g => startUpload(target, g.draft, g.source))
   }
 
   const setCategory = (fileId: string, category: string) => { if (activeId) patchFile(activeId, fileId, { category }) }
@@ -132,7 +129,7 @@ export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: U
     d?.files.forEach(f => removed.current.add(f.id))
     patchDraft(activeId, x => ({ ...x, files: [] }))
   }
-  const selectTenant = (tenant: UploadTenant) => { if (activeId) patchDraft(activeId, d => ({ ...d, tenant })) }
+  const selectTenant = (tenant: UploadTenantModel) => { if (activeId) patchDraft(activeId, d => ({ ...d, tenant })) }
   /** Chip X: clears the tenant and its files. */
   const clearTenant = () => { removeAllFiles(); if (activeId) patchDraft(activeId, d => ({ ...d, tenant: null, files: [] })) }
 
@@ -160,7 +157,7 @@ export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: U
   /** Back from review: legacy reopens an upload for edit only for building scope; tenant scope keeps every tenant in Added tenants with an empty active upload. */
   const backFromReview = () => {
     if (!scope) return
-    const subs = draftsRef.current.filter(d => draftSubmittable(d))
+    const subs = draftsRef.current.filter(d => isDraftSubmittable(d))
     if (scope === "building_documents") {
       const last = subs[subs.length - 1]
       if (last) { setDrafts(prev => prev.map(d => (d.id === last.id ? { ...d, edit: true } : d))); setActiveId(last.id) }
@@ -178,22 +175,14 @@ export function useUploadWizard({ assetId, uploadedBy, onSubmitted, onClose }: U
     const alive = () => session.current === token
     const snapshot = draftsRef.current
     setSubmitting(true); setSubmitError(null)
-    const wait = (ms: number) => new Promise<void>(r => { window.setTimeout(r, ms) })
-    for (let i = 0; i < UPLOAD_STAGES.length - 1; i++) {
-      if (alive()) { setStageIndex(i); setStagePercent(UPLOAD_STAGES[i].percent) }
-      await wait(UPLOAD_STAGES[i].ms)
-    }
-    const last = UPLOAD_STAGES.length - 1
-    if (alive()) { setStageIndex(last); setStagePercent(UPLOAD_STAGES[last].percent) }
-    // Mock: a file whose name contains "submit-error" makes the final submit fail, so the failure alert can be exercised.
-    const forcedFailure = snapshot.some(d => d.files.some(f => /submit-error/i.test(f.name)))
-    const result = forcedFailure ? { ok: false as const, error: NOTIFICATIONS.uploadError } : submitUploads(assetId, snapshot, uploadedBy)
+    const result = await uploadDocuments.mutate({ propertyId: assetId, drafts: snapshot, uploadedBy })
     if (!result.ok) {
-      if (alive()) { setSubmitting(false); setSubmitError(result.error) } else toast.error(result.error, { duration: TOAST_MS, position: "top-center" })
+      const message = result.error.message
+      if (alive()) { setSubmitting(false); setSubmitError(message) } else toast.error(message, { duration: TOAST_MS, position: "top-center" })
       return
     }
-    if (result.value.summary.length > 0) toast(uploadSuccessMessage(result.value.summary))
-    onSubmitted?.({ created: result.value.created, scope })
+    if (result.value.message) toast(result.value.message)
+    onSubmitted?.({ result: result.value, scope })
     if (!alive()) return
     reset()
     onClose()

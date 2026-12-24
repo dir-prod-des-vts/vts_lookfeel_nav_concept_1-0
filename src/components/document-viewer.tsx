@@ -18,25 +18,52 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import type { Lease } from "@/components/leases-page"
+import { isAbstracted } from "@/lib/abstract-data"
+import { isLive } from "@/api/client"
+import { CAPABILITIES } from "@/api/capabilities"
 import {
-  allFields, buildAbstract, docPages, fmtDate, isAbstracted,
-  type AbstractField, type Citation, type ViewerDoc,
-} from "@/lib/abstract-data"
+  allFields, formatIsoDate, saveExportFile, useAbstract, useAskChat, useDocumentSearch, useDownloadDocument, useViewerDocument, sameCitation,
+  type AbstractDocument, type AbstractField, type AbstractRef, type AbstractView, type Citation, type DocumentStatus, type ViewerDocRef, type ViewerPage,
+} from "@/api/abstract"
+import { useMinDelay, waitAtLeast } from "@/components/abstract/use-min-delay"
 import { FieldHistory, FieldHistoryToggle } from "@/components/document-viewer/field-history"
-import { downloadDocument } from "@/components/document-viewer/download"
-import { findDocumentMatches, fieldDisplayValue, findFieldMatches, HighlightedText, matchCitation, ViewerSearchResults, type PdfMatch } from "@/components/document-viewer/viewer-search"
+import { fieldDisplayValue, findFieldMatches, HighlightedText, matchCitation, ViewerSearchResults, type PdfMatch } from "@/components/document-viewer/viewer-search"
 import { ArrowUp, AudioLines, Eye, Mic, Plus, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, RotateCw, ZoomIn, ZoomOut, Download, FileText, PanelRightClose, Search, Sparkle, X } from "lucide-react"
 
 // Document viewer, modeled on the VTS app's document viewer modal: a navigation panel on the left
 // (the abstract for abstracted documents, text search for the rest), the document in the middle and
 // the AI chat on the right. The chat is scoped to the open document.
 
+/** A document the viewer can open. Built from an abstract document or from a doc vault row. */
+export interface ViewerDocInput {
+  id: string
+  filename: string
+  /** Label such as "Master lease" (a slug is accepted too). */
+  category: string
+  status?: DocumentStatus | null
+  /** ISO date the file was uploaded. */
+  uploaded?: string | null
+  scope?: "tenant" | "building"
+  /** Needed to view and download in live mode. */
+  publicId?: string | null
+  /** A document that carries the id of its abstract shows that abstract next to it. */
+  abstractId?: string | null
+}
+
+/** The viewer's document for an abstract document. */
+export const abstractDocToViewerDoc = (d: AbstractDocument): ViewerDocInput => ({
+  id: d.id, filename: d.filename, category: d.category, status: d.status, uploaded: d.uploadedAt, scope: d.scope, publicId: d.publicId, abstractId: d.abstractId,
+})
+
 export interface DocumentViewerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  lease?: Lease // building documents belong to no lease
+  /** Lookup key for the abstract in mock mode, and the tenant and asset names. Building documents belong to no lease. */
+  lease?: Lease
+  /** The abstract of the documents when none of them carries an `abstractId`. Live mode loads the abstract by this id. */
+  abstractId?: string | null
   assetName?: string
-  docs: ViewerDoc[]
+  docs: ViewerDocInput[]
   initialDocId?: string
   initialCitation?: Citation
   onViewAbstract?: (lease: Lease) => void
@@ -48,9 +75,6 @@ export interface DocumentViewerProps {
   silentFieldsToggleEnabled?: boolean
 }
 
-// A document can carry the id of its abstract. When any document in the list carries one, that id decides whether an abstract is shown.
-type AbstractRef = { abstractId?: string | null }
-
 interface ActiveMatch { docId: string; page: number; para: string; occurrence: number }
 const activeMatchDomId = (docId: string) => `viewer-${docId}-active-match`
 const paraDomId = (docId: string, para: string) => `viewer-${docId}-${para}`
@@ -59,73 +83,44 @@ const paraDomId = (docId: string, para: string) => `viewer-${docId}-${para}`
 
 interface ChatMessage { id: string; role: "user" | "assistant"; content: string; cites?: Citation[] }
 
-const STOPWORDS = new Set(["the", "does", "what", "when", "are", "any", "how", "much", "for", "this", "that", "there", "with", "and", "our", "lease", "tenant", "have", "has", "and", "from", "about", "tell", "give"])
-// Compare words by their first five letters, so "expire" finds "expiration" and "options" finds "option".
 // Document categories read as sentence case in copy, except acronyms like SNDA.
 const catLabel = (c: string) => (c === c.toUpperCase() ? c : c.toLowerCase())
-
-const tokens = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2 && !STOPWORDS.has(w)).map(w => w.slice(0, 5))
-
-function answerQuestion(q: string, ctx: { lease?: Lease; doc: ViewerDoc; abstracted: boolean; fields: AbstractField[]; pages: ReturnType<typeof docPages> }): ChatMessage {
-  const { lease, doc, abstracted, fields, pages } = ctx
-  const id = `r${Date.now()}`
-  const qt = tokens(q)
-  if (/summar|overview|key terms/i.test(q)) {
-    if (abstracted) {
-      const pick = ["overview.leased_premise.suite", "overview.dates.commencement", "overview.dates.expiration", "economics.base_rent.psf", "rights.renewal"]
-        .map(p => fields.find(f => f.path === p)).filter((f): f is AbstractField => Boolean(f))
-      return { id, role: "assistant", content: `Here is the short version for **${lease?.tenant ?? "this tenant"}**:\n${pick.map(f => `**${f.label}:** ${f.value}`).join("\n")}`, cites: pick.flatMap(f => (f.citation ? [f.citation] : [])).slice(0, 3) }
-    }
-    const body = pages[0]?.paragraphs.find(p => p.id === "body")?.text ?? pages[0]?.paragraphs[0]?.text ?? ""
-    return { id, role: "assistant", content: `This ${catLabel(doc.category)} is stored but not abstracted. In short: ${body}`, cites: [{ category: doc.category, page: 1, para: "body" }] }
-  }
-  if (abstracted) {
-    const scored = fields
-      .filter(f => !f.silent)
-      .map(f => ({ f, score: tokens(f.label).filter(w => qt.includes(w)).length * 2 + tokens(f.value).filter(w => qt.includes(w)).length }))
-      .filter(x => x.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-    if (scored.length) {
-      return { id, role: "assistant", content: scored.map(x => `**${x.f.label}:** ${x.f.value}${x.f.history && x.f.history.length > 1 ? ` This value changed in the amendment. It was ${x.f.history[0].value}.` : ""}`).join("\n"), cites: scored.flatMap(x => (x.f.citation ? [x.f.citation] : [])) }
-    }
-    return { id, role: "assistant", content: "I could not find that in the abstract for this lease. Try asking about rent, term, options, termination or assignment." }
-  }
-  const hit = pages.flatMap(p => p.paragraphs.map(par => ({ p: p.page, par, score: tokens(par.text).filter(w => qt.includes(w)).length })))
-    .filter(x => x.score > 0).sort((a, b) => b.score - a.score)[0]
-  if (hit) return { id, role: "assistant", content: `From this document: ${hit.par.text}`, cites: [{ category: doc.category, page: hit.p, para: hit.par.id }] }
-  return { id, role: "assistant", content: "I could not find that in this document. This one is not abstracted, so I can only read its text." }
-}
+/** How long the Thinking message shows in mock mode. */
+const CHAT_THINK_MS = 800
+const CHAT_FAILED_COPY = "I could not answer that right now. Try again in a moment."
 
 function renderBold(line: string) {
   return line.split(/\*\*(.+?)\*\*/g).map((p, j) => (j % 2 === 1 ? <strong key={j}>{p}</strong> : p))
 }
 
-function ChatPanel({ lease, doc, abstracted, fields, pages, onCite, onCollapse }: {
-  lease?: Lease; doc: ViewerDoc; abstracted: boolean; fields: AbstractField[]; pages: ReturnType<typeof docPages>
+function ChatPanel({ abstractRef, docRef, category, abstracted, onCite, onCollapse }: {
+  abstractRef: AbstractRef; docRef: ViewerDocRef; category: string; abstracted: boolean
   onCite: (c: Citation) => void; onCollapse: () => void
 }) {
+  const ask = useAskChat(abstractRef, docRef, abstracted)
   const [messages, setMessages] = React.useState<ChatMessage[]>([])
   const [input, setInput] = React.useState("")
   const bottomRef = React.useRef<HTMLDivElement>(null)
 
   // The chat follows the open document, so a new document starts a fresh conversation.
-  React.useEffect(() => { setMessages([]); setInput("") }, [doc.id])
+  React.useEffect(() => { setMessages([]); setInput("") }, [docRef.id])
   React.useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }) }, [messages.length])
 
   const suggestions = abstracted
     ? ["Summarize the key terms", "When does the lease expire?", "What is the base rent?", "Are there any options or rights?"]
     : ["Summarize this document", "What does this document confirm?"]
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const t = text.trim()
     if (!t) return
     const thinkId = `t${Date.now()}`
     setMessages(prev => [...prev, { id: `u${Date.now()}`, role: "user", content: t }, { id: thinkId, role: "assistant", content: "Thinking…" }])
     setInput("")
-    setTimeout(() => {
-      setMessages(prev => [...prev.filter(m => m.id !== thinkId), answerQuestion(t, { lease, doc, abstracted, fields, pages })])
-    }, 800)
+    const [res] = await Promise.all([ask.mutate(t), waitAtLeast(CHAT_THINK_MS)])
+    const answer: ChatMessage = res.ok
+      ? { id: `r${Date.now()}`, role: "assistant", content: res.value.content, cites: res.value.citations }
+      : { id: `r${Date.now()}`, role: "assistant", content: CHAT_FAILED_COPY }
+    setMessages(prev => [...prev.filter(m => m.id !== thinkId), answer])
   }
 
   return (
@@ -142,7 +137,7 @@ function ChatPanel({ lease, doc, abstracted, fields, pages, onCite, onCollapse }
 
       {messages.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 pb-4">
-          <p className="text-center text-lg font-semibold text-foreground">Ask about {catLabel(doc.category)}</p>
+          <p className="text-center text-lg font-semibold text-foreground">Ask about {catLabel(category)}</p>
           <div className="flex w-full flex-col gap-2">
             {suggestions.map(sg => (
               <Button key={sg} variant="outline" className="h-auto w-full justify-start border-primary px-3 py-2 text-left text-xs leading-snug whitespace-normal text-primary hover:bg-primary/10" onClick={() => send(sg)}>
@@ -220,24 +215,25 @@ function ChatPanel({ lease, doc, abstracted, fields, pages, onCite, onCollapse }
 
 // ─── Navigation panel ─────────────────────────────────────────────────────────
 
-function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCitation, onCite, onOpenMatch, onViewAbstract, onClearCitation, onQueryChange, silentToggle = true }: {
+function NavPanel({ lease, docId, view, searchDocs, abstracted, status, loading, error, activeCitation, sameSource, onCite, onOpenMatch, onViewAbstract, onClearCitation, onQueryChange, silentToggle = true }: {
   silentToggle?: boolean
-  lease?: Lease; doc: ViewerDoc; docs: ViewerDoc[]; assetName?: string; abstracted: boolean; loading: boolean
-  activeCitation: Citation | null; onCite: (c: Citation) => void; onOpenMatch: (m: PdfMatch) => void; onViewAbstract?: (lease: Lease) => void; onClearCitation: () => void; onQueryChange?: (q: string) => void
+  lease?: Lease; docId: string; view: AbstractView | undefined; searchDocs: ViewerDocRef[]; abstracted: boolean; status?: DocumentStatus | null; loading: boolean; error: boolean
+  activeCitation: Citation | null; sameSource: (a: Citation, b: Citation) => boolean
+  onCite: (c: Citation) => void; onOpenMatch: (m: PdfMatch) => void; onViewAbstract?: (lease: Lease) => void; onClearCitation: () => void; onQueryChange?: (q: string) => void
 }) {
-  const abstract = React.useMemo(() => (lease ? buildAbstract(lease) : null), [lease])
+  const abstract = view ?? null
   const [search, setSearch] = React.useState("")
   const [hideSilent, setHideSilent] = React.useState(false)
   const [openCats, setOpenCats] = React.useState<string[]>(["overview"])
   const [openHistory, setOpenHistory] = React.useState<string[]>([])
   const [closedSections, setClosedSections] = React.useState<string[]>([])
   const inputRef = React.useRef<HTMLInputElement>(null)
-  React.useEffect(() => { setOpenHistory([]) }, [doc.id])
+  React.useEffect(() => { setOpenHistory([]) }, [docId])
   const q = search.trim().toLowerCase()
   // The document pane marks the searched text, so it needs to know the query.
   React.useEffect(() => { onQueryChange?.(search.trim()) }, [search, onQueryChange])
 
-  const isActive = (f: AbstractField) => Boolean(f.citation && activeCitation && f.citation.category === activeCitation.category && f.citation.para === activeCitation.para && f.citation.page === activeCitation.page)
+  const isActive = (f: AbstractField) => Boolean(f.citation && activeCitation && sameSource(f.citation, activeCitation))
 
   // A highlighted field opens its category and scrolls into view.
   React.useEffect(() => {
@@ -251,11 +247,11 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCitation, abstract])
 
-  const label = "Search fields and documents"
+  const label = CAPABILITIES.documentTextSearch ? "Search fields and documents" : "Search fields"
   const searchBox = (
     <InputGroup>
       <InputGroupAddon><Search /></InputGroupAddon>
-      <InputGroupInput ref={inputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search fields and documents..." aria-label={label} />
+      <InputGroupInput ref={inputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={`${label}...`} aria-label={label} />
       {search && (
         <InputGroupAddon align="inline-end">
           <InputGroupButton size="icon-xs" aria-label="Clear search" onClick={() => { setSearch(""); inputRef.current?.focus() }}><X /></InputGroupButton>
@@ -264,14 +260,20 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
     </InputGroup>
   )
 
-  const pdfMatches = React.useMemo(() => findDocumentMatches(q, docs, lease, assetName), [q, docs, lease, assetName])
+  const search$ = useDocumentSearch(searchDocs, q)
+  // Keep the previous matches on screen while a new query is in flight, so the empty state does not flash per keystroke.
+  const lastMatches = React.useRef<typeof search$.data>(undefined)
+  if (search$.data) lastMatches.current = search$.data
+  if (!q) lastMatches.current = undefined
+  const pdfMatches = search$.data ?? lastMatches.current ?? []
+  const searching = !!q && search$.isLoading && !lastMatches.current
   const fieldMatches = React.useMemo(() => (abstracted && abstract ? findFieldMatches(q, allFields(abstract), hideSilent) : []), [q, abstracted, abstract, hideSilent])
   const viewAbstractFooter = onViewAbstract && lease ? (
     <div className="shrink-0 border-t border-border p-3">
       <Button variant="outline" className="w-full" onClick={() => { onClearCitation(); onViewAbstract(lease) }}><Eye />View full lease abstract</Button>
     </div>
   ) : null
-  const results = q ? (
+  const results = q && searching ? <p className="mt-3 text-sm text-muted-foreground">Searching...</p> : q ? (
     <ViewerSearchResults
       query={search.trim()}
       fieldMatches={[]}
@@ -288,7 +290,7 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
       <div className="flex h-full min-h-0 flex-col">
         <div className="shrink-0 border-b border-border p-3">{searchBox}</div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3">
-          {results ?? (doc.status === "processing" ? <p className="mt-3 text-sm text-muted-foreground">{processingText}</p> : null)}
+          {results ?? (status === "processing" ? <p className="mt-3 text-sm text-muted-foreground">{processingText}</p> : null)}
         </div>
         {viewAbstractFooter}
       </div>
@@ -321,10 +323,10 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
           <AccordionContent>
             <div className="flex flex-col gap-3">
               {c.sections.map(s => {
-                const sectionKey = `${c.key}:${s.key}`
+                const sectionKey = `${c.key}:${s.key}${s.instance ? `.${s.instance}` : ""}`
                 const sectionOpen = q ? true : !closedSections.includes(sectionKey)
                 return (
-                  <Collapsible key={s.key} open={sectionOpen} onOpenChange={() => { if (!q) toggleSection(sectionKey) }} className="flex flex-col gap-1">
+                  <Collapsible key={sectionKey} open={sectionOpen} onOpenChange={() => { if (!q) toggleSection(sectionKey) }} className="flex flex-col gap-1">
                     <CollapsibleTrigger render={<Button variant="ghost" size="xs" className="w-full justify-between px-2.5 text-xs font-semibold text-foreground" />}>
                       <HighlightedText text={s.label} query={q ? search : ""} />
                       <ChevronDown data-icon="inline-end" className={cn(sectionOpen && "rotate-180")} />
@@ -334,7 +336,7 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
                         {s.fields.map(f => {
                           const active = isActive(f)
                           const citable = Boolean(f.citation) && !f.silent
-                          const hasHistory = Boolean(f.history && f.history.length > 1)
+                          const hasHistory = f.history.length > 1
                           const historyOpen = openHistory.includes(f.path)
                           const hl = q ? search : ""
                           const content = (
@@ -356,7 +358,7 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
                                 )}
                                 {hasHistory && <FieldHistoryToggle field={f} expanded={historyOpen} onToggle={() => toggleHistory(f.path)} className="mt-1.5 shrink-0" />}
                               </div>
-                              {hasHistory && historyOpen && <FieldHistory field={f} docs={docs} onCite={onCite} />}
+                              {hasHistory && historyOpen && <FieldHistory field={f} docs={abstract?.documents} onCite={onCite} />}
                             </div>
                           )
                         })}
@@ -385,6 +387,8 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground" aria-live="polite"><Spinner />Loading abstract</div>
+        ) : error ? (
+          <ErrorState description="Unable to load abstract data." />
         ) : (
           <>
             {tree}
@@ -402,6 +406,10 @@ function NavPanel({ lease, doc, docs, assetName, abstracted, loading, activeCita
 const MIN_ZOOM = 60
 const MAX_ZOOM = 200
 const ZOOM_STEP = 20
+/** How long the abstract and a document show their loading state in mock mode. */
+const ABSTRACT_LOAD_MS = 400
+const DOC_LOAD_MS = 250
+const DOWNLOAD_FAILED_COPY = "Unable to download the document. Please try again."
 // Static class lookups so the zoom and rotation stay on theme classes (no inline styles).
 const ZOOM_WIDTH: Record<number, string> = { 60: "max-w-[29rem]", 80: "max-w-[38rem]", 100: "max-w-3xl", 120: "max-w-[58rem]", 140: "max-w-[67rem]", 160: "max-w-[77rem]", 180: "max-w-[86rem]", 200: "max-w-[96rem]" }
 const ZOOM_TEXT: Record<number, string> = { 60: "text-xs", 80: "text-xs", 100: "text-sm", 120: "text-base", 140: "text-lg", 160: "text-lg", 180: "text-xl", 200: "text-xl" }
@@ -411,12 +419,12 @@ const pageDomId = (docId: string, page: number) => `viewer-${docId}-page-${page}
 // Citation navigation: the active field, and a step through the several places it is cited.
 interface CitationSources { label: string; citations: Citation[]; index: number }
 
-const sameCitation = (a: Citation, b: Citation) => a.category === b.category && a.page === b.page && a.para === b.para
-
-function PaneControls({ zoom, onZoom, onRotate, currentPage, numPages, onPage, sources, onSource, onFocusSource }: {
+function PaneControls({ zoom, onZoom, onRotate, currentPage, numPages, onPage, sources, onSource, onFocusSource, sourcesOnly = false }: {
   zoom: number; onZoom: (delta: number) => void; onRotate: (delta: number) => void
   currentPage: number; numPages: number; onPage: (page: number) => void
   sources: CitationSources | null; onSource: (delta: number) => void; onFocusSource: () => void
+  /** The PDF frame has its own zoom, rotation and paging, so only the source stepper shows. */
+  sourcesOnly?: boolean
 }) {
   const single = !sources || sources.citations.length <= 1
   return (
@@ -433,7 +441,7 @@ function PaneControls({ zoom, onZoom, onRotate, currentPage, numPages, onPage, s
           </>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      {!sourcesOnly && <div className="flex items-center gap-2">
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon-sm" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => onZoom(-ZOOM_STEP)}><ZoomOut /></Button>
           <span className="min-w-12 text-center text-sm text-foreground">{zoom}%</span>
@@ -450,13 +458,13 @@ function PaneControls({ zoom, onZoom, onRotate, currentPage, numPages, onPage, s
           <span className="min-w-20 text-center text-sm text-foreground">{currentPage} / {numPages} {numPages === 1 ? "page" : "pages"}</span>
           <Button variant="ghost" size="icon-sm" aria-label="Next page" disabled={!numPages || currentPage >= numPages} onClick={() => onPage(currentPage + 1)}><ChevronRight /></Button>
         </div>
-      </div>
+      </div>}
     </header>
   )
 }
 
-function DocumentPane({ doc, pages, highlight, fieldsByPara, loading, query, activeMatch, sources, onSource, onFocusSource }: {
-  doc: ViewerDoc; pages: ReturnType<typeof docPages>; highlight: Citation | null; fieldsByPara: Map<string, AbstractField[]>; loading: boolean
+function DocumentPane({ doc, pages, url, highlight, fieldsByPara, loading, query, activeMatch, sources, onSource, onFocusSource }: {
+  doc: ViewerDocInput; pages: ViewerPage[]; url: string | null; highlight: Citation | null; fieldsByPara: Map<string, AbstractField[]>; loading: boolean
   query: string; activeMatch: ActiveMatch | null
   sources: CitationSources | null; onSource: (delta: number) => void; onFocusSource: () => void
 }) {
@@ -492,6 +500,16 @@ function DocumentPane({ doc, pages, highlight, fieldsByPara, loading, query, act
       <div className="flex min-h-0 flex-1 items-center justify-center gap-2 bg-muted/40 text-sm text-muted-foreground" aria-live="polite"><Spinner />Loading document</div>
     )
   }
+  // Without paragraph text (live mode) the file itself is shown by the browser's PDF viewer, opened on the cited page.
+  if (!CAPABILITIES.citationParagraphs && url) {
+    const frameUrl = highlight && highlight.boxes.length > 0 ? `${url}#page=${highlight.page}` : url
+    return (
+      <>
+        <PaneControls zoom={zoom} onZoom={() => undefined} onRotate={() => undefined} currentPage={1} numPages={0} onPage={() => undefined} sources={sources} onSource={onSource} onFocusSource={onFocusSource} sourcesOnly />
+        <iframe key={frameUrl} src={frameUrl} title={doc.filename} className="min-h-0 w-full flex-1 border-0 bg-muted/40" />
+      </>
+    )
+  }
   if (pages.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center bg-muted/40 p-4">
@@ -507,7 +525,7 @@ function DocumentPane({ doc, pages, highlight, fieldsByPara, loading, query, act
           <section key={p.page} id={pageDomId(doc.id, p.page)} data-page={p.page} aria-label={`Page ${p.page}`} className={cn("mx-auto w-full shrink-0 rounded-lg border border-border bg-card p-8 shadow-sm transition-transform", ZOOM_WIDTH[zoom], ZOOM_TEXT[zoom], ROTATE_CLASS[rotation])}>
             <div className="flex flex-col gap-4">
               {p.paragraphs.map(par => {
-                const active = highlight?.category === doc.category && highlight.page === p.page && highlight.para === par.id
+                const active = Boolean(highlight?.paragraphId) && highlight?.page === p.page && highlight?.paragraphId === par.id
                 const cited = fieldsByPara.get(`${p.page}:${par.id}`)
                 const activeOcc = activeMatch && activeMatch.docId === doc.id && activeMatch.page === p.page && activeMatch.para === par.id ? activeMatch.occurrence : undefined
                 return (
@@ -534,14 +552,12 @@ type NarrowPane = "fields" | "document" | "chat"
 
 // ─── Viewer ───────────────────────────────────────────────────────────────────
 
-export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, initialDocId, initialCitation, onViewAbstract, tenantName, chatEnabled = true, silentFieldsToggleEnabled = true }: DocumentViewerProps) {
+export function DocumentViewer({ open, onOpenChange, lease, abstractId: abstractIdProp, assetName, docs, initialDocId, initialCitation, onViewAbstract, tenantName, chatEnabled = true, silentFieldsToggleEnabled = true }: DocumentViewerProps) {
   const [activeId, setActiveId] = React.useState(initialDocId ?? docs[0]?.id)
   const [highlight, setHighlight] = React.useState<Citation | null>(initialCitation ?? null)
   const [chatOpen, setChatOpen] = React.useState(true)
   // Below lg the three panes cannot sit side by side, so one is shown at a time.
   const [narrowPane, setNarrowPane] = React.useState<NarrowPane>("document")
-  const [abstractLoading, setAbstractLoading] = React.useState(true)
-  const [docLoading, setDocLoading] = React.useState(true)
   // The search text, and the occurrence a result opened, are marked in the document.
   const [docQuery, setDocQuery] = React.useState("")
   const [activeMatch, setActiveMatch] = React.useState<ActiveMatch | null>(null)
@@ -560,26 +576,52 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
 
   const doc = docs.find(d => d.id === activeId) ?? docs[0]
   const docKey = doc?.id
-
-  // Mock loading: the abstract loads once per open, each document loads when it is shown.
-  React.useEffect(() => {
-    if (!open) return
-    setAbstractLoading(true)
-    const t = setTimeout(() => setAbstractLoading(false), 400)
-    return () => clearTimeout(t)
-  }, [open, lease])
-  React.useEffect(() => {
-    if (!open) return
-    setDocLoading(true)
-    const t = setTimeout(() => setDocLoading(false), 250)
-    return () => clearTimeout(t)
-  }, [open, docKey])
-  // Legacy: the abstract shows whenever the document has an abstract id, whatever its status. Without ids, fall back to category and verified status.
-  const abstractId = doc ? (doc as ViewerDoc & AbstractRef).abstractId : undefined
-  const abstracted = doc && lease ? (abstractId !== undefined ? Boolean(abstractId) : isAbstracted(doc) && doc.status === "expert_verified") : false
   const titleName = tenantName ?? lease?.tenant
-  const pages = React.useMemo(() => (doc ? docPages(doc, lease, assetName) : []), [doc, lease, assetName])
-  const fields = React.useMemo(() => (lease ? allFields(buildAbstract(lease)) : []), [lease])
+
+  // The abstract: found by the lease in mock mode, by the abstract id in live mode. A document can carry the id of its abstract.
+  const abstractId = doc?.abstractId ?? docs.find(d => d.abstractId)?.abstractId ?? abstractIdProp ?? null
+  const hasAbstractSource = Boolean(lease) || (isLive && Boolean(abstractId))
+  const abstractRef = React.useMemo<AbstractRef>(() => ({ abstractId, leaseId: lease?.id ?? null, tenantName: lease?.tenant ?? null, assetName: lease?.asset ?? assetName ?? null }), [abstractId, lease?.id, lease?.tenant, lease?.asset, assetName])
+  const abstractQuery = useAbstract(open && hasAbstractSource ? abstractRef : null)
+  const view = abstractQuery.data
+  const abstractWaiting = useMinDelay(ABSTRACT_LOAD_MS, `abstract:${lease?.id ?? abstractId ?? ""}`, open)
+  const abstractLoading = abstractWaiting || (hasAbstractSource && abstractQuery.isLoading)
+
+  // Legacy: the abstract shows whenever the document has an abstract id, whatever its status. Without ids, fall back to category and verified status.
+  const docAbstractId = doc?.abstractId
+  const abstracted = doc && hasAbstractSource ? (docAbstractId !== undefined ? Boolean(docAbstractId) : isAbstracted(doc) && doc.status === "expert_verified") : false
+  const fields = React.useMemo(() => (view ? allFields(view) : []), [view])
+
+  // What the data layer needs to find a document. The lease is only a lookup key for the mock text.
+  const refFor = React.useCallback((d: ViewerDocInput): ViewerDocRef => ({
+    id: d.id, filename: d.filename, category: d.category, publicId: d.publicId ?? null, scope: d.scope, abstractId: d.abstractId ?? abstractId,
+    leaseId: lease?.id ?? null, tenantName: lease ? lease.tenant : null, assetName: assetName ?? null,
+  }), [lease, assetName, abstractId])
+  const docRef = React.useMemo(() => (doc ? refFor(doc) : null), [doc, refFor])
+  const searchDocs = React.useMemo(() => docs.map(refFor), [docs, refFor])
+
+  // The document: paragraph text in mock mode, the file URL in live mode. Each document loads when it is shown.
+  const docQ = useViewerDocument(open ? docRef : null)
+  const docWaiting = useMinDelay(DOC_LOAD_MS, `doc:${docKey ?? ""}`, open)
+  const docLoading = docWaiting || docQ.isLoading
+  const pages = React.useMemo(() => (CAPABILITIES.citationParagraphs ? docQ.data?.pages ?? [] : []), [docQ.data])
+
+  // A citation names its document by the abstract's id. The viewer's own id, the file reference or the category finds it in the list.
+  const viewerDocFor = React.useCallback((c: Citation): ViewerDocInput | undefined => {
+    if (!c.documentId) return undefined
+    const own = docs.find(d => d.id === c.documentId)
+    if (own) return own
+    const source = view?.documents.find(d => d.id === c.documentId)
+    if (!source) return undefined
+    return docs.find(d => d.publicId && d.publicId === source.publicId) ?? docs.find(d => d.category === source.category)
+  }, [docs, view])
+  const sameSource = React.useCallback((a: Citation, b: Citation) => {
+    const da = viewerDocFor(a)?.id ?? a.documentId
+    const db = viewerDocFor(b)?.id ?? b.documentId
+    if (da !== db) return false
+    if (a.paragraphId || b.paragraphId) return a.paragraphId === b.paragraphId && a.page === b.page
+    return sameCitation({ ...a, documentId: da ?? null }, { ...b, documentId: db ?? null })
+  }, [viewerDocFor])
 
   // Which abstract fields were read from each paragraph of the open document.
   const fieldsByPara = React.useMemo(() => {
@@ -587,39 +629,39 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
     if (!doc || !abstracted) return m
     for (const f of fields) {
       const c = f.citation
-      if (c && c.category === doc.category) {
-        const k = `${c.page}:${c.para}`
+      if (c?.paragraphId && viewerDocFor(c)?.id === doc.id) {
+        const k = `${c.page}:${c.paragraphId}`
         m.set(k, [...(m.get(k) ?? []), f])
       }
     }
     return m
-  }, [doc, abstracted, fields])
+  }, [doc, abstracted, fields, viewerDocFor])
 
   const goTo = React.useCallback((c: Citation) => {
-    const target = docs.find(d => d.category === c.category) ?? doc
+    const target = viewerDocFor(c) ?? doc
     if (target) setActiveId(target.id)
     setHighlight(c)
     setActiveMatch(null)
     setNarrowPane("document")
-  }, [docs, doc])
+  }, [viewerDocFor, doc])
 
   // The active field is the one whose citation (or an earlier version's) is open. All its distinct citations are its sources.
   const sources = React.useMemo<CitationSources | null>(() => {
     if (!highlight || !abstracted || activeMatch) return null
-    const f = fields.find(x => x.citation && sameCitation(x.citation, highlight))
-      ?? fields.find(x => x.history?.some(h => sameCitation(h.citation, highlight)))
+    const f = fields.find(x => x.citation && sameSource(x.citation, highlight))
+      ?? fields.find(x => x.history.some(h => h.citation && sameSource(h.citation, highlight)))
     if (!f || !f.citation) return null
     const citations: Citation[] = []
-    for (const c of [f.citation, ...(f.history ?? []).map(h => h.citation)]) if (!citations.some(x => sameCitation(x, c))) citations.push(c)
-    const index = citations.findIndex(c => sameCitation(c, highlight))
+    for (const c of [f.citation, ...f.history.map(h => h.citation)]) if (c && !citations.some(x => sameSource(x, c))) citations.push(c)
+    const index = citations.findIndex(c => sameSource(c, highlight))
     return { label: f.label, citations, index: Math.max(0, index) }
-  }, [highlight, abstracted, activeMatch, fields])
+  }, [highlight, abstracted, activeMatch, fields, sameSource])
   const stepSource = (delta: number) => {
     if (!sources) return
     const n = sources.citations.length
     goTo(sources.citations[(sources.index + delta + n) % n])
   }
-  const focusSource = () => { if (doc && highlight) document.getElementById(paraDomId(doc.id, highlight.para))?.scrollIntoView({ behavior: "smooth", block: "center" }) }
+  const focusSource = () => { if (doc && highlight?.paragraphId) document.getElementById(paraDomId(doc.id, highlight.paragraphId))?.scrollIntoView({ behavior: "smooth", block: "center" }) }
 
   // A search match names its own document, which can share a category with another one.
   const openMatch = React.useCallback((m: PdfMatch) => {
@@ -629,16 +671,20 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
     setNarrowPane("document")
   }, [])
 
-  const download = () => {
-    if (!doc) return
-    const name = downloadDocument(doc, lease, assetName)
-    toast(`Downloaded ${name}`)
+  const downloader = useDownloadDocument()
+  const download = async () => {
+    if (!doc || !docRef) return
+    const res = await downloader.mutate(docRef)
+    if (!res.ok) { toast.error(DOWNLOAD_FAILED_COPY); return }
+    saveExportFile(res.value)
+    toast(`Downloaded ${res.value.fileName}`)
   }
 
   // Scroll the cited paragraph into view once the right document is rendered.
   React.useEffect(() => {
-    if (!open || !doc || !highlight || docLoading) return
-    const t = setTimeout(() => (document.getElementById(activeMatchDomId(doc.id)) ?? document.getElementById(paraDomId(doc.id, highlight.para)))?.scrollIntoView({ behavior: "smooth", block: "center" }), 80)
+    if (!open || !doc || !highlight?.paragraphId || docLoading) return
+    const para = highlight.paragraphId
+    const t = setTimeout(() => (document.getElementById(activeMatchDomId(doc.id)) ?? document.getElementById(paraDomId(doc.id, para)))?.scrollIntoView({ behavior: "smooth", block: "center" }), 80)
     return () => clearTimeout(t)
   }, [open, doc, highlight, docLoading, activeMatch])
 
@@ -651,9 +697,9 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
           {titleName && <span className="hidden shrink-0 sm:block"><TenantAvatar name={titleName} /></span>}
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-base font-semibold sm:text-lg">{titleName ?? (doc.scope === "building" ? "Review building document" : "Review lease document")}</DialogTitle>
-            <DialogDescription className="truncate">{lease?.asset ?? assetName ?? "Building document"}</DialogDescription>
+            <DialogDescription className="truncate">{lease?.asset ?? assetName ?? view?.property.name ?? "Building document"}</DialogDescription>
           </div>
-          <div className="hidden shrink-0 md:block"><DocStatusLabel status={doc.status} /></div>
+          <div className="hidden shrink-0 md:block"><DocStatusLabel status={doc.status ?? undefined} /></div>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" className="max-w-28 sm:max-w-64" />}>
               <FileText />
@@ -664,7 +710,7 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
               {docs.map(d => (
                 <DropdownMenuItem key={d.id} onClick={() => { setActiveId(d.id); setHighlight(null); setActiveMatch(null) }} className={cn("flex flex-col items-start gap-0.5", d.id === doc.id && "bg-muted")}>
                   <span className="text-sm font-medium">{d.category}</span>
-                  <span className="text-xs text-muted-foreground">{d.filename} · {fmtDate(d.uploaded)}</span>
+                  <span className="text-xs text-muted-foreground">{d.filename} · {formatIsoDate(d.uploaded)}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -691,15 +737,15 @@ export function DocumentViewer({ open, onOpenChange, lease, assetName, docs, ini
 
         <div className="flex min-h-0 flex-1">
           <div className={cn("shrink-0 border-r border-border md:block md:w-80", narrowPane === "fields" ? "block w-full" : "hidden")}>
-            <NavPanel lease={lease} doc={doc} docs={docs} assetName={assetName} abstracted={abstracted} loading={abstractLoading} activeCitation={highlight} onCite={goTo} onOpenMatch={openMatch} onViewAbstract={onViewAbstract} onClearCitation={() => { setHighlight(null); setActiveMatch(null) }} onQueryChange={setDocQuery} silentToggle={silentFieldsToggleEnabled} />
+            <NavPanel lease={lease} docId={doc.id} view={view} searchDocs={searchDocs} abstracted={abstracted} status={doc.status} loading={abstractLoading} error={Boolean(abstractQuery.error)} activeCitation={highlight} sameSource={sameSource} onCite={goTo} onOpenMatch={openMatch} onViewAbstract={onViewAbstract} onClearCitation={() => { setHighlight(null); setActiveMatch(null) }} onQueryChange={setDocQuery} silentToggle={silentFieldsToggleEnabled} />
           </div>
           <div className={cn("min-w-0 flex-1 flex-col", narrowPane === "document" ? "flex" : narrowPane === "fields" ? "hidden md:flex" : "hidden lg:flex")}>
-            <DocumentPane doc={doc} pages={pages} highlight={highlight} fieldsByPara={fieldsByPara} loading={docLoading} query={docQuery} activeMatch={activeMatch} sources={sources} onSource={stepSource} onFocusSource={focusSource} />
+            <DocumentPane doc={doc} pages={pages} url={docQ.data?.url ?? null} highlight={highlight} fieldsByPara={fieldsByPara} loading={docLoading} query={docQuery} activeMatch={activeMatch} sources={sources} onSource={stepSource} onFocusSource={focusSource} />
           </div>
           {chatEnabled && (
             <div className={cn("shrink-0 overflow-hidden transition-[width] duration-200 ease-linear", narrowPane === "chat" ? "block min-w-0 flex-1 lg:flex-none" : "hidden lg:block", chatOpen ? "lg:w-80" : "lg:w-0")} inert={!chatOpen && narrowPane !== "chat"}>
               <div className="h-full w-full border-l border-border lg:w-80">
-                <ChatPanel lease={lease} doc={doc} abstracted={abstracted} fields={fields} pages={pages} onCite={goTo} onCollapse={() => { setChatOpen(false); setNarrowPane("document") }} />
+                <ChatPanel abstractRef={abstractRef} docRef={refFor(doc)} category={doc.category} abstracted={abstracted} onCite={goTo} onCollapse={() => { setChatOpen(false); setNarrowPane("document") }} />
               </div>
             </div>
           )}

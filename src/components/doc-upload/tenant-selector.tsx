@@ -5,35 +5,32 @@ import {
   Combobox, ComboboxCollection, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList,
 } from "@/components/ui/combobox"
 import { Label } from "@/components/ui/label"
-import {
-  TENANT_SEARCH_DEBOUNCE_MS, createTenantOptionLabel, customTenant, searchTenantDirectory,
-  type CapIqTenantResult, type UploadTenant, type VaultTenantResult,
-} from "@/data/doc-vault"
+import { useTenantSearch, useUploadConfig, type CapIqTenantModel, type TenantSearchResult, type UploadTenantModel, type VaultTenantModel } from "@/api/uploads"
+import { createTenantOptionLabel, customTenant } from "@/data/doc-vault"
 
 export type TenantOption =
-  | { kind: "vault"; key: string; label: string; detail: string; result: VaultTenantResult }
-  | { kind: "cap_iq"; key: string; label: string; detail: string; result: CapIqTenantResult }
+  | { kind: "vault"; key: string; label: string; detail: string; result: VaultTenantModel }
+  | { kind: "cap_iq"; key: string; label: string; detail: string; result: CapIqTenantModel }
   | { kind: "create"; key: string; label: string; detail: string; name: string }
 
 interface TenantGroup { value: string; items: TenantOption[] }
 
-export function optionToTenant(o: TenantOption): UploadTenant {
+export function optionToTenant(o: TenantOption): UploadTenantModel {
   if (o.kind === "vault") {
     const r = o.result
-    return { id: r.id, globalTenantId: r.globalTenantId, capIqId: r.capIqId, name: r.name, logoUrl: r.logoUrl, industry: r.industry }
+    return { id: r.id, globalTenantId: r.globalTenantId, capIqId: r.capIqId, name: r.name, logoUrl: r.logoUrl, industry: r.industry, industryId: r.industryId }
   }
   if (o.kind === "cap_iq") {
     const r = o.result
-    return { id: null, globalTenantId: null, capIqId: r.capIqId, name: r.name, industry: r.industry }
+    return { id: null, globalTenantId: r.globalTenantId, capIqId: r.capIqId, name: r.name, logoUrl: r.logoUrl, industry: r.industry, industryId: r.industryId }
   }
-  return customTenant(o.name)
+  return { ...customTenant(o.name), globalTenantId: null }
 }
 
 /** Builds the grouped result list: vault tenants first, then external, then the create option last. */
-export function buildTenantGroups(query: string, excludeKeys: string[], excludeCapIqIds: string[], excludeNames: string[]): TenantGroup[] {
+export function buildTenantGroups(query: string, res: TenantSearchResult | undefined, excludeCapIqIds: string[], excludeNames: string[]): TenantGroup[] {
   const q = query.trim()
-  if (!q) return []
-  const res = searchTenantDirectory(q, excludeKeys)
+  if (!q || !res) return []
   const taken = new Set(excludeNames.map(n => n.trim().toLowerCase()))
   const vault = res.vaultTenants.filter(t => !(t.capIqId && excludeCapIqIds.includes(t.capIqId)))
   const capIq = res.capIqTenants.filter(t => !excludeCapIqIds.includes(t.capIqId) && !taken.has(t.name.toLowerCase()))
@@ -45,6 +42,8 @@ export function buildTenantGroups(query: string, excludeKeys: string[], excludeC
 }
 
 export interface TenantSelectorProps extends Omit<React.ComponentProps<"div">, "onSelect"> {
+  /** The asset the tenants are searched for. */
+  propertyId: string | number
   /** Label text: "Select a tenant" first, "Add another tenant" after one is committed. */
   label: string
   /** Vault ids already added, in the `id:{n}` form of tenantKey. */
@@ -52,29 +51,31 @@ export interface TenantSelectorProps extends Omit<React.ComponentProps<"div">, "
   excludeCapIqIds?: string[]
   /** Custom tenant names already added; compared trimmed and lowercased. */
   excludeNames?: string[]
-  onSelect: (tenant: UploadTenant) => void
+  onSelect: (tenant: UploadTenantModel) => void
 }
 
 /** Tenant search combobox with a 300 ms debounce, vault results first, external results next and a create option last. */
 export const TenantSelector = React.forwardRef<HTMLDivElement, TenantSelectorProps>(function TenantSelector(
-  { label, excludeKeys, excludeCapIqIds = [], excludeNames = [], onSelect, className, ...props }, ref,
+  { propertyId, label, excludeKeys, excludeCapIqIds = [], excludeNames = [], onSelect, className, ...props }, ref,
 ) {
   const id = React.useId()
   const [input, setInput] = React.useState("")
   const [query, setQuery] = React.useState("")
+  const { vault } = useUploadConfig()
 
   React.useEffect(() => {
-    const t = window.setTimeout(() => setQuery(input), TENANT_SEARCH_DEBOUNCE_MS)
+    const t = window.setTimeout(() => setQuery(input), vault.tenantSearchDebounceMs)
     return () => window.clearTimeout(t)
-  }, [input])
+  }, [input, vault.tenantSearchDebounceMs])
 
   const excludeKey = excludeKeys.join("|")
   const excludeIq = excludeCapIqIds.join("|")
   const excludeName = excludeNames.join("|")
+  const search = useTenantSearch({ propertyId, term: query, excludeKeys })
   const groups = React.useMemo(
-    () => buildTenantGroups(query, excludeKeys, excludeCapIqIds, excludeNames),
+    () => buildTenantGroups(query, search.data, excludeCapIqIds, excludeNames),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [query, excludeKey, excludeIq, excludeName],
+    [query, search.data, excludeKey, excludeIq, excludeName],
   )
 
   return (
@@ -96,7 +97,7 @@ export const TenantSelector = React.forwardRef<HTMLDivElement, TenantSelectorPro
       >
         <ComboboxInput id={id} placeholder="Select a tenant" showTrigger={false} />
         <ComboboxContent>
-          <ComboboxEmpty>No tenants found</ComboboxEmpty>
+          <ComboboxEmpty>{search.isLoading ? "Searching" : "No tenants found"}</ComboboxEmpty>
           <ComboboxList>
             {(group: TenantGroup) => (
               <ComboboxGroup key={group.value} items={group.items}>

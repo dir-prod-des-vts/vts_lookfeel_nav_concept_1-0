@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { fmtDate, type AbstractField, type Citation, type ViewerDoc } from "@/lib/abstract-data"
+import { formatIsoDate, type AbstractField, type Citation } from "@/api/abstract"
 import { Clock } from "lucide-react"
 
 // History viewer for an abstract field: a toggle badge with the version count and, once open, a
@@ -16,7 +16,7 @@ export interface FieldHistoryToggleProps extends Omit<React.ComponentProps<typeo
 export const FieldHistoryToggle = React.forwardRef<HTMLButtonElement, FieldHistoryToggleProps>(function FieldHistoryToggle(
   { field, expanded, onToggle, className, ...props }, ref,
 ) {
-  const count = field.history?.length ?? 0
+  const count = field.history.length
   return (
     <Button
       ref={ref}
@@ -36,30 +36,31 @@ export const FieldHistoryToggle = React.forwardRef<HTMLButtonElement, FieldHisto
 export interface FieldHistoryProps extends React.ComponentProps<"ol"> {
   field: AbstractField
   onCite: (c: Citation) => void
-  /** Documents of the set, used to name the source document of each entry by its category. */
-  docs?: ViewerDoc[]
+  /** Documents of the abstract, used to name the source document of each entry. */
+  docs?: { id: string; filename: string }[]
 }
 
 export const FieldHistory = React.forwardRef<HTMLOListElement, FieldHistoryProps>(function FieldHistory(
   { field, onCite, docs, className, ...props }, ref,
 ) {
-  const entries = [...(field.history ?? [])].reverse()
+  const entries = [...field.history].reverse()
   return (
     <ol ref={ref} aria-label={`History of ${field.label}`} className={cn("ms-3 flex flex-col gap-2 border-s border-border ps-3", className)} {...props}>
       {entries.map((e, i) => {
-        const source = docs?.find(d => d.category === e.citation?.category)
+        const source = docs?.find(d => d.id === e.documentId)
+        const cite = e.citation
         return (
-          <li key={`${e.date}-${i}`} className="flex flex-col gap-0.5">
+          <li key={`${e.documentId}-${i}`} className="flex flex-col gap-0.5">
             <span className="text-xs font-medium text-foreground">{source?.filename ?? e.label}</span>
             <span className="text-xs text-muted-foreground">{e.label}</span>
-            {e.citation ? (
-              <Button variant="ghost" size="xs" className="h-auto justify-start px-1 py-0.5 text-left text-sm whitespace-normal" onClick={() => onCite(e.citation)}>
+            {cite ? (
+              <Button variant="ghost" size="xs" className="h-auto justify-start px-1 py-0.5 text-left text-sm whitespace-normal" onClick={() => onCite(cite)}>
                 <span className="font-normal text-muted-foreground">{field.label}:</span> <span className="font-medium">{e.value}</span>
               </Button>
             ) : (
               <span className="px-1 py-0.5 text-sm"><span className="font-normal text-muted-foreground">{field.label}:</span> <span className="font-medium">{e.value}</span></span>
             )}
-            <span className="text-xs text-muted-foreground">{fmtDate(e.date)}</span>
+            <span className="text-xs text-muted-foreground">{formatIsoDate(e.date)}</span>
           </li>
         )
       })}

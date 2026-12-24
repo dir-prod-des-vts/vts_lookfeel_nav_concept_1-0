@@ -4,14 +4,18 @@ import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/compone
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import {
-  STATUS_LABEL, TASK_STATUS_TOOLTIP, docSetStatusTooltip, getSnapshot, subscribe, visibleAssignees, assigneeNames,
-  type AbstractionState, type Assignee, type TaskStatus,
+  STATUS_LABEL, TASK_STATUS_TOOLTIP, docSetStatusTooltip, visibleAssignees, assigneeNames,
+  type Assignee, type TaskStatus,
 } from "@/data/abstraction"
 
 // Small pieces shared by the Abstraction page, its drawer and its dialogs.
 
-/** Live view of the in-memory mock store. */
-export const useAbstractionState = (): AbstractionState => React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+/** The last value that was not undefined. Lists use it so the rows stay on screen while a new query loads. */
+export function useKept<T>(value: T | undefined): T | undefined {
+  const ref = React.useRef<T | undefined>(value)
+  if (value !== undefined) ref.current = value
+  return ref.current
+}
 
 export const BADGE_TONE: Record<TaskStatus, BadgeTone> = {
   submitted: "info",
@@ -72,11 +76,3 @@ export const head = <T,>(title: string): ColumnDef<T, unknown>["header"] =>
   ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} />
 
 export const muted = (text: string) => <span className="whitespace-nowrap text-sm text-muted-foreground">{text}</span>
-
-/** Collects every page of a paged query. */
-export function collectPages<T>(query: (page: number) => { rows: T[]; totalPages: number }): T[] {
-  const first = query(0)
-  const out = [...first.rows]
-  for (let p = 1; p < first.totalPages; p++) out.push(...query(p).rows)
-  return out
-}

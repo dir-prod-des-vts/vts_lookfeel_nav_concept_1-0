@@ -17,25 +17,37 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { LEASES, type Lease } from "@/components/leases-page"
+import { isLive } from "@/api/client"
+import { CAPABILITIES } from "@/api/capabilities"
 import {
-  COMMENTS_CLOSED_COPY, activityText, addComment, approveTask, canApprove, canComment, canReassign, canShowNudge, canShowUpload,
-  commentAuthorName, declineTask, documentTypeLabel, formatDateTime, formatMonthDay, formatShortDate, formatTaskId, nudgeAssignees,
-  reassignDocSet, rosterLabel, searchRoster, selectCurrentUser, selectTaskDetail, splitFilename, uploadTaskDocuments,
-  type AbstractionState, type ActivityEntry, type DocSet, type MutationResult, type TaskDetail, type User as RosterUser,
+  useAbstractionSession, useApproveTask, useAssignableContacts, useDeclineTask, useNudge, usePostComment, useReassign, useTaskDetail,
+  type AbstractTarget, type TaskDetailView,
+} from "@/api/abstraction"
+import { useAttachTaskDocuments } from "@/api/uploads"
+import {
+  COMMENTS_CLOSED_COPY, activityText, canApprove, canComment, canReassign, canShowNudge, canShowUpload,
+  commentAuthorName, documentTypeLabel, formatDateTime, formatMonthDay, formatShortDate, formatTaskId,
+  rosterLabel, searchRoster, splitFilename,
+  type ActivityEntry, type Assignee,
 } from "@/data/abstraction"
 import { TaskStatusLabel, Assignees, initials } from "./shared"
 import { UploadDialog } from "./upload-dialog"
 import { downloadFile } from "./download"
 
-// The task details pane. Opens from a table row or from `?taskId=` in the URL. Everything it changes goes
-// through the mock store, so the tables behind it update at once.
+// The task details pane. Opens from a table row or from `?taskId=` in the URL. Everything it reads and changes
+// goes through the hooks in src/api/abstraction, so the tables behind it refresh after each change.
 
 const SUBMIT_DELAY_MS = 350
+const NO_ROSTER: Assignee[] = []
+
+/** Mock mode waits a moment before each change so the buttons show their busy state. Live mode shows the real request instead. */
+const pause = () => (isLive ? Promise.resolve() : new Promise<void>(resolve => { window.setTimeout(resolve, SUBMIT_DELAY_MS) }))
+
+type Outcome = { ok: true; value: { message?: string } } | { ok: false; error: { message: string } }
 
 // Legacy approve and decline succeed silently (only failures alert), so those two pass `silent`.
-function report(result: MutationResult<unknown>, silent = false) {
-  if (result.ok) { if (result.message && !silent) toast(result.message) } else toast.error(result.error)
+function report(result: Outcome, silent = false) {
+  if (result.ok) { if (result.value.message && !silent) toast(result.value.message) } else toast.error(result.error.message)
 }
 
 function Attribute({ label, value }: { label: string; value: string }) {
@@ -50,11 +62,11 @@ function Attribute({ label, value }: { label: string; value: string }) {
 // ─── Reassign popover ─────────────────────────────────────────────────────────
 
 interface ReassignProps {
-  roster: RosterUser[]
+  roster: Assignee[]
   currentUserId: string
   selected: string[]
   disabledReason: string | null
-  onApply: (ids: string[]) => Promise<MutationResult<unknown>>
+  onApply: (ids: string[]) => Promise<Outcome>
 }
 
 function ReassignPopover({ roster, currentUserId, selected, disabledReason, onApply }: ReassignProps) {
@@ -74,7 +86,7 @@ function ReassignPopover({ roster, currentUserId, selected, disabledReason, onAp
     const result = await onApply(draft)
     setSubmitting(false)
     if (result.ok) setOpen(false)
-    else setError(result.error)
+    else setError(result.error.message)
   }
   const visible = roster.filter(u => searchRoster([u], query).length > 0).sort((a, b) => a.name.localeCompare(b.name))
   const visibleIds = visible.map(u => u.id)
@@ -153,55 +165,67 @@ function ActivityRow({ entry }: { entry: ActivityEntry }) {
 // ─── Drawer body ──────────────────────────────────────────────────────────────
 
 interface BodyProps {
-  detail: TaskDetail
-  docSet: DocSet | undefined
-  state: AbstractionState
-  onViewAbstract: (lease: Lease | undefined) => void
-  abstractHref?: (lease: Lease) => string
-  onViewFile: (detail: TaskDetail, docId: string) => void
+  detail: TaskDetailView
+  /** Whether the abstract can be opened from here. The page decides: mock needs a prototype lease, live needs only the abstract id. */
+  canViewAbstract: (target: AbstractTarget) => boolean
+  onViewAbstract: (target: AbstractTarget) => void
+  abstractHref?: (target: AbstractTarget) => string | undefined
+  onViewFile: (detail: TaskDetailView, docId: string) => void
 }
 
-function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onViewFile }: BodyProps) {
-  const me = selectCurrentUser(state)
+function DrawerBody({ detail, canViewAbstract, onViewAbstract, abstractHref, onViewFile }: BodyProps) {
+  const session = useAbstractionSession()
+  const me = session.currentUser
   const readOnly = me.role === "viewer"
   const [busy, setBusy] = React.useState<null | "approve" | "decline" | "comment" | "nudge">(null)
   const [declining, setDeclining] = React.useState(false)
   const [reason, setReason] = React.useState("")
   const [comment, setComment] = React.useState("")
   const [uploadOpen, setUploadOpen] = React.useState(false)
+  const approve = useApproveTask()
+  const decline = useDeclineTask()
+  const postComment = usePostComment()
+  const nudge = useNudge()
+  const reassign = useReassign()
+  const attach = useAttachTaskDocuments()
 
   const taskId = detail.taskId
   const assigneeIds = React.useMemo(() => detail.assignees.map(a => a.id), [detail.assignees])
-  const setTasks = state.tasks.filter(t => t.docSetId === detail.documentSetId)
-  const lease = docSet?.leaseId ? LEASES.find(l => l.id === docSet.leaseId) : undefined
-  const hasAbstract = Boolean(detail.abstractId)
-  const contactOn = state.flags.abstractionContact
-  const reassignable = canReassign(setTasks, me.role) && detail.status !== "abstract_completed"
+  const contactOn = session.flags.abstractionContact
+  const roster = useAssignableContacts(detail.documentSetId, { enabled: contactOn }).data ?? NO_ROSTER
+  const abstractTarget: AbstractTarget = { abstractId: detail.abstractId, leaseId: detail.leaseId }
+  const hasAbstract = canViewAbstract(abstractTarget)
+  const reviewHref = hasAbstract ? abstractHref?.(abstractTarget) : undefined
+  // A task that is not completed keeps its doc set open, so the doc set rule reduces to the role.
+  const reassignable = canReassign([{ status: detail.status }], me.role) && detail.status !== "abstract_completed"
   const reassignReason = reassignable ? null : readOnly ? "You have view-only access." : "Assignees can't be changed on a completed task."
   const nudgeable = canShowNudge(detail.status, detail.assignees)
   const commentsOpen = canComment(detail.status, me.role)
+  const approvalOn = CAPABILITIES.taskApproval
 
-  // Runs a mutation after a short pause so the buttons show their busy state like a real request.
-  const run = (key: NonNullable<typeof busy>, fn: () => void) => {
+  // Runs a change after a short pause so the buttons show their busy state like a real request.
+  const run = async (key: NonNullable<typeof busy>, fn: () => Promise<void>) => {
     setBusy(key)
-    window.setTimeout(() => { fn(); setBusy(null) }, SUBMIT_DELAY_MS)
+    await pause()
+    await fn()
+    setBusy(null)
   }
 
   const nudgeNote = nudgeable ? undefined : detail.status !== "question_to_client" ? "Nudges are only sent for tasks with open questions." : "There is no assignee to nudge."
 
   return (
     <>
-      {detail.status === "approval_requested" && (
+      {approvalOn && detail.status === "approval_requested" && (
         <div className="flex flex-col gap-3 border-b border-border/60 bg-warning/10 px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-foreground">
               Abstraction is done,{" "}
-              {hasAbstract && lease && abstractHref
-                ? <a href={abstractHref(lease)} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "link", className: "h-auto p-0" })}>review the lease abstract.</a>
+              {reviewHref
+                ? <a href={reviewHref} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "link", className: "h-auto p-0" })}>review the lease abstract.</a>
                 : "review the lease abstract."}
             </p>
             <div className="flex shrink-0 gap-2">
-              <Button size="sm" disabled={busy !== null || !canApprove(detail.status, me.role)} onClick={() => run("approve", () => report(approveTask(taskId), true))}>
+              <Button size="sm" disabled={busy !== null || !canApprove(detail.status, me.role)} onClick={() => run("approve", async () => report(await approve.mutate(taskId), true))}>
                 {busy === "approve" && <Spinner data-icon="inline-start" />}Approve
               </Button>
               <Button size="sm" variant="outline" disabled={busy !== null || readOnly} onClick={() => setDeclining(true)}>Decline</Button>
@@ -211,7 +235,7 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
             <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
               <Textarea aria-label="Reason for declining" placeholder="Reason for declining (required)..." rows={2} value={reason} onChange={e => setReason(e.target.value)} />
               <div className="flex gap-2">
-                <Button size="sm" disabled={busy !== null || !reason.trim()} onClick={() => run("decline", () => { const r = declineTask(taskId, reason); report(r, true); if (r.ok) { setDeclining(false); setReason("") } })}>
+                <Button size="sm" disabled={busy !== null || !reason.trim()} onClick={() => run("decline", async () => { const r = await decline.mutate(taskId, reason); report(r, true); if (r.ok) { setDeclining(false); setReason("") } })}>
                   {busy === "decline" && <Spinner data-icon="inline-start" />}Confirm decline
                 </Button>
                 <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => { setDeclining(false); setReason("") }}>Cancel</Button>
@@ -224,7 +248,7 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
         {readOnly && <p className="text-sm text-muted-foreground">You have view-only access. Changes are turned off.</p>}
 
-        <Button variant="outline" className="self-center" disabled={!hasAbstract || !lease} onClick={() => onViewAbstract(lease)}>
+        <Button variant="outline" className="self-center" disabled={!hasAbstract} onClick={() => onViewAbstract(abstractTarget)}>
           <Eye />View full lease abstract
         </Button>
 
@@ -235,11 +259,14 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
               <div className="flex items-center gap-1">
                 <span className="text-sm text-muted-foreground">Assignees</span>
                 <ReassignPopover
-                  roster={state.users} currentUserId={state.currentUserId} selected={assigneeIds}
+                  roster={roster} currentUserId={me.id} selected={assigneeIds}
                   disabledReason={reassignReason}
-                  onApply={ids => new Promise(resolve => {
-                    window.setTimeout(() => { const r = reassignDocSet(detail.documentSetId, ids); report(r); resolve(r) }, SUBMIT_DELAY_MS)
-                  })}
+                  onApply={async ids => {
+                    await pause()
+                    const r = await reassign.mutate(detail.documentSetId, ids, detail.assignees)
+                    report(r)
+                    return r
+                  }}
                 />
               </div>
               <Assignees people={detail.assignees} size="default" />
@@ -253,7 +280,7 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
                   <TooltipContent>{nudgeNote}</TooltipContent>
                 </Tooltip>
               ) : (
-                <Button variant="outline" size="sm" disabled={busy !== null || readOnly} onClick={() => run("nudge", () => report(nudgeAssignees(taskId)))}>
+                <Button variant="outline" size="sm" disabled={busy !== null || readOnly} onClick={() => run("nudge", async () => report(await nudge.mutate(taskId, detail.documentSetId)))}>
                   {busy === "nudge" ? <Spinner data-icon="inline-start" /> : <Bell />}Nudge assignee(s)
                 </Button>
               )}
@@ -306,7 +333,8 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
             <Button variant="outline" className="self-center" disabled={readOnly} onClick={() => setUploadOpen(true)}><Upload />Upload documents</Button>
             <UploadDialog
               open={uploadOpen} onOpenChange={setUploadOpen} assetName={detail.property.name} tenantName={detail.tenantName ?? ""}
-              onSubmit={files => { const r = uploadTaskDocuments(taskId, files); report(r); return r }}
+              stageIndex={attach.stageIndex}
+              onSubmit={async files => { const r = await attach.mutate(taskId, files); report(r); return r }}
             />
           </>
         )}
@@ -322,7 +350,7 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
                 <Textarea aria-label="Add a comment" placeholder="Add a comment..." rows={2} value={comment} onChange={e => setComment(e.target.value)} />
                 <Button
                   size="sm" className="self-end" disabled={busy !== null || !comment.trim()}
-                  onClick={() => run("comment", () => { const r = addComment(taskId, comment); if (r.ok) setComment(""); else toast.error(r.error) })}
+                  onClick={() => run("comment", async () => { const r = await postComment.mutate(taskId, comment); if (r.ok) setComment(""); else toast.error(r.error.message) })}
                 >
                   {busy === "comment" ? <Spinner data-icon="inline-start" /> : <Send />}Post
                 </Button>
@@ -370,21 +398,20 @@ function DrawerBody({ detail, docSet, state, onViewAbstract, abstractHref, onVie
 export interface TaskDrawerProps {
   /** The open task id, or null when closed. An id that does not exist shows the error state. */
   taskId: string | null
-  state: AbstractionState
-  docSets: DocSet[]
   onClose: () => void
-  onViewAbstract: (lease: Lease | undefined) => void
-  abstractHref?: (lease: Lease) => string
-  onViewFile: (detail: TaskDetail, docId: string) => void
+  canViewAbstract: (target: AbstractTarget) => boolean
+  onViewAbstract: (target: AbstractTarget) => void
+  abstractHref?: (target: AbstractTarget) => string | undefined
+  onViewFile: (detail: TaskDetailView, docId: string) => void
 }
 
-export function TaskDrawer({ taskId, state, docSets, onClose, onViewAbstract, abstractHref, onViewFile }: TaskDrawerProps) {
-  const detail = React.useMemo(() => (taskId ? selectTaskDetail(state, taskId) : undefined), [state, taskId])
+export function TaskDrawer({ taskId, onClose, canViewAbstract, onViewAbstract, abstractHref, onViewFile }: TaskDrawerProps) {
+  const query = useTaskDetail(taskId)
   // Keep the last task on screen while the pane slides out.
-  const [last, setLast] = React.useState<TaskDetail | null>(null)
-  React.useEffect(() => { if (detail) setLast(detail) }, [detail])
-  const shown = detail ?? (taskId ? null : last)
-  const docSet = shown ? docSets.find(d => d.documentSetId === shown.documentSetId) : undefined
+  const [last, setLast] = React.useState<TaskDetailView | null>(null)
+  React.useEffect(() => { if (query.data) setLast(query.data) }, [query.data])
+  const shown = taskId ? (query.data ?? null) : last
+  const loading = taskId !== null && query.isLoading
 
   return (
     <Sheet open={taskId !== null} onOpenChange={open => { if (!open) onClose() }}>
@@ -400,12 +427,14 @@ export function TaskDrawer({ taskId, state, docSets, onClose, onViewAbstract, ab
           ) : (
             <>
               <SheetTitle className="text-xl font-semibold">{taskId ? `Task details ${formatTaskId(taskId)}` : "Task details"}</SheetTitle>
-              <SheetDescription className="sr-only">This task could not be loaded</SheetDescription>
+              <SheetDescription className="sr-only">{loading ? "Loading this task" : "This task could not be loaded"}</SheetDescription>
             </>
           )}
         </SheetHeader>
         {shown ? (
-          <DrawerBody key={shown.taskId} detail={shown} docSet={docSet} state={state} onViewAbstract={onViewAbstract} abstractHref={abstractHref} onViewFile={onViewFile} />
+          <DrawerBody key={shown.taskId} detail={shown} canViewAbstract={canViewAbstract} onViewAbstract={onViewAbstract} abstractHref={abstractHref} onViewFile={onViewFile} />
+        ) : loading ? (
+          <div className="flex flex-1 items-center justify-center"><Spinner aria-label="Loading task" /></div>
         ) : (
           <ErrorState title="We couldn't load this task" description="Try closing this pane and selecting the task again. If the issue persists, refresh the page." className="flex-1" />
         )}

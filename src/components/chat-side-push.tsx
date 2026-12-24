@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Sparkle, ArrowUp, X, Maximize2, Plus, Mic, AudioLines, Check, Loader2 } from "lucide-react"
-import { useChatPattern, type TransferMessage, type ChatCommand } from "@/contexts/chat-pattern"
+import { useChatPattern, pageAnswer, type TransferMessage, type ChatCommand } from "@/contexts/chat-pattern"
 import { SUGGESTED } from "@/components/ask-vts"
 
 interface Message {
@@ -87,8 +87,10 @@ export function ChatSidePush() {
       return
     }
     setMessages([userMsg, { id: "t0", role: "assistant", content: "Thinking…" }])
-    setTimeout(() => {
-      setMessages([userMsg, { id: "r0", role: "assistant", content: generateResponse(msg) }])
+    const answered = pageAnswer(pageContext, msg)
+    setTimeout(async () => {
+      const fromPage = await answered
+      setMessages([userMsg, { id: "r0", role: "assistant", content: fromPage ?? generateResponse(msg) }])
       setSuggestionsVisible(true)
       setTimeout(() => inputRef.current?.focus(), 50)
     }, 900)
@@ -110,6 +112,7 @@ export function ChatSidePush() {
   }, [messages.length])
 
   const sendCommand = (cs: ChatCommand) => {
+    if (cs.ask) { sendText(cs.ask); return }
     setSuggestionsVisible(false)
     const id = `u${Date.now()}`
     const thinkId = `t${Date.now()}`
@@ -135,10 +138,12 @@ export function ChatSidePush() {
       { id, role: "user", content: text },
       { id: thinkId, role: "assistant", content: "Thinking…" },
     ])
-    setTimeout(() => {
+    const answered = pageAnswer(pageContext, text)
+    setTimeout(async () => {
+      const fromPage = await answered
       setMessages(prev => {
         const filtered = prev.filter(m => m.id !== thinkId)
-        return [...filtered, { id: `r${Date.now()}`, role: "assistant", content: generateResponse(text) }]
+        return [...filtered, { id: `r${Date.now()}`, role: "assistant", content: fromPage ?? generateResponse(text) }]
       })
       setSuggestionsVisible(true)
     }, 1000)

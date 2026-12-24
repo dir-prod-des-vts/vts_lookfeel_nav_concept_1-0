@@ -12,10 +12,12 @@ import { Progress } from "@/components/ui/progress"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Spinner } from "@/components/ui/spinner"
 import { TenantAvatar } from "@/components/tenant-avatar"
+import { useDocVaultAssets } from "@/api/doc-vault"
+import { uploadTenantKey, useUploadConfig, type UploadDraftWithRefs, type UploadResult } from "@/api/uploads"
 import {
-  NOTIFICATIONS, UPLOAD_STAGES, assetPhotoUrl, assetTitle, formatBytes, getSnapshot, plural, selectAsset, subscribe, tenantKey, tenantPill,
+  NOTIFICATIONS, assetPhotoUrl, assetTitle, formatBytes, plural, tenantPill,
   uploadHeaderTitle, uploadSummaryHeading,
-  type UploadDraft, type UploadScope, type VaultDoc,
+  type UploadScope,
 } from "@/data/doc-vault"
 import { TenantSelector } from "./tenant-selector"
 import { UploadDropzone } from "./upload-dropzone"
@@ -37,11 +39,11 @@ export interface DocVaultUploadDialogProps {
   onOpenChange: (open: boolean) => void
   /** Asset the documents are uploaded to (a VaultAsset id or label). */
   assetId: string
-  /** Optional display name; defaults to the asset's title from the store. */
+  /** Optional display name; defaults to the asset's title. */
   assetName?: string
   uploadedBy?: string
-  /** Called with the created documents after the store accepted the upload. */
-  onUploaded?: (docs: VaultDoc[], scope: UploadScope) => void
+  /** Called with the per tenant summary after the upload was accepted. The lists refetch on their own. */
+  onUploaded?: (result: UploadResult, scope: UploadScope) => void
 }
 
 function AssetMedia({ photo }: { photo?: string }) {
@@ -78,7 +80,7 @@ function StepProgress({ current }: { current: number }) {
   )
 }
 
-function SummaryFiles({ draft }: { draft: UploadDraft }) {
+function SummaryFiles({ draft }: { draft: UploadDraftWithRefs }) {
   return (
     <>
       {draft.files.map(f => (
@@ -101,8 +103,9 @@ function SummaryFiles({ draft }: { draft: UploadDraft }) {
 export const DocVaultUploadDialog = React.forwardRef<HTMLDivElement, DocVaultUploadDialogProps & { className?: string }>(function DocVaultUploadDialog(
   { open, onOpenChange, assetId, assetName, uploadedBy, onUploaded, className }, ref,
 ) {
-  const snap = React.useSyncExternalStore(subscribe, getSnapshot)
-  const asset = selectAsset(snap, assetId)
+  const assets = useDocVaultAssets()
+  const asset = assets.data?.assets.find(a => a.id === assetId || a.labelOne === assetId)
+  const { vault: uploadConfig } = useUploadConfig()
   const displayName = assetName ?? (asset ? assetTitle(asset) : assetId)
   const assetPhoto = asset ? assetPhotoUrl(asset) : undefined
   const assetSecondary = asset?.labelTwo ?? null
@@ -110,7 +113,7 @@ export const DocVaultUploadDialog = React.forwardRef<HTMLDivElement, DocVaultUpl
   const w = useUploadWizard({
     assetId: asset?.id ?? assetId,
     uploadedBy,
-    onSubmitted: ({ created, scope }: SubmitOutcome) => onUploaded?.(created, scope),
+    onSubmitted: ({ result, scope }: SubmitOutcome) => onUploaded?.(result, scope),
     onClose: () => onOpenChange(false),
   })
 
@@ -119,7 +122,7 @@ export const DocVaultUploadDialog = React.forwardRef<HTMLDivElement, DocVaultUpl
   const isTenant = w.scope === "tenant_documents"
   const activeTenant = w.active?.tenant ?? null
   const excluded = w.committed.map(d => d.tenant).filter((t): t is NonNullable<typeof t> => !!t)
-  const stage = UPLOAD_STAGES[Math.min(w.stageIndex, UPLOAD_STAGES.length - 1)]
+  const stage = uploadConfig.stages[Math.min(w.stageIndex, uploadConfig.stages.length - 1)]
   const dropLabel = isTenant ? (activeTenant ? activeTenant.name : "Tenant documents") : w.scope ? "Building documents" : "Documents"
 
   return (
@@ -191,8 +194,9 @@ export const DocVaultUploadDialog = React.forwardRef<HTMLDivElement, DocVaultUpl
                   </div>
                 ) : (
                   <TenantSelector
+                    propertyId={asset?.id ?? assetId}
                     label={w.committed.length === 0 ? "Select a tenant" : "Add another tenant"}
-                    excludeKeys={excluded.filter(t => t.id != null).map(tenantKey)}
+                    excludeKeys={excluded.filter(t => t.id != null).map(uploadTenantKey)}
                     excludeCapIqIds={excluded.map(t => t.capIqId).filter((x): x is string => !!x)}
                     excludeNames={excluded.filter(t => t.id == null).map(t => t.customTenantName ?? t.name)}
                     onSelect={w.selectTenant}

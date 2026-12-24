@@ -5,16 +5,15 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import {
-  COUNTRIES, DOCUMENT_TYPES, DOCUMENT_TYPE_LABEL, createDocSet, createTask, formatTaskId,
-  type DocSet, type MutationResult,
-} from "@/data/abstraction"
+import { useCreateDocSet, useCreateTask } from "@/api/uploads"
+import { COUNTRIES, DOCUMENT_TYPES, DOCUMENT_TYPE_LABEL, formatTaskId, type DocSet } from "@/data/abstraction"
 
-// Create flows for the mock store. The legacy page has no create controls, so these are a prototype
-// addition that lets every table state be reached without a backend.
+// Create flows through the upload hooks. The legacy page has no create controls, so these are a prototype
+// addition that lets every table state be reached without a backend (MOCKED in live mode, see src/api/uploads).
 
-const result = (r: MutationResult<string>, done: (id: string) => void, label: (id: string) => string) => {
-  if (r.ok) { toast(label(r.value)); done(r.value) } else toast.error(r.error)
+type HookResult<T> = { ok: true; value: T } | { ok: false; error: { message: string } }
+const result = <T,>(r: HookResult<T>, id: (v: T) => string, done: (id: string) => void, label: (id: string) => string) => {
+  if (r.ok) { const made = id(r.value); toast(label(made)); done(made) } else toast.error(r.error.message)
 }
 
 export interface NewTaskDialogProps {
@@ -27,6 +26,7 @@ export interface NewTaskDialogProps {
 export function NewTaskDialog({ open, onOpenChange, docSets, onCreated }: NewTaskDialogProps) {
   const [docSetId, setDocSetId] = React.useState<string | null>(null)
   const [type, setType] = React.useState<string | null>(null)
+  const createTask = useCreateTask()
   React.useEffect(() => { if (!open) { setDocSetId(null); setType(null) } }, [open])
   const setItems = docSets.map(d => ({ label: `${d.tenantName ?? "No tenant"}, ${d.property.name} (${d.documentSetId})`, value: d.documentSetId }))
   const typeItems = DOCUMENT_TYPES.map(t => ({ label: DOCUMENT_TYPE_LABEL[t], value: t as string }))
@@ -56,8 +56,8 @@ export function NewTaskDialog({ open, onOpenChange, docSets, onCreated }: NewTas
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
-            disabled={!docSetId || !type}
-            onClick={() => result(createTask({ docSetId: docSetId!, documentType: type! }), id => { onOpenChange(false); onCreated?.(id) }, id => `Task ${formatTaskId(id)} created.`)}
+            disabled={!docSetId || !type || createTask.isPending}
+            onClick={async () => result(await createTask.mutate({ docSetId: docSetId!, documentType: type! }), v => v.taskId, id => { onOpenChange(false); onCreated?.(id) }, id => `Task ${formatTaskId(id)} created.`)}
           >Create task</Button>
         </DialogFooter>
       </DialogContent>
@@ -76,6 +76,7 @@ export function NewDocSetDialog({ open, onOpenChange, assets }: NewDocSetDialogP
   const [tenant, setTenant] = React.useState("")
   const [asset, setAsset] = React.useState<string | null>(null)
   const [type, setType] = React.useState<string | null>(null)
+  const createDocSet = useCreateDocSet()
   React.useEffect(() => { if (!open) { setTenant(""); setAsset(null); setType(null) } }, [open])
   const items = assets.map(a => ({ label: a.name, value: a.name }))
   const typeItems = DOCUMENT_TYPES.map(t => ({ label: DOCUMENT_TYPE_LABEL[t], value: t as string }))
@@ -109,13 +110,12 @@ export function NewDocSetDialog({ open, onOpenChange, assets }: NewDocSetDialogP
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
-            disabled={!tenant.trim() || !asset || !type}
-            onClick={() => {
+            disabled={!tenant.trim() || !asset || !type || createDocSet.isPending}
+            onClick={async () => {
               const a = assets.find(x => x.name === asset)
               const country = a?.country ?? COUNTRIES[0].name
-              const made = createDocSet({ tenantName: tenant.trim(), propertyName: asset!, country })
-              if (made.ok) createTask({ docSetId: made.value, documentType: type! })
-              result(made, () => onOpenChange(false), id => `Doc set ${id} created.`)
+              const made = await createDocSet.mutate({ tenantName: tenant.trim(), propertyName: asset!, country, firstDocumentType: type! })
+              result(made, v => v.docSetId, () => onOpenChange(false), id => `Doc set ${id} created.`)
             }}
           >Create doc set</Button>
         </DialogFooter>

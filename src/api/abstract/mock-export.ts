@@ -1,60 +1,44 @@
-import type { AbstractCategory, AbstractField, AbstractTable, LeaseAbstract } from "@/lib/abstract-data"
 import { abstractExcelFilename, TODAY } from "@/data/abstraction"
+import { SILENT_LABEL, type AbstractCategory, type AbstractTable, type AbstractView, type ExportFile, type ExportKind, type ExportOptions } from "./ui-model"
 
-// Mocked abstract exports. There is no backend, so the PDF and Excel files are generated in the browser
-// and handed to the user as Blob downloads. The structure follows the legacy export: a Lease Summary
-// sheet, a Base Rent Schedule sheet and a Base Rent Escalations sheet.
+// MOCK ONLY. In live mode PDF and Excel are server jobs (see endpoints.ts). Here the file is built in the browser so
+// the download works with no backend: a SpreadsheetML workbook for Excel, a minimal text PDF.
+// The structure follows the legacy export: a Lease Summary sheet, a Base Rent Schedule sheet and a Base Rent Escalations sheet.
 
-export const EXPORT_FAILED_COPY = "Unable to download abstract. Please try again."
-
-export interface ExportOptions { hideSilent: boolean }
-
-const visibleFields = (fields: AbstractField[], hideSilent: boolean) => fields.filter(f => !(hideSilent && f.silent))
-const displayValue = (f: AbstractField) => (f.silent ? "Silent" : f.value)
+const visibleFields = (fields: AbstractView["categories"][number]["sections"][number]["fields"], hideSilent: boolean) => fields.filter(f => !(hideSilent && f.silent))
 
 /** The categories an export includes: silent fields are dropped when the switch is on, empty groups with them. */
-export function exportCategories(abstract: LeaseAbstract, { hideSilent }: ExportOptions): AbstractCategory[] {
+export function exportCategories(abstract: Pick<AbstractView, "categories">, { hideSilent }: ExportOptions): AbstractCategory[] {
   return abstract.categories
-    .map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, fields: visibleFields(s.fields, hideSilent) })).filter(s => s.fields.length > 0 || (s.tables?.length ?? 0) > 0) }))
+    .map(c => ({ ...c, sections: c.sections.map(s => ({ ...s, fields: visibleFields(s.fields, hideSilent) })).filter(s => s.fields.length > 0 || s.tables.length > 0) }))
     .filter(c => c.sections.length > 0)
 }
-
-export const downloadBlob = (blob: Blob, fileName: string) => {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = fileName
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-// ─── Excel (SpreadsheetML, opens in Excel) ────────────────────────────────────
 
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 const cell = (v: string) => `<Cell><Data ss:Type="String">${xml(v)}</Data></Cell>`
 const row = (cells: string[]) => `<Row>${cells.map(cell).join("")}</Row>`
 const sheet = (name: string, rows: string[][]) => `<Worksheet ss:Name="${xml(name)}"><Table>${rows.map(row).join("")}</Table></Worksheet>`
 
-export function buildExcel(abstract: LeaseAbstract, opts: ExportOptions): { fileName: string; blob: Blob } {
+function buildExcel(abstract: AbstractView, opts: ExportOptions): ExportFile {
   const cats = exportCategories(abstract, opts)
   const summary: string[][] = [["Category", "Section", "Field", "Value", "Source"]]
   const escalations: string[][] = [["Field", "Value"]]
   let schedule: AbstractTable | undefined
+  const source = (documentId: string | null | undefined, page: number) => {
+    const d = abstract.documents.find(x => x.id === documentId)
+    return d ? `${d.category}, page ${page}` : ""
+  }
   for (const c of cats) for (const s of c.sections) {
     for (const f of s.fields) {
-      summary.push([c.label, s.label, f.label, displayValue(f), f.citation ? `${f.citation.category}, page ${f.citation.page}` : ""])
-      if (s.key === "base_rent") escalations.push([f.label, displayValue(f)])
+      summary.push([c.label, s.label, f.label, f.value, f.citation ? source(f.citation.documentId, f.citation.page) : ""])
+      if (s.key === "base_rent") escalations.push([f.label, f.value])
     }
-    schedule ??= s.tables?.find(t => t.path.endsWith("schedule"))
+    schedule ??= s.tables.find(t => t.key.endsWith("schedule"))
   }
-  const scheduleRows: string[][] = schedule ? [schedule.columns.map(c => c.label), ...schedule.rows.map(r => schedule!.columns.map(c => r[c.key] ?? ""))] : [["No schedule in this abstract"]]
+  const scheduleRows: string[][] = schedule ? [schedule.columns.map(c => c.label), ...schedule.rows.map(r => schedule!.columns.map(c => (r[c.key]?.silent ? "" : r[c.key]?.value ?? "")))] : [["No schedule in this abstract"]]
   const body = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet("Lease Summary", summary)}${sheet("Base Rent Schedule", scheduleRows)}${sheet("Base Rent Escalations", escalations)}</Workbook>`
-  return { fileName: `${abstractExcelFilename(abstract.asset, abstract.tenant, opts.hideSilent, TODAY)}.xls`, blob: new Blob([body], { type: "application/vnd.ms-excel" }) }
+  return { fileName: `${abstractExcelFilename(abstract.property.name, abstract.tenant.name, opts.hideSilent, TODAY)}.xls`, blob: new Blob([body], { type: "application/vnd.ms-excel" }) }
 }
-
-// ─── PDF (minimal text document) ──────────────────────────────────────────────
 
 const pdfEscape = (s: string) => s.replace(/[^\x20-\x7e]/g, "?").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
 
@@ -82,20 +66,22 @@ function pdfFromLines(lines: string[]): Blob {
   return new Blob([out], { type: "application/pdf" })
 }
 
-export function buildPdf(abstract: LeaseAbstract, opts: ExportOptions): { fileName: string; blob: Blob } {
-  const lines = [`Lease abstract: ${abstract.tenant}`, `${abstract.asset}, ${abstract.sf.toLocaleString()} sf`, `Silent fields ${opts.hideSilent ? "excluded" : "included"}`, ""]
+function buildPdf(abstract: AbstractView, opts: ExportOptions): ExportFile {
+  const lines = [`Lease abstract: ${abstract.tenant.name}`, abstract.property.name, `Silent fields ${opts.hideSilent ? "excluded" : "included"}`, ""]
   for (const c of exportCategories(abstract, opts)) {
     lines.push(c.label.toUpperCase())
     for (const s of c.sections) {
       lines.push(`  ${s.label}`)
-      for (const f of s.fields) lines.push(`    ${f.label}: ${displayValue(f)}`)
-      for (const t of s.tables ?? []) {
+      for (const f of s.fields) lines.push(`    ${f.label}: ${f.silent ? SILENT_LABEL : f.value}`)
+      for (const t of s.tables) {
         lines.push(`    ${t.label}`)
         lines.push(`      ${t.columns.map(col => col.label).join(" | ")}`)
-        for (const r of t.rows) lines.push(`      ${t.columns.map(col => r[col.key] ?? "").join(" | ")}`)
+        for (const r of t.rows) lines.push(`      ${t.columns.map(col => (r[col.key]?.silent ? "" : r[col.key]?.value ?? "")).join(" | ")}`)
       }
     }
     lines.push("")
   }
-  return { fileName: `${abstractExcelFilename(abstract.asset, abstract.tenant, opts.hideSilent, TODAY)}.pdf`, blob: pdfFromLines(lines) }
+  return { fileName: `${abstractExcelFilename(abstract.property.name, abstract.tenant.name, opts.hideSilent, TODAY)}.pdf`, blob: pdfFromLines(lines) }
 }
+
+export const buildMockExport = (kind: ExportKind, abstract: AbstractView, opts: ExportOptions): ExportFile => (kind === "pdf" ? buildPdf(abstract, opts) : buildExcel(abstract, opts))

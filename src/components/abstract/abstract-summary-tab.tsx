@@ -10,10 +10,10 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
-import type { AbstractCategory, AbstractField, AbstractSection, AbstractTable, Citation, LeaseAbstract } from "@/lib/abstract-data"
-import { UploadDialog } from "@/components/abstraction/upload-dialog"
-import { getSnapshot, type MutationResult, type UploadedFileInput, sectionCountSuffix, simulateFailure, subscribe } from "@/data/abstraction"
-import { buildExcel, buildPdf, downloadBlob, EXPORT_FAILED_COPY } from "./abstract-export"
+import { saveExportFile, useExportAbstract, type AbstractCategory, type AbstractField, type AbstractSection, type AbstractTable, type AbstractView, type Citation, type ExportKind } from "@/api/abstract"
+import { UploadDialog, type UploadDialogProps } from "@/components/abstraction/upload-dialog"
+import { sectionCountSuffix } from "@/data/abstraction"
+import { waitAtLeast } from "./use-min-delay"
 import { FieldGrid, ScheduleTable } from "./abstract-fields"
 import { Briefcase, Building2, CircleDollarSign, Download, FileSpreadsheet, ChevronRight, FileType2, KeyRound, Scale, Search, Upload, type LucideIcon } from "lucide-react"
 
@@ -25,33 +25,36 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
   legal: Scale,
 }
 
-/** Sections may carry a repeat count when the lease has several instances (for example several suites). */
-type CountedSection = AbstractSection & { count?: number }
+export const EXPORT_FAILED_COPY = "Unable to download abstract. Please try again."
+/** How long the Downloading label shows in mock mode, so the busy state is visible. */
+const EXPORT_BUSY_MS = 700
 
-export type ExportKind = "pdf" | "excel"
+/** A section that repeats (several suites) is told apart by its instance number. */
+const sectionId = (s: AbstractSection) => (s.instance ? `${s.key}.${s.instance}` : s.key)
+
+export type { ExportKind }
 
 export interface AbstractExportMenuProps {
-  abstract: LeaseAbstract
+  abstract: AbstractView
   hideSilent: boolean
   className?: string
 }
 
-/** Download menu. Files are generated in the browser (mocked). Shows "Downloading..." while busy. */
+/** Download menu. The export runs through useExportAbstract (a server job in live mode, built in the browser in mock mode). Shows "Downloading..." while busy. */
 export const AbstractExportMenu = React.forwardRef<HTMLButtonElement, AbstractExportMenuProps>(function AbstractExportMenu({ abstract, hideSilent, className }, ref) {
   const [busy, setBusy] = React.useState<ExportKind | null>(null)
-  const run = (kind: ExportKind) => {
+  const exporter = useExportAbstract()
+  const run = async (kind: ExportKind) => {
     setBusy(kind)
-    window.setTimeout(() => {
-      setBusy(null)
-      if (getSnapshot().failNext === "export") { simulateFailure(null); toast.error(EXPORT_FAILED_COPY); return }
-      try {
-        const { blob, fileName } = kind === "pdf" ? buildPdf(abstract, { hideSilent }) : buildExcel(abstract, { hideSilent })
-        downloadBlob(blob, fileName)
-        toast.success(`Downloaded ${fileName}`)
-      } catch {
-        toast.error(EXPORT_FAILED_COPY)
-      }
-    }, 700)
+    const [result] = await Promise.all([exporter.mutate(abstract, kind, { hideSilent }), waitAtLeast(EXPORT_BUSY_MS)])
+    setBusy(null)
+    if (!result.ok) { toast.error(EXPORT_FAILED_COPY); return }
+    try {
+      saveExportFile(result.value)
+      toast.success(`Downloaded ${result.value.fileName}`)
+    } catch {
+      toast.error(EXPORT_FAILED_COPY)
+    }
   }
   return (
     <DropdownMenu>
@@ -68,7 +71,7 @@ export const AbstractExportMenu = React.forwardRef<HTMLButtonElement, AbstractEx
 })
 
 export interface AbstractSummaryTabProps {
-  abstract: LeaseAbstract
+  abstract: AbstractView
   onOpen: (c: Citation) => void
   /** Search text and the silent fields switch. Held by the page so they survive tab changes; local state is used when omitted. */
   search?: string
@@ -76,7 +79,7 @@ export interface AbstractSummaryTabProps {
   hideSilent?: boolean
   onHideSilentChange?: (v: boolean) => void
   /** When set, the toolbar shows the Upload document(s) button, which opens the upload dialog. */
-  upload?: { assetName: string; tenantName: string; onSubmit: (files: UploadedFileInput[]) => MutationResult<unknown> }
+  upload?: { assetName: string; tenantName: string; onSubmit: UploadDialogProps["onSubmit"]; stageIndex?: number }
   className?: string
 }
 
@@ -90,7 +93,7 @@ const matchesTerm = (term: string, candidates: string[]) => candidates.some(c =>
 export const AbstractSummaryTab = React.forwardRef<HTMLDivElement, AbstractSummaryTabProps>(function AbstractSummaryTab({ abstract, onOpen, search: searchProp, onSearchChange, hideSilent: hideSilentProp, onHideSilentChange, upload, className }, ref) {
   const [uploadOpen, setUploadOpen] = React.useState(false)
   // Search and the silent fields switch only exist when the silent fields flag is on. With it off, silent fields show.
-  const toggleEnabled = React.useSyncExternalStore(subscribe, () => getSnapshot().flags.silentFieldsToggle)
+  const toggleEnabled = abstract.flags.silentFieldsToggle
   const [searchLocal, setSearchLocal] = React.useState("")
   const [hideSilentLocal, setHideSilentLocal] = React.useState(false)
   const searchRaw = searchProp ?? searchLocal
@@ -120,12 +123,12 @@ export const AbstractSummaryTab = React.forwardRef<HTMLDivElement, AbstractSumma
         const tableHits: AbstractTable[] = []
         for (const t of s.tables ?? []) {
           if (!q || secMatch || matchesTerm(q, [keyText(t.path), t.label])) { tableHits.push(t); continue }
-          const idx = t.rows.flatMap((r, i) => (t.columns.some(c => matchesTerm(q, [c.label, r[c.key] ?? ""])) ? [i] : []))
+          const idx = t.rows.flatMap((r, i) => (t.columns.some(c => matchesTerm(q, [c.label, r[c.key]?.value ?? ""])) ? [i] : []))
           if (idx.length > 0) { tableHits.push(t); rowFilter.set(t.path, idx) }
         }
         const fields = q && !secMatch ? fieldHits : visible
         if (fields.length === 0 && tableHits.length === 0) continue
-        if (q && (fieldHits.length > 0 || tableHits.length > 0) && !secMatch) forcedSections.add(`${c.key}/${s.key}`)
+        if (q && (fieldHits.length > 0 || tableHits.length > 0) && !secMatch) forcedSections.add(`${c.key}/${sectionId(s)}`)
         sections.push({ ...s, fields, tables: tableHits })
       }
       if (sections.length === 0) continue
@@ -138,7 +141,8 @@ export const AbstractSummaryTab = React.forwardRef<HTMLDivElement, AbstractSumma
   // While searching, only the ancestors of a match are open. Clearing the search restores the manual state.
   const openValue = q ? Array.from(forcedCategories) : manualOpen
   const sectionOpen = (key: string) => (q ? forcedSections.has(key) : !closedSections.includes(key))
-  const appliesTo = React.useCallback((f: AbstractField) => (f.path === "operations.parking" || f.path === "operations.signage" ? abstract.asset : undefined), [abstract.asset])
+  const assetName = abstract.property.name
+  const appliesTo = React.useCallback((f: AbstractField) => (f.path.startsWith("operations.") && (f.key === "parking" || f.key === "signage") ? assetName : undefined), [assetName])
 
   return (
     <div ref={ref} className={cn("flex flex-col gap-4", className)}>
@@ -160,7 +164,7 @@ export const AbstractSummaryTab = React.forwardRef<HTMLDivElement, AbstractSumma
           {upload && <Button variant="outline" onClick={() => setUploadOpen(true)}><Upload />Upload document(s)</Button>}
         </div>
       </div>
-      {upload && <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} assetName={upload.assetName} tenantName={upload.tenantName} onSubmit={upload.onSubmit} />}
+      {upload && <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} assetName={upload.assetName} tenantName={upload.tenantName} onSubmit={upload.onSubmit} stageIndex={upload.stageIndex} />}
 
       {categories.length === 0 ? (
         <Empty><EmptyHeader><EmptyDescription>No fields match your search.</EmptyDescription></EmptyHeader></Empty>
@@ -176,10 +180,10 @@ export const AbstractSummaryTab = React.forwardRef<HTMLDivElement, AbstractSumma
                 <AccordionContent>
                   <div className="flex flex-col gap-5">
                     {c.sections.map(s => {
-                      const sk = `${c.key}/${s.key}`
+                      const sk = `${c.key}/${sectionId(s)}`
                       return (
                         <Collapsible
-                          key={s.key}
+                          key={sectionId(s)}
                           render={<section aria-label={s.label} className="flex flex-col gap-1" />}
                           open={sectionOpen(sk)}
                           onOpenChange={o => { if (!q) setClosedSections(prev => (o ? prev.filter(k => k !== sk) : [...prev, sk])) }}
@@ -187,12 +191,12 @@ export const AbstractSummaryTab = React.forwardRef<HTMLDivElement, AbstractSumma
                           <h3 className="text-sm font-semibold text-foreground">
                             <CollapsibleTrigger className="group/section flex items-center gap-1 text-left">
                               <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-data-[panel-open]/section:rotate-90" aria-hidden="true" />
-                              {sectionCountSuffix(s.label, (s as CountedSection).count ?? 0)}
+                              {sectionCountSuffix(s.label, s.instanceCount ?? 0)}
                             </CollapsibleTrigger>
                           </h3>
                           <CollapsibleContent className="flex flex-col gap-1">
-                            {s.fields.length > 0 && <FieldGrid fields={s.fields} docs={abstract.docs} onOpen={onOpen} appliesTo={appliesTo} />}
-                            {s.tables?.map(t => <ScheduleTable key={t.path} table={t} rowIndexes={rowFilter.get(t.path)} docs={abstract.docs} onOpen={onOpen} />)}
+                            {s.fields.length > 0 && <FieldGrid fields={s.fields} docs={abstract.documents} onOpen={onOpen} appliesTo={appliesTo} />}
+                            {s.tables?.map(t => <ScheduleTable key={t.path} table={t} rowIndexes={rowFilter.get(t.path)} docs={abstract.documents} onOpen={onOpen} />)}
                           </CollapsibleContent>
                         </Collapsible>
                       )

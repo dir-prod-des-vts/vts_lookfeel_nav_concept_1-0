@@ -28,14 +28,17 @@ interface BuildingHeaderProps {
 }
 
 function BuildingHeader({ image, name, pageName, address, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
-  const { pattern, openChat } = useChatPattern()
+  const { pattern, openChat, pageContext } = useChatPattern()
+  // A page that registers its own chat (Doc vault, Abstraction, the abstract) supplies the quick actions.
+  const chatCommands = commandSuggestions ?? pageContext?.commandSuggestions
+  const chatOnCommand = onCommand ?? pageContext?.onCommand
   const [popoverOpen, setPopoverOpen] = React.useState(false)
 
   const handleAskVts = () => {
     if (pattern === "popover") {
       setPopoverOpen(true)
     } else {
-      openChat({ onCommand, commandSuggestions, suggestions })
+      openChat({ onCommand: chatOnCommand, commandSuggestions: chatCommands, suggestions })
     }
   }
 
@@ -93,8 +96,8 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
                   <ChatPopoverContent
                     initialMessage=""
                     suggestions={[]}
-                    commandSuggestions={commandSuggestions}
-                    onCommand={onCommand}
+                    commandSuggestions={chatCommands}
+                    onCommand={chatOnCommand}
                     onClose={() => setPopoverOpen(false)}
                     onOpenFullScreen={(messages: TransferMessage[]) => {
                       setPopoverOpen(false)

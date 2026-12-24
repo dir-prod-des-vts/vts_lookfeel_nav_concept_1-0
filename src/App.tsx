@@ -78,6 +78,8 @@ import { DocVaultPage } from "@/components/doc-vault-page"
 import { AbstractionPage } from "@/components/abstraction-page"
 import { DOCS_ONLY, DOCS_ONLY_PAGES } from "@/lib/docs-only"
 import { AbstractPage } from "@/components/abstract-page"
+import { AbstractByIdRoute } from "@/components/abstract-route"
+import { isLive } from "@/api/client"
 import { leaseForTenant, leaseForVaultTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
 import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, MoveInsOutsCard, TenantCoordinationCard, type PersonaNav } from "@/components/persona-cards"
@@ -677,7 +679,12 @@ export default function App() {
   const [selectedSpace, setSelectedSpace] = React.useState<SpaceRef | null>(null)
   const [selectedSpaceStatus, setSelectedSpaceStatus] = React.useState<SpaceStatus>("Available")
   const [selectedLease, setSelectedLease] = React.useState<Lease | null>(null)
-  const [selectedAbstract, setSelectedAbstract] = React.useState<Lease | null>(null)
+  const [selectedAbstract, setSelectedAbstract] = React.useState<Lease | null>(() => {
+    const opened = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("abstract")
+    return opened ? leaseForTenant(opened, undefined) ?? null : null
+  })
+  // Live mode opens an abstract by its id (documents and tasks carry it as `abstract_id`); mock mode uses the lease above.
+  const [selectedAbstractId, setSelectedAbstractId] = React.useState<string | null>(() => new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("abstractId"))
   const [selectedTenant, setSelectedTenant] = React.useState<string | null>(() => parseHash().tenant)
   const [selectedBudget, setSelectedBudget] = React.useState<Budget | null>(() => BUDGETS.find(b => b.id === parseHash().budget) ?? null)
   const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new" || parseHash().budget === "new-ai")
@@ -721,7 +728,7 @@ export default function App() {
     else if (currentPage === "budgets" && selectedBudget) params.push(`budget=${selectedBudget.id}`, ...(editingBudget ? ["edit=1"] : []))
     if (currentPage === "ai" && agentView === "grid") params.push("view=grid")
     params.push(navCollapsed ? "nav=collapsed" : "nav=expanded")
-    if (DOCS_ONLY) params.push("mode=docs")
+    params.push(DOCS_ONLY ? "mode=docs" : "mode=full")
     const isPortfolioPage = currentPage === "dashboard" && (selectedAssetId === "all" || PORTFOLIOS.some(p => p.id === selectedAssetId))
     if (isPortfolioPage) {
       params.push(`pvSort=${portfolioCardSort}`)
@@ -731,7 +738,8 @@ export default function App() {
     if (currentPage === "doc-vault" || currentPage === "abstraction") {
       // These pages keep their own state in the hash query (filters, task, tab, tenant); carry it over.
       if (selectedAbstract) params.push(`abstract=${encodeURIComponent(selectedAbstract.tenant)}`)
-      const APP_KEYS = new Set(["deal", "pane", "form", "budget", "edit", "view", "nav", "mode", "pvSort", "pvDisplay", "pvView", "ovView", "comp", "agent", "abstract"])
+      else if (selectedAbstractId) params.push(`abstractId=${encodeURIComponent(selectedAbstractId)}`)
+      const APP_KEYS = new Set(["deal", "pane", "form", "budget", "edit", "view", "nav", "mode", "pvSort", "pvDisplay", "pvView", "ovView", "comp", "agent", "abstract", "abstractId"])
       const existing = new URLSearchParams(window.location.hash.split("?")[1] ?? "")
       existing.forEach((value, key) => { if (!APP_KEYS.has(key)) params.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`) })
     }
@@ -745,7 +753,7 @@ export default function App() {
         scrollMainTo(enterPage(nextPageKey) ? scrollByRoute[routeKey(`#${base}`)] ?? 0 : 0)
       }
     }
-  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView, selectedAbstract])
+  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView, selectedAbstract, selectedAbstractId])
 
   React.useEffect(() => {
     const onScroll = (e: Event) => {
@@ -769,8 +777,10 @@ export default function App() {
       if (page === "spaces") setSelectedSpace(null)
       if (page === "leases") setSelectedLease(null)
       if (page === "doc-vault" || page === "abstraction") {
-        const opened = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("abstract")
+        const q = new URLSearchParams(window.location.hash.split("?")[1] ?? "")
+        const opened = q.get("abstract")
         setSelectedAbstract(opened ? leaseForTenant(opened, undefined) ?? null : null)
+        setSelectedAbstractId(q.get("abstractId"))
       }
       setSelectedTenant(page === "tenants" ? tenant : null)
       setSelectedBudget(page === "budgets" ? findBudgetRef.current(budget) : null)
@@ -1410,6 +1420,17 @@ export default function App() {
       )
     }
 
+    if ((page === "doc-vault" || page === "abstraction") && !selectedAbstract && selectedAbstractId) {
+      return (
+        <AbstractByIdRoute
+          abstractId={selectedAbstractId}
+          headerProps={pagedHeaderProps}
+          backLabel={page === "doc-vault" ? "Doc vault" : "Abstraction"}
+          onBack={() => setSelectedAbstractId(null)}
+        />
+      )
+    }
+
     if ((page === "doc-vault" || page === "abstraction") && selectedAbstract) {
       const abstractHeader = {
         ...pagedHeaderProps,
@@ -1437,7 +1458,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={tenant => { const l = leaseForVaultTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
+          <DocVaultPage key={selectedAssetId} assetName={selectedAsset?.name} view={isMultiAsset ? "list" : "profile"} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : undefined} tenantId={Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tenant")) || undefined} onViewAbstract={(tenant, target) => { if (isLive && target) { setSelectedAbstractId(target.abstractId); return } const l = target?.lease ?? leaseForVaultTenant(tenant, selectedAsset?.name); if (l) setSelectedAbstract(l) }} />
         </div>
       )
     }
@@ -1446,7 +1467,7 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <AbstractionPage key={selectedAssetId} assetName={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} onViewAbstract={setSelectedAbstract} />
+          <AbstractionPage key={selectedAssetId} assetName={isMultiAsset ? undefined : selectedAsset?.name} allowedAssets={isMultiAsset ? allowedAssets : undefined} propertyIds={isMultiAsset ? ASSETS.filter(a => allowedAssets.includes(a.name)).map(a => a.id) : selectedAsset ? [selectedAsset.id] : undefined} onViewAbstract={setSelectedAbstract} onViewAbstractById={setSelectedAbstractId} />
         </div>
       )
     }
@@ -1841,7 +1862,7 @@ export default function App() {
           setSelectedDeal={setSelectedDeal}
           onSpacesNav={() => setSelectedSpace(null)}
           onLeasesNav={() => setSelectedLease(null)}
-          onAbstractNav={() => setSelectedAbstract(null)}
+          onAbstractNav={() => { setSelectedAbstract(null); setSelectedAbstractId(null) }}
           onTenantsNav={() => setSelectedTenant(null)}
           onBudgetsNav={() => { setSelectedBudget(null); setAddingBudget(false); setEditingBudget(false) }}
           onRequirementsNav={() => { setAddingRequirement(false); setEditingRequirement(null) }}

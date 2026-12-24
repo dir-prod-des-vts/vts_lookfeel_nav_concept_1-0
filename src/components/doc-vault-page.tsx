@@ -1,3 +1,5 @@
+import { usePageChat, type ChatCommand } from "@/contexts/chat-pattern"
+import { usePageAnswer } from "@/api/assistant"
 import * as React from "react"
 import { DocVaultUploadDialog } from "@/components/doc-upload/doc-vault-upload-dialog"
 import { cn, cardBase } from "@/lib/utils"
@@ -16,27 +18,29 @@ import { ErrorState } from "@/components/ui/error-state"
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Spinner } from "@/components/ui/spinner"
 import { DocumentViewer } from "@/components/document-viewer"
-import { leaseForVaultTenant, type ViewerDoc } from "@/lib/abstract-data"
 import {
-  ALL_CATEGORIES, BUILDING_CATEGORY_OPTIONS, NOTIFICATIONS, SCOPE_LABEL, TENANT_CATEGORY_OPTIONS, SEARCH_DEBOUNCE_MS,
-  categoryLabel, deleteDocument, docCountText, docFilename, docSpaces, formatDocDate, getSnapshot,
-  mostRecentAbstractDoc, nextInitialLoadState, profileGate, prototypeBody, requestDownload, searchDocs,
-  selectAsset, selectAssetDocs, selectAssetRows, selectTenantGroups, subscribe, viewerDocsFor,
-  assetTitle, spaceNamesText, deleteConfirmText, DOCUMENT_STATUSES, DOCUMENT_STATUS_LABEL, type DocScope, type InitialLoadState, type TenantGroupMeta, type VaultAsset, type VaultDoc,
+  BUILDING_CATEGORY_OPTIONS, NOTIFICATIONS, SCOPE_LABEL, TENANT_CATEGORY_OPTIONS, SEARCH_DEBOUNCE_MS,
+  categoryLabel, docCountText, docFilename, docSpaces, formatDocDate,
+  nextInitialLoadState, profileGate, prototypeBody,
+  spaceNamesText, deleteConfirmText, type FilterKey, type FilterOption, type InitialLoadState, type TenantGroupMeta, type VaultAsset, type VaultDoc,
 } from "@/data/doc-vault"
+import { CAPABILITIES } from "@/api/capabilities"
+import {
+  SHELL_NAME_TO_VAULT_ID, toViewerDocs, useDeleteDocument, useDocVaultProfile, useDocVaultScope, useDownloadDocument, useVaultTenantLease, useViewAbstractResolver,
+  type DocVaultFilters, type ViewAbstractTarget,
+} from "@/api/doc-vault"
 
 // Doc vault, modeled on the VTS app's document vault. With several assets it lists them in office parks;
 // with one asset it shows that asset's profile, where every document is a row in one table.
-// Data comes from the in-memory store in src/data/doc-vault.ts.
-
-type Scope = DocScope
+// Data comes from the hooks in src/api/doc-vault (mock store or the real API, depending on the mode).
 
 const GROUP_BY = ["tenant", "category"] as const
 const DEFAULT_ASSET = "VTS Tower Headquarters"
 const CONTACT_URL = "https://www.vts.com/contact-us"
-/** App asset names that differ from the vault labels, so the shell asset still finds its vault asset. */
-const SHELL_NAME_TO_VAULT_ID: Record<string, string> = { "One Peachtree Center": "peachtree", "Two Union Square": "union-square" }
 const TYPE_LABEL = SCOPE_LABEL
+const NO_DOCS: VaultDoc[] = []
+const NO_GROUPS: TenantGroupMeta[] = []
+const NO_OPTIONS: FilterOption[] = []
 export const TENANT_CATEGORIES = TENANT_CATEGORY_OPTIONS
 export const BUILDING_CATEGORIES = BUILDING_CATEGORY_OPTIONS
 
@@ -56,31 +60,24 @@ function FileName({ name }: { name: string }) {
 /** Only real document rows; with two grouping levels getLeafRows also returns the category group rows. */
 const leafDocs = (row: { getLeafRows: () => { original: VaultDoc; getIsGrouped: () => boolean }[] }) => row.getLeafRows().filter(r => !r.getIsGrouped()).map(r => r.original)
 
+/** Called with the tenant and the resolved target (abstract id and lease) so the shell can open the abstract without a lookup. */
+type ViewAbstractHandler = (tenant: string, target?: ViewAbstractTarget) => void
+
 const Dash = () => <span className="text-sm text-muted-foreground">-</span>
 
 // A group row shows View abstract when its documents all belong to one tenant. The button is enabled when
 // any of them has an abstract. A single document row shows it only when that document has an abstract.
-function AbstractCell({ docs, group, onView }: { docs: VaultDoc[]; group?: boolean; onView?: (tenant: string) => void }) {
+function AbstractCell({ docs, group, onView }: { docs: VaultDoc[]; group?: boolean; onView?: ViewAbstractHandler }) {
+  const resolveAbstract = useViewAbstractResolver()
   const tenant = docs[0]?.tenant
   if (!tenant || !docs.every(d => d.tenant === tenant)) return <Dash />
-  const hasAbstract = Boolean(mostRecentAbstractDoc(docs)) && Boolean(leaseForVaultTenant(tenant))
-  if (!hasAbstract && !group) return <Dash />
-  return <div onClick={e => e.stopPropagation()}><Button variant="outline" size="sm" disabled={!hasAbstract} onClick={() => onView?.(tenant)}><Eye />View abstract</Button></div>
+  const target = resolveAbstract(docs)
+  if (!target && !group) return <Dash />
+  return <div onClick={e => e.stopPropagation()}><Button variant="outline" size="sm" disabled={!target} onClick={() => target && onView?.(target.tenant, target)}><Eye />View abstract</Button></div>
 }
 
 const head = (title: string, justifyEnd = false): ColumnDef<VaultDoc, unknown>["header"] =>
   ({ column, table }) => <DataTableColumnHeader column={column} table={table} title={title} className={justifyEnd ? "justify-end" : undefined} enableColumnPinning enableGrouping />
-
-/** Mock download: builds a small text file with a Blob, since no real files exist. */
-function downloadMock(filename: string) {
-  const url = URL.createObjectURL(new Blob([`Mock copy of ${filename}`], { type: "text/plain" }))
-  const a = document.createElement("a")
-  a.href = url
-  a.download = filename
-  a.rel = "noopener noreferrer"
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 // ─── Empty states ─────────────────────────────────────────────────────────────
 
@@ -150,39 +147,84 @@ function BuildingDocumentsEmpty() {
 
 // ─── Asset profile ────────────────────────────────────────────────────────────
 
+type DocVaultChatCommand = { kind: "filter"; key: "status" | "type"; value: string } | { kind: "group" } | { kind: "clear" }
+const DOC_VAULT_SUGGESTIONS = [
+  { label: "How many documents are still processing?", prompt: "How many documents are still processing?" },
+  { label: "Which tenants have no abstract yet?", prompt: "Which tenants have no abstract yet?" },
+  { label: "What was uploaded most recently?", prompt: "What was uploaded most recently?" },
+]
+const DOC_VAULT_COMMANDS: ChatCommand[] = [
+  { label: "How many documents are still processing?", reply: "", ask: "How many documents are still processing?" },
+  { label: "Which tenants have no abstract yet?", reply: "", ask: "Which tenants have no abstract yet?" },
+  { label: "What was uploaded most recently?", reply: "", ask: "What was uploaded most recently?" },
+  { label: "Show documents still processing", reply: "The table now shows documents that are still processing.", cmd: { kind: "filter", key: "status", value: "processing" } satisfies DocVaultChatCommand },
+  { label: "Show out of scope documents", reply: "The table now shows out of scope documents.", cmd: { kind: "filter", key: "status", value: "do_not_process" } satisfies DocVaultChatCommand },
+  { label: "Show building documents", reply: "The table now shows building documents.", cmd: { kind: "filter", key: "type", value: "building" } satisfies DocVaultChatCommand },
+  { label: "Group by tenant", reply: "The table is grouped by tenant and document type.", cmd: { kind: "group" } satisfies DocVaultChatCommand },
+  { label: "Clear all filters", reply: "All filters are cleared.", cmd: { kind: "clear" } satisfies DocVaultChatCommand },
+]
+
 interface AssetProfileProps {
   asset: VaultAsset
   displayName: string
-  docs: VaultDoc[]
-  groups: TenantGroupMeta[]
+  /** Property ids whose documents the table lists. Empty when the asset is missing or not enabled. */
+  propertyIds: string[]
+  /** True for the all assets table. */
+  aggregate?: boolean
   assetsLoaded: boolean
   enabled: boolean
   outOfScopeFlag: boolean
   tenantId?: number
-  onViewAbstract?: (tenant: string) => void
+  onViewAbstract?: ViewAbstractHandler
   onBackToList?: () => void
   /** Asset titles by asset id. When given, the table lists the documents of several assets and shows each one's asset. */
   assetTitles?: Record<string, string>
 }
 
-function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled, outOfScopeFlag, tenantId, onViewAbstract, onBackToList, assetTitles }: AssetProfileProps) {
-  // The deep link groups the table by tenant and opens the linked tenant.
-  const deepGroup = React.useMemo(() => (tenantId != null ? groups.find(g => g.tenantId === tenantId) : undefined), [groups, tenantId])
+function AssetProfile({ asset, displayName, propertyIds, aggregate, assetsLoaded, enabled, outOfScopeFlag, tenantId, onViewAbstract, onBackToList, assetTitles }: AssetProfileProps) {
   const [search, setSearch] = React.useState("")
   const [query, setQuery] = React.useState("")
   const [active, setActive] = React.useState<Record<string, string[]>>({ type: ["tenant"] })
+  // Data: the hook returns final rows (search and filters applied) plus the unfiltered documents for the gates.
+  const profileQuery = useDocVaultProfile(propertyIds, { keywords: query, ...active } as DocVaultFilters, { aggregate })
+  const profile = profileQuery.data
+  const docs = profile?.docs ?? NO_DOCS
+  const groups: TenantGroupMeta[] = profile?.groups ?? NO_GROUPS
+  // The deep link groups the table by tenant and opens the linked tenant.
+  const deepGroup = React.useMemo(() => (tenantId != null ? groups.find(g => g.tenantId === tenantId) : undefined), [groups, tenantId])
   const [viewing, setViewing] = React.useState<VaultDoc | null>(null)
   const [uploadOpen, setUploadOpen] = React.useState(false)
-  const [grouping, setGrouping] = React.useState<string[]>(() => (deepGroup ? [...GROUP_BY] : []))
+  const [grouping, setGrouping] = React.useState<string[]>([])
+  // The data loads after mount, so the deep link groups the table once the linked tenant arrives.
+  const deepApplied = React.useRef(false)
+  React.useEffect(() => { if (deepGroup && !deepApplied.current) { deepApplied.current = true; setGrouping([...GROUP_BY]) } }, [deepGroup])
   const [deleting, setDeleting] = React.useState<VaultDoc | null>(null)
+
+  // The header chat knows this page: quick actions that change the table, and answers from the same data.
+  const answer = usePageAnswer({ page: "doc-vault", propertyIds })
+  usePageChat({
+    label: "Doc vault",
+    suggestions: DOC_VAULT_SUGGESTIONS,
+    commandSuggestions: DOC_VAULT_COMMANDS,
+    onCommand: cmd => {
+      const c = cmd as DocVaultChatCommand
+      if (c.kind === "filter") setActive(prev => ({ ...prev, [c.key]: [c.value] }))
+      else if (c.kind === "group") setGrouping([...GROUP_BY])
+      else setActive({})
+    },
+    answer,
+  })
   // The deep link keeps every tenant in the list and opens only the linked tenant; categories stay closed.
   const deepExpanded = React.useMemo<Record<string, boolean> | undefined>(() => (deepGroup ? Object.fromEntries(groups.filter(g => g.tenantId === tenantId).map(g => [`tenant:${g.id}`, true])) : undefined), [deepGroup, groups, tenantId])
-  const loading = asset.profileLoad === "loading"
-  const failed = asset.profileLoad === "error"
+  // No data and no error yet counts as loading, so the gap between the asset list and the first fetch never reads as empty.
+  const loading = profileQuery.isLoading || (propertyIds.length > 0 && !profile && !profileQuery.error)
+  const failed = Boolean(profileQuery.error) && !profile
   // A query that is loading or failed has no result yet, so it counts as zero documents.
   const loadedCount = loading || failed ? 0 : docs.length
-  const [initialLoad, setInitialLoad] = React.useState<InitialLoadState>(() => nextInitialLoadState("pending", { isLoading: loading, hasError: failed, totalCount: loadedCount }))
-  React.useEffect(() => { setInitialLoad(prev => nextInitialLoadState(prev, { isLoading: loading, hasError: failed, totalCount: loadedCount })) }, [loading, failed, loadedCount])
+  // Until the asset list has loaded the property ids are unknown, so that gap is loading too, never an empty vault.
+  const initLoading = loading || !assetsLoaded
+  const [initialLoad, setInitialLoad] = React.useState<InitialLoadState>(() => nextInitialLoadState("pending", { isLoading: initLoading, hasError: failed, totalCount: loadedCount }))
+  React.useEffect(() => { setInitialLoad(prev => nextInitialLoadState(prev, { isLoading: initLoading, hasError: failed, totalCount: loadedCount })) }, [initLoading, failed, loadedCount])
 
   // The query follows the typed search after a short pause, like the VTS app.
   React.useEffect(() => {
@@ -192,23 +234,13 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
   }, [search, query])
 
   const searching = query.trim().length > 0
-  const searched = React.useMemo(() => searchDocs(docs, query), [docs, query])
-  const tenants = React.useMemo(() => Array.from(new Set(docs.filter(d => d.scope === "tenant").map(d => d.tenant!))).sort((a, b) => a.localeCompare(b)), [docs])
-  const categories = React.useMemo(() => Array.from(new Set<string>([...ALL_CATEGORIES, ...docs.map(d => d.category).filter(Boolean)])), [docs])
-
   const filterDefs: FilterDef[] = [
-    { key: "type", label: "Type", options: (Object.keys(TYPE_LABEL) as Scope[]).map(k => ({ label: `${TYPE_LABEL[k]} (${searched.filter(d => d.scope === k).length})`, value: k })) },
-    { key: "tenant", label: "Tenant", options: tenants.map(t => ({ label: t, value: t })) },
-    { key: "category", label: "Document type", options: categories.map(c => ({ label: c, value: c })) },
-    { key: "status", label: "Status", options: DOCUMENT_STATUSES.map(s => ({ label: DOCUMENT_STATUS_LABEL[s], value: s })) },
-  ]
-
-  const rows = React.useMemo(() => searched.filter(d =>
-    (active.type?.length ? active.type.includes(d.scope) : true) &&
-    (active.tenant?.length ? active.tenant.includes(d.tenant ?? "") : true) &&
-    (active.category?.length ? active.category.includes(d.category) : true) &&
-    (active.status?.length ? active.status.includes(d.status ?? "") : true)
-  ), [searched, active])
+    { key: "type", label: "Type" },
+    { key: "tenant", label: "Tenant" },
+    { key: "category", label: "Document type" },
+    { key: "status", label: "Status" },
+  ].map(d => ({ ...d, options: profile?.filterOptions[d.key as FilterKey] ?? NO_OPTIONS }))
+  const rows = profile?.rows ?? NO_DOCS
 
   // Searching groups the table by tenant and document type; clearing the search ungroups it.
   const firstRun = React.useRef(true)
@@ -219,7 +251,7 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
 
   const gate = profileGate({ assetsLoaded, asset: { docVaultEnabled: enabled }, initialLoadState: initialLoad, isLoading: loading, hasError: failed, totalCount: docs.length, hasSearch: searching })
   const body = gate === "working"
-    ? prototypeBody({ enabled: true, totalDocs: docs.length, typeFilter: active.type, searching, buildingDocs: docs.filter(d => d.scope === "building").length })
+    ? prototypeBody({ enabled: true, totalDocs: docs.length, typeFilter: active.type, searching, buildingDocs: profile?.buildingDocs.length ?? 0 })
     : null
   const canUpload = asset.docVaultCanUpload && enabled && !assetTitles
 
@@ -228,16 +260,16 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
   const [lastViewed, setLastViewed] = React.useState<VaultDoc | null>(null)
   React.useEffect(() => { if (viewing) setLastViewed(viewing) }, [viewing])
   const viewerSource = viewing ?? lastViewed
-  const viewerLease = viewerSource?.tenant ? leaseForVaultTenant(viewerSource.tenant, assetTitles?.[viewerSource.assetId] ?? displayName) : undefined
-  const viewerDocs = React.useMemo<ViewerDoc[]>(() => viewerSource
-    ? viewerDocsFor(viewerSource, docs).map(d => ({ id: d.id, filename: docFilename(d), category: categoryLabel(d), status: d.status, uploaded: d.uploaded ?? "", scope: d.scope }))
-    : [], [docs, viewerSource])
+  const viewerLease = useVaultTenantLease(viewerSource?.tenant, viewerSource ? assetTitles?.[viewerSource.assetId] ?? displayName : undefined)
+  const resolveAbstract = useViewAbstractResolver()
+  const viewerDocs = React.useMemo(() => (viewerSource ? toViewerDocs(viewerSource, docs) : []), [docs, viewerSource])
 
-  const download = React.useCallback((d: VaultDoc) => {
-    const res = requestDownload(d.id)
-    if (res.ok) downloadMock(res.value.filename)
-    else toast.error(res.error)
-  }, [])
+  const { mutate: downloadDoc } = useDownloadDocument()
+  const download = React.useCallback(async (d: VaultDoc) => {
+    const res = await downloadDoc(d)
+    if (!res.ok) toast.error(res.error.message)
+  }, [downloadDoc])
+  const { mutate: deleteDoc } = useDeleteDocument()
 
   const columns = React.useMemo<ColumnDef<VaultDoc, unknown>[]>(() => [
     { id: "tenant", accessorFn: d => d.groupId ?? d.tenant ?? "", aggregatedCell: () => null, sortingFn: (a, b) => (a.original.tenant ?? "").localeCompare(b.original.tenant ?? "") || (!a.original.tenant && !b.original.tenant ? (b.original.uploaded ?? "").localeCompare(a.original.uploaded ?? "") : 0) || sortCategory(a, b), header: head("Tenant"), cell: ({ row }) => {
@@ -260,9 +292,10 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
     { accessorKey: "category", aggregatedCell: () => null, sortingFn: (a, b) => sortCategory(a, b), header: head("Document type"), cell: ({ row }) => <span className="text-sm">{categoryLabel(row.original)}</span> },
     { accessorKey: "filename", aggregatedCell: () => null, size: 220, header: head("Document"), cell: ({ row }) => <FileName name={docFilename(row.original)} /> },
     { id: "asset", aggregatedCell: () => null, accessorFn: d => assetTitles?.[d.assetId] ?? displayName, header: head("Asset"), cell: ({ row }) => <span className="text-sm">{assetTitles?.[row.original.assetId] ?? displayName}</span> },
-    { id: "space", aggregatedCell: () => null, accessorFn: d => docSpaces(d), header: head("Space"), cell: ({ row }) => <span className="text-sm text-muted-foreground">{docSpaces(row.original)}</span> },
+    ...(CAPABILITIES.documentSpaces ? [{ id: "space", aggregatedCell: () => null, accessorFn: (d: VaultDoc) => docSpaces(d), header: head("Space"), cell: ({ row }: { row: { original: VaultDoc } }) => <span className="text-sm text-muted-foreground">{docSpaces(row.original)}</span> }] : []),
     { id: "type", aggregatedCell: () => null, accessorFn: d => TYPE_LABEL[d.scope], header: head("Type"), cell: ({ row }) => <Badge variant="outline" className="font-medium">{row.original.scope === "tenant" ? "Tenant" : "Building"}</Badge> },
-    { id: "uploaded", accessorFn: d => d.uploaded ?? "", aggregatedCell: () => null, header: head("Modified"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{formatDocDate(row.original.uploaded)}</span> },
+    // The live API only has the upload date, so without a modified date the column is "Uploaded".
+    { id: "uploaded", accessorFn: d => d.uploaded ?? "", aggregatedCell: () => null, header: head(CAPABILITIES.documentModified ? "Modified" : "Uploaded"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{formatDocDate(row.original.uploaded)}</span> },
     { accessorKey: "status", header: head("Status"), cell: ({ row }) => <DocStatusPill doc={row.original} outOfScopeFlag={outOfScopeFlag} />,
       // A tenant row shows the status of its whole document set; category rows and building documents show none.
       aggregatedCell: ({ row }) => {
@@ -285,12 +318,13 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
 
   const grouped = grouping.join() === GROUP_BY.join()
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleting) return
-    const res = deleteDocument(deleting.id)
-    if (res.ok) toast(NOTIFICATIONS.deleteSuccess)
-    else toast.error(res.error)
+    const doc = deleting
     setDeleting(null)
+    const res = await deleteDoc(doc)
+    if (res.ok) toast(NOTIFICATIONS.deleteSuccess)
+    else toast.error(res.error.message)
   }
 
   return (
@@ -342,7 +376,7 @@ function AssetProfile({ asset, displayName, docs, groups, assetsLoaded, enabled,
         tenantName={viewing?.tenant}
         docs={viewerDocs}
         initialDocId={viewing?.id}
-        onViewAbstract={onViewAbstract ? l => { setViewing(null); onViewAbstract(l.tenant) } : undefined}
+        onViewAbstract={onViewAbstract ? l => { setViewing(null); onViewAbstract(l.tenant, resolveAbstract(docs.filter(d => d.tenant === l.tenant), assetTitles?.[viewerSource?.assetId ?? ""] ?? displayName)) } : undefined}
       />
       <DocVaultUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} assetId={asset.id} assetName={displayName} />
 
@@ -370,7 +404,7 @@ export interface DocVaultPageProps {
   assetName?: string
   /** False when lease abstraction is not turned on for the asset. */
   enabled?: boolean
-  onViewAbstract?: (tenant: string) => void
+  onViewAbstract?: ViewAbstractHandler
   /** Which view opens first. Defaults to the profile. Use "list" when zero or several assets are selected. */
   view?: "list" | "profile"
   /** The global asset filter: limits the asset list to these asset ids. */
@@ -384,44 +418,25 @@ export interface DocVaultPageProps {
 }
 
 export function DocVaultPage({ className, assetName = DEFAULT_ASSET, enabled = true, onViewAbstract, view = "profile", propertyIds, tenantId, outOfScopeFlag = true }: DocVaultPageProps) {
-  const snap = React.useSyncExternalStore(subscribe, getSnapshot)
   // With zero or several assets selected the page shows the same documents table, across those assets.
   const multi = view === "list"
-
-  const rows = React.useMemo(() => selectAssetRows(snap), [snap])
-  const scoped = React.useMemo(() => rows.filter(a => !propertyIds || propertyIds.includes(a.id)), [rows, propertyIds])
-  const shellAsset = selectAsset(snap, SHELL_NAME_TO_VAULT_ID[assetName] ?? assetName)
-  const found = shellAsset
-  // An asset that is not in the vault store has the vault turned off: it shows the not enabled placeholder, never another asset's documents.
-  const single = found ?? ({ id: assetName, itemId: "", labelOne: null, labelOneFallback: "Asset profile", labelTwo: null, cityName: "", collectionId: "", collectionLabel: null, docVaultEnabled: false, docVaultCanUpload: false, profileLoad: "ready" } as VaultAsset)
-  const asset = multi ? ({ ...single, id: "all-assets", docVaultEnabled: true, docVaultCanUpload: false, profileLoad: "ready" } as VaultAsset) : single
-
-  // A tenant document without a category belongs to the Other folder; only building documents show a dash.
-  const withCategory = (list: VaultDoc[]) => list.map(d => (d.scope === "tenant" && !d.category ? { ...d, category: "Other" } : d))
-  const docs = React.useMemo(
-    () => withCategory(multi ? scoped.flatMap(a => selectAssetDocs(snap, a.id) as VaultDoc[]) : (selectAssetDocs(snap, single.id) as VaultDoc[])),
-    [snap, multi, scoped, single.id],
-  )
-  const groups = React.useMemo(() => {
-    const ofAsset = (id: string) => selectTenantGroups(snap, id, docs.filter(d => d.assetId === id)).map(({ documents: _documents, ...g }) => g) as TenantGroupMeta[]
-    return multi ? scoped.flatMap(a => ofAsset(a.id)) : ofAsset(single.id)
-  }, [snap, multi, scoped, single.id, docs])
-  const assetTitleById = React.useMemo(() => Object.fromEntries(scoped.map(a => [a.id, assetTitle(a)])), [scoped])
+  const scope = useDocVaultScope({ assetName, view, propertyIds, enabled })
+  const { asset, found } = scope
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <AssetProfile
         key={asset.id}
         asset={asset}
-        displayName={multi ? "All assets" : !found ? "Asset profile" : !SHELL_NAME_TO_VAULT_ID[assetName] ? assetTitle(found) : assetName}
-        docs={docs}
-        groups={groups}
-        assetsLoaded={snap.listLoad !== "loading"}
+        displayName={multi ? "All assets" : !found ? "Asset profile" : !SHELL_NAME_TO_VAULT_ID[assetName] ? (asset.labelOne || asset.labelOneFallback) : assetName}
+        propertyIds={scope.propertyIds}
+        aggregate={multi}
+        assetsLoaded={scope.assetsLoaded}
         enabled={multi ? enabled : enabled && asset.docVaultEnabled}
         outOfScopeFlag={outOfScopeFlag}
         tenantId={tenantId}
         onViewAbstract={onViewAbstract}
-        assetTitles={multi ? assetTitleById : undefined}
+        assetTitles={multi ? scope.assetTitles : undefined}
       />
     </div>
   )

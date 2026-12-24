@@ -14,6 +14,8 @@ export interface ChatCommand {
   label: string
   reply: string
   cmd?: unknown
+  /** When set, picking the chip asks this question (the page answers it) instead of running a command. */
+  ask?: string
 }
 
 export interface ChatContext {
@@ -29,6 +31,17 @@ export interface ChatContext {
 export interface PageChatContext {
   label: string
   suggestions: { label: string; prompt: string }[]
+  /** Quick actions the header chat offers on this page. Each one runs `onCommand(cmd)` and replies with `reply`. */
+  commandSuggestions?: ChatCommand[]
+  onCommand?: (cmd: unknown) => void
+  /** Answers a typed question about this page. When it is missing the chat gives its general reply. */
+  answer?: (question: string) => Promise<string>
+}
+
+/** The answer a page gives to a typed question, or null when the page does not answer (the chat then uses its own reply). */
+export async function pageAnswer(ctx: PageChatContext | null, question: string): Promise<string | null> {
+  if (!ctx?.answer) return null
+  try { return await ctx.answer(question) } catch { return "I could not look that up right now. Please try again." }
 }
 
 interface ChatPatternContextValue {
@@ -117,4 +130,28 @@ export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProvide
       {children}
     </ChatPatternContext.Provider>
   )
+}
+
+/**
+ * A page registers what its header chat knows about it: a label, suggested questions, quick actions and an
+ * answerer. Handlers can change on every render; the chat always calls the latest ones. The registration is
+ * removed when the page unmounts.
+ */
+export function usePageChat(config: PageChatContext) {
+  const { setPageContext } = useChatPattern()
+  const latest = React.useRef(config)
+  latest.current = config
+  const hasCommand = Boolean(config.onCommand)
+  const hasAnswer = Boolean(config.answer)
+  const key = JSON.stringify([config.label, config.suggestions, config.commandSuggestions])
+  React.useEffect(() => {
+    setPageContext({
+      label: latest.current.label,
+      suggestions: latest.current.suggestions,
+      commandSuggestions: latest.current.commandSuggestions,
+      onCommand: hasCommand ? (cmd: unknown) => latest.current.onCommand?.(cmd) : undefined,
+      answer: hasAnswer ? (q: string) => latest.current.answer!(q) : undefined,
+    })
+    return () => setPageContext(null)
+  }, [key, hasCommand, hasAnswer, setPageContext])
 }

@@ -1,45 +1,14 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import type { Lease } from "@/components/leases-page"
-import { docPages, fmtDate, type AbstractField, type Citation, type ViewerDoc } from "@/lib/abstract-data"
+import type { AbstractField, Citation, DocumentMatch } from "@/api/abstract"
 import { Clock, FileText } from "lucide-react"
 
 // Search results for the viewer navigation panel: abstract field matches and matches inside the
-// text of every document in the set. Pure matching lives in the helpers below.
+// text of every document in the set. The document matches come from the search hook, the field matches are local.
 
-export interface PdfMatch {
-  docId: string; category: string; filename: string; page: number; para: string; text: string
-  /** Text around the occurrence, and the occurrence itself, for the result snippet. */
-  contextBefore: string; matchedText: string; contextAfter: string; occurrence: number
-}
-
-const CONTEXT_CHARS = 40
-
-/** One result per occurrence of the query in the text of every document (case-insensitive). */
-export function findDocumentMatches(query: string, docs: ViewerDoc[], lease?: Lease, assetName?: string): PdfMatch[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return []
-  return docs.flatMap(d =>
-    docPages(d, lease, assetName).flatMap(p =>
-      p.paragraphs.flatMap(par => {
-        const lower = par.text.toLowerCase()
-        const out: PdfMatch[] = []
-        let i = lower.indexOf(q)
-        while (i !== -1) {
-          const end = i + q.length
-          out.push({
-            docId: d.id, category: d.category, filename: d.filename, page: p.page, para: par.id, text: par.text,
-            contextBefore: par.text.slice(Math.max(0, i - CONTEXT_CHARS), i), matchedText: par.text.slice(i, end),
-            contextAfter: par.text.slice(end, end + CONTEXT_CHARS), occurrence: out.length,
-          })
-          i = lower.indexOf(q, end)
-        }
-        return out
-      }),
-    ),
-  )
-}
+/** One occurrence of the query in the text of a document. Comes from useDocumentSearch. */
+export type PdfMatch = DocumentMatch
 
 /** What the viewer shows for a field value: silent fields read 'Silent'. */
 export const fieldDisplayValue = (f: AbstractField) => (f.silent ? "Silent" : f.value)
@@ -109,7 +78,7 @@ export const ViewerSearchResults = React.forwardRef<HTMLDivElement, ViewerSearch
                 <Button variant="outline" className="h-auto w-full flex-col items-start gap-0.5 px-2.5 py-1.5 text-left whitespace-normal" onClick={() => onOpenField(f)}>
                   <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
                     <HighlightedText text={f.label} query={query} />
-                    {f.history && f.history.length > 1 && <Clock className="size-3 text-primary" aria-label={`${f.history.length} versions`} />}
+                    {f.history.length > 1 && <Clock className="size-3 text-primary" aria-label={`${f.history.length} versions`} />}
                   </span>
                   <span className="text-sm"><HighlightedText text={fieldDisplayValue(f)} query={query} /></span>
                 </Button>
@@ -151,5 +120,5 @@ export const ViewerSearchResults = React.forwardRef<HTMLDivElement, ViewerSearch
   )
 })
 
-export const matchCitation = (m: PdfMatch): Citation => ({ category: m.category, page: m.page, para: m.para })
-export const docLabel = (d: ViewerDoc) => `${d.category}, ${d.filename}, ${fmtDate(d.uploaded)}`
+/** The place in a document a search result points at. The document id is the viewer's own id for the document. */
+export const matchCitation = (m: PdfMatch): Citation => ({ documentId: m.docId, page: m.page, boxes: [], paragraphId: m.para, paragraphText: m.text })
