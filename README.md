@@ -1,5 +1,9 @@
 # VTS Reimagined prototype
 
+This is a design prototype, not a production app. It runs on sample data and is hosted on GitHub Pages only so people can click through it. It is not connected to a real backend, and nothing here is meant to be deployed as is.
+
+To use this work, the screens and the `src/api/` data layer need to be moved into the real Reimagined codebase and run in a proper environment (for example Reimagined on the acceptance environment), where they read real data. The "Doc vault and Abstraction: handing off to Reimagined" section below, and the Confluence pages it points to, describe how.
+
 React 19, TypeScript, Vite, Tailwind v4 and shadcn on `@base-ui/react`. Deployed to GitHub Pages. The design system files are copied from Reimagined with provenance headers (synced at commit 149b3d52).
 
 ```bash
@@ -8,6 +12,7 @@ npm run dev        # http://localhost:5174/vts_lookfeel_nav_concept_1-0/
 npm run build      # tsc -b && vite build
 npm run lint:badges
 npm run lint:data-layer
+npm run lint:routes
 ```
 
 ## Versions (hash addresses)
