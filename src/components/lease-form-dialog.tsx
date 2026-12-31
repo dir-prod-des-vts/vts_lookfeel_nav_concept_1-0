@@ -220,7 +220,7 @@ export function LeaseFormDialog({ open, onOpenChange, defaultAsset, defaultSpace
               </FieldGroup>
             </Section>
           </div>
-          <DialogFooter className="border-t border-border/60 p-4">
+          <DialogFooter className="mx-0 mb-0 border-t border-border/60 p-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit">{lease ? "Save" : "Add lease"}</Button>
           </DialogFooter>

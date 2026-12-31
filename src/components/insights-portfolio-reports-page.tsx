@@ -364,7 +364,7 @@ function LeasingExcelDialog({ open, onOpenChange }: { open: boolean; onOpenChang
               )}
             </div>
           </div>
-          <DialogFooter className="p-4">
+          <DialogFooter className="mx-0 mb-0 p-4">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button disabled={noColumns || errors.length > 0} onClick={doExport}>{dirty ? "Save and export" : "Export"}</Button>
           </DialogFooter>

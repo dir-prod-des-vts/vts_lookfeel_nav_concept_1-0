@@ -112,7 +112,7 @@ export function RecordFormDialog({ open, onOpenChange, title, description, submi
               </Section>
             ))}
           </div>
-          <DialogFooter className="border-t border-border/60 p-4">
+          <DialogFooter className="mx-0 mb-0 border-t border-border/60 p-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit">{submitLabel}</Button>
           </DialogFooter>
