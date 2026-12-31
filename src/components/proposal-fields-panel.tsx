@@ -24,7 +24,7 @@ export function ProposalFieldsPanel() {
   })).filter(g => g.fields.length > 0)
 
   return (
-    <div className="flex flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-col gap-2 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{onCount} of {total} turned on</p>
@@ -47,7 +47,7 @@ export function ProposalFieldsPanel() {
         </label>
       </div>
       <Separator />
-      <ScrollArea className="h-80">
+      <ScrollArea className="min-h-0 flex-1">
         <Accordion multiple defaultValue={q ? groups.map(g => g.id) : ["metrics", "income"]} className="px-4">
           {groups.map(g => {
             const all = FIELDS.filter(d => d.group === g.id)

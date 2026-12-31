@@ -57,6 +57,7 @@ import { useProposalFlags, setMostLikely, setValidUntil, validityState } from "@
 import { setDealFirm, useDealFirms } from "@/lib/deal-firms"
 import { EMAIL_FIELD_LABEL, useDealEmailUpdates } from "@/lib/deal-email-updates"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { downloadCsv } from "@/lib/export-csv"
 import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
@@ -552,6 +553,7 @@ type CardCompare = {
   onCheck?: (checked: boolean) => void
   mostLikely?: boolean
   onMostLikely?: () => void
+  onDraftCounter?: () => void
   current?: boolean
   validUntil?: string
   onValidUntil?: (date: string) => void
@@ -581,10 +583,10 @@ function ProposalMarkers({ dealId, rounds }: { dealId: string; rounds: ProposalR
 }
 
 /** Most likely and expiry date, kept out of the way in a menu at the top right of a card or table column. */
-function ProposalMoreMenu({ label, mostLikely, onMostLikely, validUntil, onValidUntil }: { label: string; mostLikely?: boolean; onMostLikely?: () => void; validUntil?: string; onValidUntil?: (date: string) => void }) {
+function ProposalMoreMenu({ label, mostLikely, onMostLikely, validUntil, onValidUntil, onDraftCounter }: { label: string; mostLikely?: boolean; onMostLikely?: () => void; validUntil?: string; onValidUntil?: (date: string) => void; onDraftCounter?: () => void }) {
   const [open, setOpen] = React.useState(false)
   const [date, setDate] = React.useState(validUntil ?? "")
-  if (!onMostLikely && !onValidUntil) return null
+  if (!onMostLikely && !onValidUntil && !onDraftCounter) return null
   return (
     <>
       <DropdownMenu>
@@ -592,6 +594,7 @@ function ProposalMoreMenu({ label, mostLikely, onMostLikely, validUntil, onValid
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {onDraftCounter && <DropdownMenuItem onClick={onDraftCounter}>Draft counter</DropdownMenuItem>}
           {onMostLikely && <DropdownMenuItem onClick={onMostLikely}>{mostLikely ? "Unmark as most likely" : "Mark as most likely"}</DropdownMenuItem>}
           {onValidUntil && <DropdownMenuItem onClick={() => { setDate(validUntil ?? ""); setOpen(true) }}>{validUntil ? "Change expiry date" : "Set expiry date"}</DropdownMenuItem>}
         </DropdownMenuContent>
@@ -655,7 +658,7 @@ function ProposalCard({ round, sf, measure, compare, fieldCtx, onCashflow, onDet
             {compare?.validUntil && validityState(compare.validUntil) === "soon" && <Badge variant="warning">Expires soon</Badge>}
           </div>
           <span className="flex shrink-0 items-center">
-            <ProposalMoreMenu label={round.label} mostLikely={compare?.mostLikely} onMostLikely={compare?.onMostLikely} validUntil={compare?.validUntil} onValidUntil={compare?.onValidUntil} />
+            <ProposalMoreMenu label={round.label} mostLikely={compare?.mostLikely} onMostLikely={compare?.onMostLikely} validUntil={compare?.validUntil} onValidUntil={compare?.onValidUntil} onDraftCounter={compare?.onDraftCounter} />
           </span>
         </div>
         <div className="flex min-w-0 items-start gap-2">
@@ -806,7 +809,8 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
   const uwKey = `vts-underwriting-${deal.id}`
   const [underwriting, setUnderwriting] = React.useState<ProposalRound | null>(() => { try { const v = localStorage.getItem(uwKey); return v ? JSON.parse(v) : null } catch { return null } })
   const [uwOpen, setUwOpen] = React.useState(false)
-  const [counterOpen, setCounterOpen] = React.useState(false)
+  const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const [counterTarget, setCounterTarget] = React.useState<ProposalRound | null>(null)
   const saveUnderwriting = (v: Record<string, string>) => {
     const r: ProposalRound = { label: "Underwriting", party: "prior", date: "Underwriting", rent: Number(v.rent), ti: Number(v.ti || 0), freeRent: Number(v.freeRent || 0), term: Number(v.term), escalation: v.escalation || "None", options: "None" }
     setUnderwriting(r); setSelectedRefs(prev => new Set(prev).add("underwriting"))
@@ -1119,7 +1123,6 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             className={cn(ICON_BTN_CLS, view === "table" && "bg-primary/10")}>
             <Table2 className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setCounterOpen(true)}>Draft counter</Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Export comparison" className={ICON_BTN_CLS} />}>
               <Download className="h-3.5 w-3.5" />
@@ -1129,18 +1132,22 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
               <DropdownMenuItem onClick={() => exportCommittee("csv")}>Excel (CSV)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Popover>
-            <PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Compare settings"
-              className={cn(ICON_BTN_CLS, compareCustomized && "bg-primary/10")} />}>
-              <Settings className="h-3.5 w-3.5" />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[28rem] max-w-[calc(100vw-2rem)] gap-0 p-0">
-             <Tabs defaultValue="fields" className="gap-0">
+          <Button variant="outline" size="icon" aria-label="Compare settings" onClick={() => setSettingsOpen(true)}
+            className={cn(ICON_BTN_CLS, compareCustomized && "bg-primary/10")}>
+            <Settings className="h-3.5 w-3.5" />
+          </Button>
+          <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+            <SheetContent side="right" className="flex w-[28rem] max-w-full flex-col gap-0 p-0 sm:max-w-[28rem]">
+             <SheetHeader className="border-b border-border">
+               <SheetTitle>Compare settings</SheetTitle>
+               <SheetDescription>Choose what to compare on and which KPIs and lines to show.</SheetDescription>
+             </SheetHeader>
+             <Tabs defaultValue="fields" className="min-h-0 flex-1 gap-0">
               <TabsList variant="line" className="w-full justify-start rounded-none border-b border-border px-3">
                 <TabsTrigger value="fields">KPIs and lines</TabsTrigger>
                 <TabsTrigger value="compare">Compare</TabsTrigger>
               </TabsList>
-              <TabsContent value="compare" className="min-h-[28rem]">
+              <TabsContent value="compare" className="flex-1 overflow-y-auto">
               <div className="flex flex-col gap-2 px-4 py-3">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-foreground">Compare on</p>
@@ -1203,21 +1210,21 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 </div>
               </div>
               </TabsContent>
-              <TabsContent value="fields" className="min-h-[28rem]">
+              <TabsContent value="fields" className="min-h-0 flex-1">
                 <ProposalFieldsPanel />
               </TabsContent>
              </Tabs>
-            </PopoverContent>
-          </Popover>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
 
       <CounterLoiDialog
-        open={counterOpen}
-        onOpenChange={setCounterOpen}
+        open={counterTarget !== null}
+        onOpenChange={o => { if (!o) setCounterTarget(null) }}
         dealKey={deal.id}
         tenant={deal.tenant}
-        tenantAsk={[...rounds].reverse().find(r => r.party === "tenant") ?? null}
+        tenantAsk={counterTarget}
         start={{ rent: budget.rent, ti: budget.ti, freeRent: budget.freeRent, term: budget.term, escalation: budget.escalation, options: budget.options }}
       />
 
@@ -1262,6 +1269,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   onCheck: on => togglePicked(c.key, on),
                   mostLikely: c.kind === "proposal" && mostLikely === c.round.label,
                   onMostLikely: c.kind === "proposal" ? () => toggleMostLikely(c.round.label) : undefined,
+                  onDraftCounter: c.kind === "proposal" && c.round.party === "tenant" ? () => setCounterTarget(c.round) : undefined,
                   current: c.kind === "proposal" && c.round.label === currentLabel,
                   validUntil: c.kind === "proposal" ? flags.validUntil[c.round.label] : undefined,
                   onValidUntil: c.kind === "proposal" ? (d: string) => setValidUntil(deal.id, c.round.label, d) : undefined,
@@ -1281,32 +1289,30 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
         const baseColumns = cols.map(c => { const b = baseFor(c); return b ? buildColumn(b.round, deal.sf, measure, ctxFor(b.round)) : null })
         const layout = statementLayout(fieldPrefs, columns, fieldPrefs.hideEmpty)
         const kpiDefs = withoutLead(layout.kpis, metric)
-        const colCount = cols.length + 1
         return (
-          <div className="rounded-xl border border-border overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="overflow-hidden rounded-xl border border-border">
               <Table containerProps={{ className: "max-h-[70vh] overflow-auto" }}>
                 <TableHeader>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="sticky left-0 top-0 z-30 w-44 bg-muted py-4">Line item</TableHead>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="sticky left-0 top-0 z-30 h-auto w-56 min-w-56 border-r border-border bg-muted py-3 align-top">Line item</TableHead>
                     {cols.map((c, i) => {
                       const r = c.round
                       const cfg = PARTY_CONFIG[r.party]
                       return (
-                        <TableHead key={c.key} className={cn("sticky top-0 z-20 bg-muted text-right whitespace-nowrap py-4", c === baselineCard && "left-44 z-30")}>
-                          <div className="flex items-start justify-end gap-1">
-                            <div className="font-semibold text-foreground">{r.label}</div>
+                        <TableHead key={c.key} className="sticky top-0 z-20 h-auto min-w-44 bg-muted py-3 align-top whitespace-normal">
+                          <div className="flex items-start justify-between gap-1">
+                            <div className="text-right font-semibold text-foreground">{r.label}</div>
                             {c.kind === "proposal" && (
-                              <ProposalMoreMenu label={r.label} mostLikely={mostLikely === r.label} onMostLikely={() => toggleMostLikely(r.label)} validUntil={flags.validUntil[r.label]} onValidUntil={(d: string) => setValidUntil(deal.id, r.label, d)} />
+                              <ProposalMoreMenu label={r.label} mostLikely={mostLikely === r.label} onMostLikely={() => toggleMostLikely(r.label)} validUntil={flags.validUntil[r.label]} onValidUntil={(d: string) => setValidUntil(deal.id, r.label, d)} onDraftCounter={r.party === "tenant" ? () => setCounterTarget(r) : undefined} />
                             )}
                           </div>
-                          <div className="flex flex-wrap justify-end gap-1 pt-1">
+                          <div className="flex min-h-5 flex-wrap justify-end gap-1 pt-1">
                             {!r.label.toLowerCase().includes(cfg.pillText.toLowerCase()) && <Badge variant={cfg.tone}>{cfg.pillText}</Badge>}
                             {c === baselineCard && <Badge variant="neutral">Baseline</Badge>}
                             {c.kind === "proposal" && r.label === currentLabel && <Badge variant="info">Current</Badge>}
                             {c.kind === "proposal" && mostLikely === r.label && <Badge variant="success">Most likely</Badge>}
                           </div>
-                          <Button variant="link" size="sm" className="h-auto px-0 pt-1" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
+                          <Button variant="link" size="sm" className="ml-auto flex h-auto px-0 pt-1" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
                         </TableHead>
                       )
                     })}
@@ -1314,13 +1320,13 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 </TableHeader>
                 <TableBody>
                   <TableRow className="bg-background">
-                    <TableCell className="sticky left-0 z-10 bg-background font-semibold text-foreground">{METRIC_LABELS[metric]}</TableCell>
+                    <TableCell className="sticky left-0 z-10 w-56 min-w-56 border-r border-border bg-background font-semibold text-foreground">{METRIC_LABELS[metric]}</TableCell>
                     {cols.map(c => {
                       const b = baseFor(c)
                       const value = metricValue(c.round, deal.sf, measure, metric)
                       const v = b ? variance(value, metricValue(b.round, deal.sf, measure, metric), varMode) : null
                       return (
-                        <TableCell key={c.key} className={cn("text-right tabular-nums whitespace-nowrap font-semibold text-foreground", c === baselineCard && "sticky left-44 z-10 bg-background")}>
+                        <TableCell key={c.key} className={cn("text-right tabular-nums whitespace-nowrap font-semibold text-foreground", c === baselineCard)}>
                           {fmtMetric(value, metric)}
                           <div className="text-xxs font-medium"><VarianceText v={v} /></div>
                         </TableCell>
@@ -1329,12 +1335,12 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   </TableRow>
                   {kpiDefs.map(def => (
                     <TableRow key={`kpi-${def.id}`} className="bg-background">
-                      <TableCell className="sticky left-0 z-10 bg-background font-medium text-foreground">{def.label}</TableCell>
+                      <TableCell className="sticky left-0 z-10 w-56 min-w-56 border-r border-border bg-background font-medium text-foreground">{def.label}</TableCell>
                       {columns.map((col, ci) => {
                         const cell = col.cells[def.id]
                         const v = showVariance ? cellVariance(def, cell, baseColumns[ci]?.cells[def.id], varMode) : null
                         return (
-                          <TableCell key={cols[ci].key} className={cn("text-right tabular-nums whitespace-nowrap font-medium text-foreground", cols[ci] === baselineCard && "sticky left-44 z-10 bg-background")}>
+                          <TableCell key={cols[ci].key} className={cn("text-right tabular-nums whitespace-nowrap font-medium text-foreground", cols[ci] === baselineCard)}>
                             {cell.value && def.kind === "money" ? withDollar(cell.text) : cell.text}
                             {v && <div className="text-xxs font-medium"><VarianceText v={v} /></div>}
                           </TableCell>
@@ -1345,22 +1351,23 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   {layout.items.map(item => {
                     if (item.kind === "section") {
                       return (
-                        <TableRow key={`s-${item.id}`} className="bg-muted/40 hover:bg-muted/40">
-                          <TableCell colSpan={colCount} className="sticky left-0 py-2 text-xs font-semibold text-foreground">{item.label}</TableCell>
+                        <TableRow key={`s-${item.id}`} className="bg-muted hover:bg-muted">
+                          <TableCell className="sticky left-0 z-10 border-r border-border bg-muted py-2 text-xs font-semibold text-foreground">{item.label}</TableCell>
+                          {cols.map(c => <TableCell key={c.key} className="py-2" />)}
                         </TableRow>
                       )
                     }
                     const def = item.def
                     return (
                       <TableRow key={def.id} className="bg-background">
-                        <TableCell className={cn("sticky left-0 z-10 bg-background", def.total ? "font-semibold text-foreground" : "text-muted-foreground", def.child && "pl-6", def.memo && "italic")}>{def.label}</TableCell>
+                        <TableCell className={cn("sticky left-0 z-10 w-56 min-w-56 border-r border-border bg-background", def.total ? "font-semibold text-foreground" : "text-muted-foreground", def.child && "pl-6", def.memo && "italic")}>{def.label}</TableCell>
                         {columns.map((col, ci) => {
                           const cell = col.cells[def.id]
                           const v = showVariance ? cellVariance(def, cell, baseColumns[ci]?.cells[def.id], varMode) : null
                           return (
                             <TableCell key={cols[ci].key} className={cn(
                               "text-right tabular-nums whitespace-nowrap",
-                              cols[ci] === baselineCard && "sticky left-44 z-10 bg-background",
+                              cols[ci] === baselineCard,
                               def.total ? "font-semibold text-foreground" : "text-foreground/80",
                               def.id === "net_cash_flow" && cell.raw !== null && cell.raw > 0 && "text-success"
                             )}>
@@ -1374,7 +1381,6 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   })}
                 </TableBody>
               </Table>
-            </div>
           </div>
         )
       })()}
