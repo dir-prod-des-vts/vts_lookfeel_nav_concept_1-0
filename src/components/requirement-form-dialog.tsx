@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DateField, fromMDY, toMDY } from "@/components/date-field"
@@ -77,12 +80,19 @@ function validate(v: FormValues): Errors {
   return e
 }
 
-export function RequirementFormDialog({ open, requirement, onOpenChange, onSave }: {
+export function RequirementFormDialog({ open, requirement, tenantHint, queueLabel, onOpenChange, onSave, onDelete }: {
   open: boolean
   requirement?: Requirement | null
+  /** Tenant name to start a new requirement with, for example from an uploaded file name. */
+  tenantHint?: string
+  /** For example "File 2 of 5" while a bulk upload is reviewed one file at a time. */
+  queueLabel?: string | null
   onOpenChange: (open: boolean) => void
   onSave: (r: Requirement) => void
+  /** Edit mode only: removes the requirement. */
+  onDelete?: (r: Requirement) => void
 }) {
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
   const isEdit = Boolean(requirement)
   const lists = useRequirementLists()
   const [v, setV] = React.useState<FormValues>(BLANK)
@@ -92,11 +102,11 @@ export function RequirementFormDialog({ open, requirement, onOpenChange, onSave 
 
   React.useEffect(() => {
     if (!open) return
-    setV(requirement ? valuesFromRequirement(requirement) : BLANK)
+    setV(requirement ? valuesFromRequirement(requirement) : { ...BLANK, tenant: tenantHint ?? "" })
     setErrors({})
     setMoreTenant(false)
     setMoreTarget(false)
-  }, [open, requirement])
+  }, [open, requirement, tenantHint])
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => setV(prev => ({ ...prev, [key]: value }))
   const patchContact = (id: number, change: Partial<RequirementContact>) => set("contacts", v.contacts.map(c => (c.id === id ? { ...c, ...change } : c)))
@@ -133,7 +143,7 @@ export function RequirementFormDialog({ open, requirement, onOpenChange, onSave 
         <DialogHeader className="border-b border-border/60 p-5">
           <DialogTitle className="text-xl font-semibold">{isEdit ? "Edit requirement" : "New requirement"}</DialogTitle>
           <DialogDescription>
-            {isEdit ? "Update the tenant and what they are looking for." : "Track what a tenant is looking for. Choose the list it belongs to."}
+            {isEdit ? "Update the tenant and what they are looking for." : `${queueLabel ? `${queueLabel}. ` : ""}Track what a tenant is looking for. Choose the list it belongs to.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -256,10 +266,23 @@ export function RequirementFormDialog({ open, requirement, onOpenChange, onSave 
         </form>
 
         <DialogFooter className="mx-0 mb-0 border-t border-border/60 p-4">
+          {isEdit && onDelete && <Button type="button" variant="destructive" className="mr-auto" onClick={() => setConfirmDelete(true)}>Delete</Button>}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button type="button" onClick={submit}>Save</Button>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this requirement?</AlertDialogTitle>
+            <AlertDialogDescription>This removes {requirement?.tenant} from your requirements. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (requirement) onDelete?.(requirement); setConfirmDelete(false); onOpenChange(false) }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   )
 }

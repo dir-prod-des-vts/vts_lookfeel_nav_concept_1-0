@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge"
+import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import * as React from "react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import { cn, cardBase } from "@/lib/utils"
@@ -11,8 +12,18 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { ChevronDown, Plus, X, Download, FileType2, FileSpreadsheet } from "lucide-react"
+import { ChevronDown, X, Download, FileType2, FileSpreadsheet, Paperclip } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
+import { RecordFormDialog, type RecordField, type RecordValues } from "@/components/record-form-dialog"
+import { downloadCsv } from "@/lib/export-csv"
+import { AiActionButton } from "@/components/ai-action-button"
+import { AiAddDialog, useFileQueue } from "@/components/ai-add-dialog"
+import { AppraisalDocumentsDialog } from "@/components/appraisal-documents-dialog"
+import { APPRAISAL_VISIBILITY, DEFAULT_APPRAISAL_VISIBILITY, docsOf, useAppraisalDocs, type AppraisalVisibility } from "@/lib/appraisal-extras"
+import { toMDY } from "@/components/date-field"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -34,6 +45,8 @@ export interface Appraisal {
   nerSizeYr: number
   dateEntered: string
   archived: boolean
+  /** Who can see this appraisal. Everyone in the organization when not set. */
+  visibility?: AppraisalVisibility
 }
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
@@ -140,6 +153,38 @@ function TextCell({ children, strong }: { children: React.ReactNode; strong?: bo
   return <span className={cn("text-sm whitespace-nowrap", strong ? "text-foreground" : "text-muted-foreground")}>{children}</span>
 }
 
+interface AppraisalActions {
+  archive: (ids: string[], archived: boolean) => void
+  duplicate: (ids: string[]) => void
+  edit: (a: Appraisal) => void
+  remove: (a: Appraisal) => void
+  documents: (a: Appraisal) => void
+}
+const AppraisalActionsContext = React.createContext<AppraisalActions | null>(null)
+
+function RowMenu({ a, row }: { a: Appraisal; row: Parameters<typeof DataTableRowActions<Appraisal>>[0]["row"] }) {
+  const actions = React.useContext(AppraisalActionsContext)
+  return (
+    <DataTableRowActions row={row} actions={[
+      { label: a.archived ? "Unarchive" : "Archive", onClick: () => actions?.archive([a.id], !a.archived) },
+      { label: "Edit", onClick: () => actions?.edit(a) },
+      { label: "Duplicate", onClick: () => actions?.duplicate([a.id]) },
+      { label: "Documents", onClick: () => actions?.documents(a) },
+      { label: "Delete", onClick: () => actions?.remove(a) },
+    ]} />
+  )
+}
+
+function DocumentsCell({ a }: { a: Appraisal }) {
+  const actions = React.useContext(AppraisalActionsContext)
+  const count = docsOf(useAppraisalDocs(), a.id).length
+  return (
+    <Button variant="ghost" size="sm" aria-label={`Documents for ${a.label || "this appraisal"}`} onClick={() => actions?.documents(a)}>
+      <Paperclip />{count === 0 ? "Attach" : `${count} ${count === 1 ? "file" : "files"}`}
+    </Button>
+  )
+}
+
 const COLUMNS: ColumnDef<Appraisal>[] = [
   {
     id: "status",
@@ -177,6 +222,21 @@ const COLUMNS: ColumnDef<Appraisal>[] = [
   { accessorKey: "ti", header: numHeader("TI"), meta: { label: "TI" }, cell: ({ row }) => <NumCell>{fmtRent(row.original.ti)}</NumCell> },
   { accessorKey: "freeRent", header: numHeader("Free rent (Mo.)"), meta: { label: "Free rent (Mo.)" }, cell: ({ row }) => <NumCell>{row.original.freeRent}</NumCell> },
   { accessorKey: "nerSizeYr", header: numHeader("NER/size/yr"), meta: { label: "NER/size/yr" }, cell: ({ row }) => <NumCell>{fmtNer(row.original.nerSizeYr)}</NumCell> },
+  {
+    id: "visibility",
+    accessorFn: a => a.visibility ?? DEFAULT_APPRAISAL_VISIBILITY,
+    header: textHeader("Visibility"),
+    meta: { label: "Visibility" },
+    cell: ({ row }) => <Badge variant="secondary">{row.original.visibility ?? DEFAULT_APPRAISAL_VISIBILITY}</Badge>,
+  },
+  {
+    id: "documents",
+    accessorFn: () => 0,
+    header: textHeader("Documents"),
+    meta: { label: "Documents" },
+    enableSorting: false,
+    cell: ({ row }) => <DocumentsCell a={row.original} />,
+  },
   { accessorKey: "dateEntered", header: textHeader("Date entered"), meta: { label: "Date entered" }, cell: ({ row }) => <TextCell>{row.original.dateEntered}</TextCell> },
   {
     id: "actions",
@@ -188,11 +248,7 @@ const COLUMNS: ColumnDef<Appraisal>[] = [
       return (
         <div className="flex items-center justify-end gap-1">
           <AgentBtn entity="Appraisal" label={`${a.label || "Unlabeled"} · ${a.asset} · ${a.floor} · ${a.space} · ${a.size.toLocaleString()} sf · base rent ${fmtRent(a.baseRent)} · NER ${fmtNer(a.nerSizeYr)}/sf/yr`} />
-          <DataTableRowActions row={row} actions={[
-            { label: a.archived ? "Unarchive" : "Archive", onClick: () => undefined },
-            { label: "Edit", onClick: () => undefined },
-            { label: "Duplicate", onClick: () => undefined },
-          ]} />
+          <RowMenu a={a} row={row} />
         </div>
       )
     },
@@ -202,16 +258,20 @@ const COLUMNS: ColumnDef<Appraisal>[] = [
 // ── Bulk action bar ───────────────────────────────────────────────────────────
 
 function BulkBar({ table }: { table: TanTable<Appraisal> }) {
-  const count = table.getSelectedRowModel().rows.length
+  const actions = React.useContext(AppraisalActionsContext)
+  const selected = table.getSelectedRowModel().rows.map(r => r.original)
+  const count = selected.length
   if (count === 0) return null
+  const allArchived = selected.every(a => a.archived)
+  const ids = selected.map(a => a.id)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
         {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
       </Button>
-      <Button size="sm" variant="outline">Archive</Button>
-      <Button size="sm" variant="outline">Duplicate</Button>
-      <Button size="sm" variant="outline" disabled>Edit</Button>
+      <Button size="sm" variant="outline" onClick={() => { actions?.archive(ids, !allArchived); table.resetRowSelection() }}>{allArchived ? "Unarchive" : "Archive"}</Button>
+      <Button size="sm" variant="outline" onClick={() => { actions?.duplicate(ids); table.resetRowSelection() }}>Duplicate</Button>
+      <Button size="sm" variant="outline" disabled={count !== 1} onClick={() => actions?.edit(selected[0])}>Edit</Button>
     </div>
   )
 }
@@ -231,18 +291,104 @@ const FILTER_DEFS = [
 
 const INITIAL_VISIBILITY = { esca: false, freeRent: false }
 
+// ── Add and edit form ────────────────────────────────────────────────────────
+
+const ESCA_TYPES = ["Percentage", "Bump"]
+
+const fieldsFor = (assets: string[]): RecordField[] => [
+  { key: "label", label: "Label", section: "Appraisal", type: "text", span: true },
+  { key: "asset", label: "Asset", section: "Appraisal", type: "select", options: assets, required: true },
+  { key: "appraisalYear", label: "Appraisal year", section: "Appraisal", type: "number", required: true },
+  { key: "floor", label: "Floor", section: "Space", type: "text", required: true },
+  { key: "space", label: "Space", section: "Space", type: "text", required: true },
+  { key: "size", label: "Size", section: "Space", type: "number", suffix: "sf", required: true, positive: true },
+  { key: "startDate", label: "Commencement date", section: "Lease terms", type: "date", required: true },
+  { key: "term", label: "Total lease term", section: "Lease terms", type: "number", suffix: "months", required: true, positive: true },
+  { key: "baseRent", label: "Base rent", section: "Lease terms", type: "number", suffix: "/sf/yr", required: true, positive: true },
+  { key: "escaType", label: "Escalation type", section: "Lease terms", type: "select", options: ESCA_TYPES },
+  { key: "escaValue", label: "Escalation", section: "Lease terms", type: "number", suffix: "% or $/sf", hint: "Percentage per year, or a bump in $/sf" },
+  { key: "ti", label: "Tenant improvements", section: "Lease terms", type: "number", suffix: "/sf" },
+  { key: "freeRent", label: "Free rent", section: "Lease terms", type: "number", suffix: "months" },
+  { key: "visibility", label: "Who can see this appraisal", section: "Sharing", type: "select", options: APPRAISAL_VISIBILITY, span: true },
+]
+
+const shortDate = (mdy: string) => { const [m, d, y] = mdy.split("/"); return `${m}/${d}/${y.slice(-2)}` }
+const longDate = (short: string) => { const [m, d, y] = short.split("/"); return `${m}/${d}/20${y}` }
+
+function valuesOf(a: Appraisal): RecordValues {
+  const pct = a.esca?.match(/^([\d.]+)%/)
+  const bump = a.esca?.match(/^\$([\d.]+) bump/)
+  return {
+    label: a.label, asset: a.asset, appraisalYear: a.appraisalYear == null ? "" : String(a.appraisalYear), floor: a.floor, space: a.space,
+    size: String(a.size), startDate: longDate(a.startDate), term: String(a.term), baseRent: String(a.baseRent),
+    escaType: bump ? "Bump" : pct ? "Percentage" : "", escaValue: bump?.[1] ?? pct?.[1] ?? "", ti: String(a.ti), freeRent: String(a.freeRent), visibility: a.visibility ?? DEFAULT_APPRAISAL_VISIBILITY,
+  }
+}
+
+/** Net effective rent per sf per year: base rent over the paid months, less the improvement allowance spread over the term. */
+function netEffective(baseRent: number, term: number, ti: number, freeRent: number) {
+  return Math.round((baseRent * (term - freeRent) / term - ti / (term / 12)) * 100) / 100
+}
+
+let createdCount = 0
+function toAppraisal(v: RecordValues, id?: string, keep?: Pick<Appraisal, "archived" | "dateEntered">): Appraisal {
+  const baseRent = Number(v.baseRent), term = Number(v.term), ti = Number(v.ti || 0), freeRent = Number(v.freeRent || 0)
+  const esca = v.escaValue ? (v.escaType === "Bump" ? `$${v.escaValue} bump` : `${v.escaValue}% fixed`) : null
+  return {
+    id: id ?? `new-appraisal-${++createdCount}`, label: v.label.trim(), asset: v.asset, appraisalYear: Number(v.appraisalYear),
+    floor: v.floor.trim(), space: v.space.trim(), size: Number(v.size), startDate: shortDate(v.startDate), term, baseRent, esca, ti, freeRent,
+    nerSizeYr: netEffective(baseRent, term, ti, freeRent), dateEntered: keep?.dateEntered ?? shortDate(toMDY(new Date())), archived: keep?.archived ?? false,
+    visibility: APPRAISAL_VISIBILITY.includes(v.visibility as AppraisalVisibility) ? (v.visibility as AppraisalVisibility) : DEFAULT_APPRAISAL_VISIBILITY,
+  }
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
   const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ _status: ["Active"] })
 
+  const [added, setAdded] = React.useState<Appraisal[]>([])
+  const [edits, setEdits] = React.useState<Record<string, Appraisal>>({})
+  const [archivedIds, setArchivedIds] = React.useState<Record<string, boolean>>({})
+  const [removed, setRemoved] = React.useState<string[]>([])
+  const [form, setForm] = React.useState<{ mode: "add" } | { mode: "edit"; appraisal: Appraisal } | null>(null)
+  const [aiOpen, setAiOpen] = React.useState(false)
+  const files = useFileQueue()
+  const keepOpen = React.useRef(false)
+  const [confirmDelete, setConfirmDelete] = React.useState<Appraisal | null>(null)
+  const [docsFor, setDocsFor] = React.useState<Appraisal | null>(null)
+  const assetNames = React.useMemo(() => Array.from(new Set(APPRAISALS.map(a => a.asset))).sort(), [])
+  const fields = React.useMemo(() => fieldsFor(assetNames), [assetNames])
+  const formInitial = React.useMemo<RecordValues>(
+    () => (form?.mode === "edit" ? valuesOf(form.appraisal) : { escaType: "Percentage", asset: assetFilter?.length === 1 ? assetFilter[0] : "", visibility: DEFAULT_APPRAISAL_VISIBILITY, label: files.current ? files.current.name.replace(/\.[^.]+$/, "") : "" }),
+    [form, assetFilter, files.current],
+  )
+  const all = React.useMemo(
+    () => [...added, ...APPRAISALS].filter(a => !removed.includes(a.id)).map(a => {
+      const e = edits[a.id] ?? a
+      return a.id in archivedIds ? { ...e, archived: archivedIds[a.id] } : e
+    }),
+    [added, edits, archivedIds, removed],
+  )
+  const actions = React.useMemo<AppraisalActions>(() => ({
+    archive: (ids, archived) => setArchivedIds(prev => ({ ...prev, ...Object.fromEntries(ids.map(id => [id, archived])) })),
+    duplicate: ids => setAdded(prev => [
+      ...ids.map(id => all.find(a => a.id === id)).filter((a): a is Appraisal => Boolean(a))
+        .map(a => ({ ...a, id: `${a.id}-copy-${++createdCount}`, label: `${a.label} (copy)`, archived: false })),
+      ...prev,
+    ]),
+    edit: a => setForm({ mode: "edit", appraisal: a }),
+    remove: setConfirmDelete,
+    documents: setDocsFor,
+  }), [all])
+
   function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
   function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
   function onClearAll() { setActiveFilters({}) }
 
   const filtered = React.useMemo(() => {
-    let r = assetFilter?.length ? APPRAISALS.filter(a => assetFilter.includes(a.asset)) : [...APPRAISALS]
+    let r = assetFilter?.length ? all.filter(a => assetFilter.includes(a.asset)) : [...all]
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
       if (key === "_status") { r = r.filter(a => values.includes(a.archived ? "Archived" : "Active")); continue }
@@ -250,7 +396,7 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [assetFilter, activeFilters, search])
+  }, [all, assetFilter, activeFilters, search])
 
   const activeAppraisals   = filtered.filter(a => !a.archived)
   const archivedAppraisals = filtered.filter(a => a.archived)
@@ -264,6 +410,7 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
   ]
 
   return (
+    <AppraisalActionsContext.Provider value={actions}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
 <FilterBar search={search} onSearchChange={setSearch}
@@ -274,7 +421,7 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
           onClearAll={onClearAll}
           visibleCount={3}
         />
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
@@ -282,18 +429,20 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
               <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem className="gap-2 text-sm"><FileType2 className="h-3.5 w-3.5" />Download as PDF</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => window.print()}><FileType2 className="h-3.5 w-3.5" />Download as PDF</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => downloadCsv("appraisals.csv",
+                ["Label", "Asset", "Appraisal year", "Floor", "Space", "Size (sf)", "Start date", "Term (months)", "Base rent", "ESCA", "TI", "Free rent (months)", "NER/size/yr", "Date entered", "Status", "Visibility"],
+                filtered.map(a => [a.label, a.asset, a.appraisalYear, a.floor, a.space, a.size, a.startDate, a.term, a.baseRent, a.esca, a.ti, a.freeRent, a.nerSizeYr, a.dateEntered, a.archived ? "Archived" : "Active", a.visibility ?? DEFAULT_APPRAISAL_VISIBILITY]))}><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button>
-            <Plus className="h-3.5 w-3.5" />Add appraisal
-          </Button>
+          <AiActionButton label="Appraisals AI" tooltip="Add appraisals with VTS AI" onClick={() => setAiOpen(true)} />
         </div>
       </div>
 
       <KpiBar kpis={kpis} />
+
+      <DataSourceLabel source="VTS entry" updated={latestUpdate(APPRAISALS.map(a => a.dateEntered))} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable
@@ -311,6 +460,38 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
           toolbar={table => <BulkBar table={table} />}
         />
       </div>
+
+      <RecordFormDialog
+        open={form !== null} onOpenChange={o => { if (o) return; if (keepOpen.current) { keepOpen.current = false; return } setForm(null); files.clear() }} idPrefix="appraisal"
+        title={form?.mode === "edit" ? "Edit appraisal" : "Add appraisal"}
+        description={files.label ? `${files.label}. Fields marked with an asterisk are required.` : "Appraise a space with its lease terms. Fields marked with an asterisk are required."}
+        submitLabel={form?.mode === "edit" ? "Save" : "Add appraisal"} fields={fields} initial={formInitial}
+        check={v => { const e: Record<string, string> = {}; if (Number(v.freeRent || 0) >= Number(v.term)) e.freeRent = "Free rent must be shorter than the lease term"; return e }}
+        onSave={v => {
+          if (form?.mode === "edit") { const a = form.appraisal; setEdits(prev => ({ ...prev, [a.id]: toAppraisal(v, a.id, a) })) }
+          else { setAdded(prev => [toAppraisal(v), ...prev]); if (files.advance()) keepOpen.current = true }
+        }}
+      />
+      <AiAddDialog
+        open={aiOpen} onOpenChange={setAiOpen} plural="appraisals" singular="appraisal"
+        accept=".pdf,.doc,.docx,.xlsx,.xls,.csv" typesLabel="PDF, Word or Excel appraisal documents"
+        onFiles={list => { files.start(list); setAiOpen(false); setForm({ mode: "add" }) }}
+        onManual={() => { files.clear(); setForm({ mode: "add" }) }}
+      />
+      <AppraisalDocumentsDialog appraisal={docsFor} onClose={() => setDocsFor(null)} />
+      <AlertDialog open={confirmDelete !== null} onOpenChange={o => { if (!o) setConfirmDelete(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this appraisal?</AlertDialogTitle>
+            <AlertDialogDescription>{confirmDelete ? `${confirmDelete.label || "Unlabeled"} for ${confirmDelete.asset}, ${confirmDelete.floor}, ${confirmDelete.space} will be removed. Archive it instead to keep it.` : ""}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { if (confirmDelete) setRemoved(prev => [...prev, confirmDelete.id]); setConfirmDelete(null) }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+    </AppraisalActionsContext.Provider>
   )
 }

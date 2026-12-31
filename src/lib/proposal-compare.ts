@@ -10,11 +10,11 @@ export type CompareTerms = {
   options: string
 }
 
-export type CompareMetric = "ner" | "gross" | "npv"
+export type CompareMetric = "ner" | "gross" | "npv" | "avg" | "gaap"
 export type VarianceMode = "pct" | "abs"
 export type Favor = "good" | "bad" | "even"
 
-export const METRIC_LABELS: Record<CompareMetric, string> = { ner: "NER", gross: "Gross rent", npv: "NPV" }
+export const METRIC_LABELS: Record<CompareMetric, string> = { ner: "NER", gross: "Gross rent", npv: "NPV", avg: "Average rent", gaap: "GAAP rent" }
 
 const OPEX_PSF = 18.5
 const TAX_PSF = 6.0
@@ -71,9 +71,26 @@ export function npv(r: CompareTerms, sf: number): number {
 export type Measure = "psf-yr" | "psf-mo" | "total" | "annual" | "monthly"
 
 /** The headline number for a card, for the chosen metric and the chosen way to show amounts. */
+/** Base rent per sf per year averaged over the term with the escalation applied. GAAP also spreads the free rent over the term. */
+function averageRentPsf(r: CompareTerms, gaap: boolean): number {
+  const esc = escalationPct(r.escalation) / 100
+  let total = 0
+  for (let m = 1; m <= r.term; m++) {
+    if (gaap || m > r.freeRent) total += (r.rent / 12) * Math.pow(1 + esc, Math.floor((m - 1) / 12)) * (!gaap || m > r.freeRent ? 1 : 0)
+  }
+  if (!gaap) {
+    // Average excludes free rent: spread over the paid months only.
+    const paid = Math.max(1, r.term - r.freeRent)
+    let paidTotal = 0
+    for (let m = r.freeRent + 1; m <= r.term; m++) paidTotal += (r.rent / 12) * Math.pow(1 + esc, Math.floor((m - 1) / 12))
+    return (paidTotal / paid) * 12
+  }
+  return r.term > 0 ? (total / r.term) * 12 : r.rent
+}
+
 export function metricValue(r: CompareTerms, sf: number, measure: Measure, metric: CompareMetric): number {
   if (metric === "npv") return npv(r, sf)
-  const rentPsf = metric === "gross" ? r.rent + OPEX_PSF + TAX_PSF : r.rent
+  const rentPsf = metric === "gross" ? r.rent + OPEX_PSF + TAX_PSF : metric === "avg" ? averageRentPsf(r, false) : metric === "gaap" ? averageRentPsf(r, true) : r.rent
   const yearly = rentPsf * sf
   const yrs = r.term / 12
   return measure === "psf-yr" ? rentPsf

@@ -1,16 +1,20 @@
 import * as React from "react"
+import { DataSourceLabel } from "@/components/data-source-label"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { getSpaceEncumbranceCount } from "@/components/deal-profile"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuRange } from "@/components/blocks/filter-menu"
-import { Info, FileText, Download, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X } from "lucide-react"
+import { Info, FileText, Download, FileSpreadsheet, ChevronDown, Plus, Pencil, FilePenLine, StickyNote, MoreHorizontal, Link2, Mail, X, Archive, Trash2 } from "lucide-react"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { AgentBtn } from "@/components/agent-btn"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Card } from "@/components/ui/card"
 import { toast } from "sonner"
 import { SpaceFormDialog } from "@/components/space-form-dialog"
@@ -22,8 +26,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { Kpi, KpiGroup, type KpiProps } from "@/components/ui/kpi"
 import { LEASES, type Lease } from "@/components/leases-page"
 import { ASSET_ATTRS, type AssetAttrs } from "@/lib/asset-attrs"
+import { RestrictionCount } from "@/components/restrictions-card"
+import { getRestrictions, restrictionsFor } from "@/lib/restrictions"
+import { setAddLeaseOpen } from "@/lib/add-lease"
 import { generateSpaces } from "@/lib/portfolio-fill"
 import { BASE_SPACES } from "@/lib/spaces-data"
+import { downloadCsv } from "@/lib/export-csv"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import type { Table as TanTable } from "@tanstack/react-table"
 
@@ -33,8 +41,8 @@ type SpaceStatus   = "Available" | "Unavailable" | "Archived"
 type ListingStatus = "Active" | "Inactive" | "Draft"
 
 /** How VTS names a listing status. */
-const LISTING_LABEL: Record<ListingStatus, string> = { Active: "On-market", Draft: "Onboarding", Inactive: "Off-market" }
-type Condition     = "As-Is" | "Pre-Built" | "Cold Dark Shell" | "Warm Shell"
+const LISTING_LABEL: Record<ListingStatus, string> = { Active: "On market", Draft: "Onboarding", Inactive: "Off market" }
+type Condition     = "2nd generation" | "Category A+" | "Challenged" | "Core and shell" | "Floor and shell" | "Pre-built" | "Pre-existing" | "Raw" | "Turnkey" | "Under construction" | "White box"
 
 export interface Space {
   id: string
@@ -48,6 +56,9 @@ export interface Space {
   listingStatus: ListingStatus
   onMarketDate: string
   askingRent: number | null
+  /** Top of the asking rent range, and how the rent is quoted. Legacy: asking rent min, max and pay type. */
+  askingRentMax?: number | null
+  payType?: string
   term: string
   condition: Condition
   days: number
@@ -56,6 +67,8 @@ export interface Space {
   asset: string
   /** A space from a marketing scenario. It does not count toward asset metrics. */
   hypothetical?: boolean
+  /** The marketing scenario a hypothetical space belongs to. */
+  scenario?: { id: string; description: string; effectiveOn: string; spaceType: string; availabilityDate: string; originating: string[] }
 }
 
 
@@ -230,7 +243,8 @@ const COLUMN_DEFS: ColumnDef<Space>[] = [
     id: "askingRent", accessorFn: s => s.askingRent ?? 0, header: numHeader("Asking rent"),
     cell: ({ row }) => {
       const rent = row.original.askingRent
-      return <NumCell>{rent != null ? <span className="font-medium whitespace-nowrap">{`$${rent.toFixed(2)}/sf`}</span> : <Dash />}</NumCell>
+      const max = row.original.askingRentMax
+      return <NumCell>{rent != null ? <span className="font-medium whitespace-nowrap">{max != null && max !== rent ? `$${rent.toFixed(2)} to $${max.toFixed(2)}${row.original.payType ?? "/sf"}` : `$${rent.toFixed(2)}${row.original.payType ?? "/sf"}`}</span> : <Dash />}</NumCell>
     },
     meta: { label: "Asking rent" },
   },
@@ -278,6 +292,10 @@ const COLUMN_DEFS: ColumnDef<Space>[] = [
       ? <span className="text-muted-foreground whitespace-nowrap">{row.original.archivedDate}</span>
       : <Dash />,
     meta: { label: "Archived date" },
+  },
+  {
+    id: "restrictions", accessorFn: s => restrictionsFor(getRestrictions(), s.asset, s.space.replace(/^Suite /, "")).length, header: textHeader("Exclusives"),
+    cell: ({ row }) => <RestrictionCount asset={row.original.asset} suite={row.original.space.replace(/^Suite /, "")} />,
   },
   {
     id: "encumbrances", accessorFn: s => getSpaceEncumbranceCount(s.id), header: textHeader("Encumbrances"),
@@ -328,8 +346,22 @@ function NoteDialog({ space, note, open, onOpenChange, onSave }: {
   )
 }
 
+interface SpaceActions {
+  edit: (s: Space) => void
+  archive: (s: Space) => void
+  unarchive: (s: Space) => void
+  remove: (s: Space) => void
+  createListing: (s: Space) => void
+  editScenario: (s: Space) => void
+  deleteScenario: (s: Space) => void
+}
+const SpaceActionsContext = React.createContext<SpaceActions | null>(null)
+
 function RowActions({ space, note, onSaveNote }: { space: Space; note: string; onSaveNote: (id: string, note: string) => void }) {
   const [noteOpen, setNoteOpen] = React.useState(false)
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
+  const actions = React.useContext(SpaceActionsContext)
+  const archived = space.status === "Archived"
   return (
     <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
       <AgentBtn entity="Space" label={`${space.floor} · ${space.space} · ${fmtSf(space.sf)} · ${space.status} · asking $${space.askingRent ?? "TBD"}/sf · ${space.availability}`} />
@@ -338,13 +370,31 @@ function RowActions({ space, note, onSaveNote }: { space: Space; note: string; o
           <MoreHorizontal className="h-3.5 w-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          {space.status === "Available" && <DropdownMenuItem className="gap-2"><Plus className="h-3.5 w-3.5" />Add lease</DropdownMenuItem>}
-          <DropdownMenuItem className="gap-2"><Pencil className="h-3.5 w-3.5" />Edit space</DropdownMenuItem>
+          {space.status === "Available" && <DropdownMenuItem className="gap-2" onClick={() => setAddLeaseOpen(true, { asset: space.asset, space: space.space })}><Plus className="h-3.5 w-3.5" />Add lease</DropdownMenuItem>}
+          <DropdownMenuItem className="gap-2" onClick={() => actions?.edit(space)}><Pencil className="h-3.5 w-3.5" />Edit space</DropdownMenuItem>
+          {space.scenario && <DropdownMenuItem className="gap-2" onClick={() => actions?.editScenario(space)}><Pencil className="h-3.5 w-3.5" />Edit scenario</DropdownMenuItem>}
+          {space.scenario && <DropdownMenuItem className="gap-2 text-destructive" onClick={() => actions?.deleteScenario(space)}><Trash2 className="h-3.5 w-3.5" />Delete scenario</DropdownMenuItem>}
           <DropdownMenuItem className="gap-2" onClick={() => setNoteOpen(true)}><StickyNote className="h-3.5 w-3.5" />{note ? "Edit note" : "Add note"}</DropdownMenuItem>
           <DropdownMenuItem className="gap-2"><FileText className="h-3.5 w-3.5" />Documents</DropdownMenuItem>
           {leaseOf(space) && <DropdownMenuItem className="gap-2"><FilePenLine className="h-3.5 w-3.5" />Edit lease</DropdownMenuItem>}
+          {!archived && space.listingStatus === "Inactive" && <DropdownMenuItem className="gap-2" onClick={() => actions?.createListing(space)}><Plus className="h-3.5 w-3.5" />Create listing</DropdownMenuItem>}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="gap-2" onClick={() => (archived ? actions?.unarchive(space) : actions?.archive(space))}><Archive className="h-3.5 w-3.5" />{archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2 text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 className="h-3.5 w-3.5" />Delete</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent onClick={e => e.stopPropagation()}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {space.space}?</AlertDialogTitle>
+            <AlertDialogDescription>This removes the space from {space.asset}. Archive it instead to keep its history.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => actions?.remove(space)}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <NoteDialog space={space} note={note} open={noteOpen} onOpenChange={setNoteOpen} onSave={onSaveNote} />
     </div>
   )
@@ -460,11 +510,11 @@ function filterData(): FilterMenuData {
           options("lifecycle", "Status", ["Active", "Archived"], true),
           options("availability", "Availability", ["Available", "Not available"], true),
           options("occupancy", "Occupancy", ["Vacant", "Occupied", "Committed lease"], true),
-          options("listingStatus", "Listing status", ["Onboarding", "Needs review", "On-market", "Off-market"], true),
+          options("listingStatus", "Listing status", ["Onboarding", "On market", "Off market"], true),
           { type: "range" as const, id: "size", label: "Size range", min: 0, max: SIZE_MAX, step: 500, pinned: true },
           options("spaceType", "Space type", ["Office", "Retail", "Industrial and warehouse", "Flex", "Lab", "Storage", "Parking", "Other"]),
           options("divisible", "Include divisible and contiguous", ["Yes", "No"]),
-          options("condition", "Space condition", ["As-Is", "Pre-Built", "Warm Shell", "Cold Dark Shell"]),
+          options("condition", "Space condition", ["2nd generation", "Category A+", "Challenged", "Core and shell", "Floor and shell", "Pre-built", "Pre-existing", "Raw", "Turnkey", "Under construction", "White box"]),
           options("assetType", "Asset type", unique("assetType")),
           options("retailSpaceType", "Retail space type", ["Inline", "Anchor", "Pad", "Food court"]),
         ],
@@ -595,6 +645,35 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
   const isMultiAsset = (assets?.length ?? 0) > 1
   const [notes, setNotes] = React.useState<Record<string, string>>({})
   const [added, setAdded] = React.useState<Space[]>([])
+  const [edits, setEdits] = React.useState<Record<string, Partial<Space>>>({})
+  const [archivedFrom, setArchivedFrom] = React.useState<Record<string, SpaceStatus>>({})
+  const [removed, setRemoved] = React.useState<string[]>([])
+  const [editing, setEditing] = React.useState<Space | null>(null)
+  const [editingScenarioId, setEditingScenarioId] = React.useState<string | null>(null)
+  const [scenarioToDelete, setScenarioToDelete] = React.useState<Space | null>(null)
+  const patch = React.useCallback((id: string, changes: Partial<Space>) => setEdits(prev => ({ ...prev, [id]: { ...prev[id], ...changes } })), [])
+  const spaceActions = React.useMemo<SpaceActions>(() => ({
+    edit: setEditing,
+    archive: s => {
+      setArchivedFrom(prev => ({ ...prev, [s.id]: s.status }))
+      patch(s.id, { status: "Archived", archivedDate: new Date().toISOString().slice(0, 10) })
+      toast.success("Space archived", { description: `${s.space}, ${s.floor}` })
+    },
+    unarchive: s => {
+      patch(s.id, { status: archivedFrom[s.id] && archivedFrom[s.id] !== "Archived" ? archivedFrom[s.id] : "Available", archivedDate: null })
+      toast.success("Space unarchived", { description: `${s.space}, ${s.floor}` })
+    },
+    remove: s => {
+      setRemoved(prev => [...prev, s.id])
+      toast.success("Space deleted", { description: `${s.space}, ${s.floor}` })
+    },
+    editScenario: s => setEditingScenarioId(s.scenario?.id ?? null),
+    deleteScenario: setScenarioToDelete,
+    createListing: s => {
+      patch(s.id, { listingStatus: "Draft" })
+      toast.success("Listing created as a draft", { description: `${s.space}, ${s.floor}` })
+    },
+  }), [archivedFrom, patch])
   const [addingSpace, setAddingSpace] = React.useState(false)
   const [addingScenario, setAddingScenario] = React.useState(false)
   const formAssets = React.useMemo(
@@ -628,7 +707,7 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
   )
 
   const filtered = React.useMemo(() => {
-    let r = [...SPACES, ...added].filter(s => !assets?.length || assets.some(a => a.name === s.asset))
+    let r = [...SPACES, ...added].filter(s => !removed.includes(s.id)).map(s => (edits[s.id] ? { ...s, ...edits[s.id] } : s)).filter(s => !assets?.length || assets.some(a => a.name === s.asset))
     for (const [key, v] of Object.entries(filterValue)) {
       if (key === SEARCH_ID) continue
       if (key === "size") {
@@ -646,6 +725,12 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
     return r
   }, [filterValue, isMultiAsset, assets, search, lifecycles, added])
 
+  function exportSpaces() {
+    downloadCsv("spaces.csv",
+      ["Space id", "Asset", "Floor", "Space", "Status", "SF", "Listing SF", "Availability", "Listing status", "On market date", "Asking rent min/sf/yr", "Asking rent max/sf/yr", "Pay type", "Term", "Condition"],
+      filtered.map(x => [x.id, x.asset, x.floor, x.space, x.status, x.sf, x.listingSf ?? "", x.availability, LISTING_LABEL[x.listingStatus], x.onMarketDate, x.askingRent ?? "", x.askingRentMax ?? "", x.payType ?? "", x.term, x.condition]))
+  }
+
   // As in VTS, the metrics are per asset: they follow the asset filters and the keyword, but not the space filters or the status and availability views.
   const kpiSpaces = React.useMemo(() => {
     let r = [...SPACES, ...added].filter(sp => !sp.hypothetical && (!assets?.length || assets.some(a => a.name === sp.asset)))
@@ -660,12 +745,13 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
   }, [filterValue, assets, search, added])
 
   return (
+    <SpaceActionsContext.Provider value={spaceActions}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
           <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
@@ -674,7 +760,7 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Leasing activity Excel</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Portfolio data</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportSpaces}><FileSpreadsheet className="h-3.5 w-3.5" />Portfolio data</DropdownMenuItem>
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tenancy schedule</DropdownMenuItem>
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tour activity</DropdownMenuItem>
               <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Approval and deal task audit</DropdownMenuItem>
@@ -695,6 +781,8 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
       </div>
 
       <SpacesKpi spaces={kpiSpaces} />
+
+      <DataSourceLabel source="VTS entry" updated={null} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable
@@ -720,6 +808,10 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
       </div>
 
       <SpaceFormDialog
+        open={Boolean(editing)} onOpenChange={o => { if (!o) setEditing(null) }} assets={formAssets} space={editing ?? undefined}
+        onSave={space => { if (editing) { patch(editing.id, { ...space, id: editing.id, status: editing.status, archivedDate: editing.archivedDate }); toast.success("Space updated", { description: `${space.space}, ${space.floor}, ${space.asset}` }) } }}
+      />
+      <SpaceFormDialog
         open={addingSpace} onOpenChange={setAddingSpace} assets={formAssets} defaultAsset={defaultAsset}
         onSave={space => { setAdded(prev => [...prev, space]); toast.success("Space saved", { description: `${space.space}, ${space.floor}, ${space.asset}` }) }}
       />
@@ -727,6 +819,24 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
         open={addingScenario} onOpenChange={setAddingScenario} assets={formAssets} defaultAsset={defaultAsset}
         onSave={spaces => { setAdded(prev => [...prev, ...spaces]); toast.success("Scenario saved", { description: `${spaces.length} hypothetical ${spaces.length === 1 ? "space" : "spaces"} added` }) }}
       />
+      <ScenarioFormDialog
+        open={editingScenarioId !== null} onOpenChange={o => { if (!o) setEditingScenarioId(null) }} assets={formAssets}
+        scenarioSpaces={added.filter(x => x.scenario?.id === editingScenarioId)}
+        onSave={(spaces, id) => { setAdded(prev => [...prev.filter(x => x.scenario?.id !== id), ...spaces]); toast.success("Scenario updated", { description: `${spaces.length} hypothetical ${spaces.length === 1 ? "space" : "spaces"}` }) }}
+      />
+      <AlertDialog open={scenarioToDelete !== null} onOpenChange={o => { if (!o) setScenarioToDelete(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this scenario?</AlertDialogTitle>
+            <AlertDialogDescription>This removes {scenarioToDelete?.scenario?.description} and all of its hypothetical spaces. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const id = scenarioToDelete?.scenario?.id; setAdded(prev => prev.filter(x => x.scenario?.id !== id)); setScenarioToDelete(null); toast.success("Scenario deleted") }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+    </SpaceActionsContext.Provider>
   )
 }

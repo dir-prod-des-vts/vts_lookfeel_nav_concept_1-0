@@ -342,3 +342,7 @@
   60%  { box-shadow: 0 0 0 10px rgba(104,77,255,0.25), 0 0 0 22px rgba(104,77,255,0.1),  0 0 0 38px rgba(104,77,255,0.04); }
   100% { box-shadow: 0 0 0 14px rgba(104,77,255,0),    0 0 0 30px rgba(104,77,255,0),    0 0 0 48px rgba(104,77,255,0); }
 }
+
+/* Text size setting from prototype settings */
+html.text-size-large { font-size: 112.5%; }
+html.text-size-larger { font-size: 125%; }

@@ -1,9 +1,11 @@
 import { Badge } from "@/components/ui/badge"
+import { getThresholds } from "@/lib/thresholds"
 import * as React from "react"
 import { PieChart, Pie, Cell } from "recharts"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { AgentBtn } from "@/components/agent-btn"
+import { DataSourceLabel, type DataSource } from "@/components/data-source-label"
 import type { Deal } from "@/components/deals-page"
 
 export interface VacantSpace {
@@ -21,6 +23,9 @@ interface AvailabilityOverviewProps {
   /** Replaces the stacking plan button label, for assets that have a site plan. */
   planLabel?: string
   onSpaceClick?: (space: VacantSpace) => void
+  /** Where the vacant space data came from and when it was last updated (MM/DD/YYYY). Omit when not recorded. */
+  source?: DataSource
+  updated?: string
   className?: string
 }
 
@@ -30,7 +35,7 @@ function fmtM(n: number) { return (n / 1_000_000).toFixed(1) + "M" }
 function fmtK(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(0)}K` : n.toLocaleString() }
 
 const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOverviewProps>(
-  ({ occupiedSf, vacantSf, vacantSpaces, deals, onViewStackingPlan, planLabel, onSpaceClick, className }, ref) => {
+  ({ occupiedSf, vacantSf, vacantSpaces, deals, onViewStackingPlan, planLabel, onSpaceClick, source, updated, className }, ref) => {
     const totalSf = occupiedSf + vacantSf
     const occupiedPct = Math.round((occupiedSf / totalSf) * 100)
     const vacantPct = 100 - occupiedPct
@@ -104,6 +109,7 @@ const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOvervi
             <div className="h-px bg-border/60 mt-5" />
             <div className="mt-4">
               <p className="text-sm font-semibold text-foreground mb-3">Vacant Spaces</p>
+              <DataSourceLabel source={source} updated={updated} className="-mt-2 mb-3" />
               <div className="flex flex-col gap-2">
                 {vacantSpaces.map((v, i) => {
                   const dealCount = (deals ?? []).filter(d => d.space === v.space).length
@@ -119,7 +125,7 @@ const AvailabilityOverview = React.forwardRef<HTMLDivElement, AvailabilityOvervi
                           {dealCount} {dealCount === 1 ? "deal" : "deals"}
                         </Badge>
                       )}
-                      <Badge variant={v.daysVacant > 180 ? "destructive" : v.daysVacant > 90 ? "warning" : "info"} className="tabular-nums">{v.daysVacant} d</Badge>
+                      <Badge variant={v.daysVacant > getThresholds().vacantCriticalDays ? "destructive" : v.daysVacant > getThresholds().vacantWarnDays ? "warning" : "info"} className="tabular-nums">{v.daysVacant} d</Badge>
                       <AgentBtn entity="Space" label={`${v.space} — ${v.sf.toLocaleString()} sf vacant · ${v.daysVacant} days on market`} onClick={e => e.stopPropagation()} />
                     </div>
                   </div>

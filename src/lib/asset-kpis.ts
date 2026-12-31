@@ -84,5 +84,7 @@ export function rollupKpis(rows: AssetKpi[], pipeline: { active: number; postLoi
     { label: "WALT", value: `${weighted(k => parseFloat(k.walt) || 0).toFixed(1)} yrs`, subtitle: "Wtd. avg lease", onClick: onOpen && (() => onOpen("walt")), hint: "View in-place leases" },
     { label: "Active deals", value: `${deals} deal${deals !== 1 ? "s" : ""}`, subtitle: "In pipeline", onClick: onOpen && (() => onOpen("deals")), hint: "View active deals" },
     { label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, subtitle: "Not executed", onClick: onOpen && (() => onOpen("post-loi")), hint: "View deals at LOI and later" },
+    { label: "Occupancy", value: `${total > 0 ? (((total - vacant) / total) * 100).toFixed(1) : "0.0"}%`, subtitle: "Of RSF", optional: true },
+    { label: "In-place rent", value: `$${weighted(k => k.inPlaceRent).toFixed(2)}`, subtitle: "$/sf/yr, weighted", optional: true },
   ]
 }

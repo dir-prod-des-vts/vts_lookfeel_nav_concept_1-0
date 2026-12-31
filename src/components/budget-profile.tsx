@@ -13,6 +13,7 @@ import { PanelErrorBoundary } from "@/components/panel-error-boundary"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { AgentKpi, EntityCard, InsightCardHeader, StatStrip } from "@/components/tenant-profile"
 import { type Budget } from "@/components/budgets-page"
+import { BudgetVersionsPanel } from "@/components/budget-versions-panel"
 import { type Deal } from "@/components/deals-page"
 import { budgetDetail, type BaseRent, type BudgetDetail, type YearRow } from "@/lib/budget-profile-data"
 import { dealTypeLabel } from "@/lib/tenant-intelligence"
@@ -72,9 +73,11 @@ export function BudgetProfile({ budget, onDealClick }: BudgetProfileProps) {
           <TabsList variant="line" className="mb-4 max-w-full overflow-x-auto justify-start">
             <TabsTrigger value="deal">Versus deals</TabsTrigger>
             <TabsTrigger value="details">Details</TabsTrigger>
+            <TabsTrigger value="versions">Versions</TabsTrigger>
           </TabsList>
           <TabsContent value="deal"><PanelErrorBoundary label="Versus deals" resetKey={budget.id}><VersusDealTab d={d} onDealClick={onDealClick} /></PanelErrorBoundary></TabsContent>
           <TabsContent value="details"><PanelErrorBoundary label="Details" resetKey={budget.id}><DetailsTab d={d} /></PanelErrorBoundary></TabsContent>
+          <TabsContent value="versions"><PanelErrorBoundary label="Versions" resetKey={budget.id}><BudgetVersionsPanel budget={budget} /></PanelErrorBoundary></TabsContent>
         </Tabs>
       </div>
     </div>

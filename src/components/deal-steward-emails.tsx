@@ -37,22 +37,22 @@ function DealLink({ id, children }: { id: string; children: React.ReactNode }) {
   )
 }
 
-function goBack() {
+function goBack(fallback = "#/deal-monitor") {
   if (window.history.length > 1) {
     window.history.back()
   } else {
-    window.location.hash = "#/deal-monitor"
+    window.location.hash = fallback
   }
 }
 
 // ─── Agent insight callout ────────────────────────────────────────────────────
 
-function AgentInsight({ children }: { children: React.ReactNode }) {
+export function AgentInsight({ children, agent = "Deal Monitor" }: { children: React.ReactNode; agent?: string }) {
   return (
     <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 flex gap-3">
       <Activity className="h-4 w-4 text-primary shrink-0 mt-0.5" />
       <div>
-        <p className="text-base font-semibold text-primary mb-1">Deal Monitor</p>
+        <p className="text-base font-semibold text-primary mb-1">{agent}</p>
         <p className="text-sm text-gray-800 leading-relaxed">{children}</p>
       </div>
     </div>
@@ -64,24 +64,30 @@ function AgentInsight({ children }: { children: React.ReactNode }) {
 interface EmailPreviewPageProps {
   title: string
   children: React.ReactNode
+  /** Agent name in the top bar and where Edit agent leads. Defaults to Deal monitor. */
+  agent?: string
+  agentHash?: string
+  /** Extra controls in the top bar, before Edit agent. */
+  actions?: React.ReactNode
 }
 
-function EmailPreviewPage({ title, children }: EmailPreviewPageProps) {
+export function EmailPreviewPage({ title, children, agent = "Deal monitor", agentHash = "#/deal-monitor", actions }: EmailPreviewPageProps) {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-5 py-3.5 border-b border-border shrink-0 bg-card/80 backdrop-blur-sm">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goBack}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3.5 border-b border-border shrink-0 bg-card/80 backdrop-blur-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => goBack(agentHash)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <span className="text-sm font-semibold">Deal monitor</span>
+          <span className="text-sm font-semibold">{agent}</span>
           <span className="text-muted-foreground text-sm">·</span>
           <span className="text-sm">{title}</span>
           <Badge variant="secondary">Preview</Badge>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { window.location.hash = "#/deal-monitor" }}>
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          <Button variant="outline" size="sm" onClick={() => { window.location.hash = agentHash }}>
             Edit agent
           </Button>
           <Button size="sm">Send now</Button>
@@ -89,7 +95,7 @@ function EmailPreviewPage({ title, children }: EmailPreviewPageProps) {
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto flex items-start justify-center p-8 bg-muted/30">
+      <div className="flex-1 overflow-y-auto flex items-start justify-center p-3 sm:p-8 bg-muted/30">
         <div className="w-full max-w-2xl force-light">
           {children}
         </div>
@@ -102,6 +108,8 @@ function EmailPreviewPage({ title, children }: EmailPreviewPageProps) {
 
 interface EmailCardProps {
   actionLabel: string
+  /** Name in the footer line. Defaults to VTS Deal Monitor. */
+  sender?: string
   from?: string
   recipients: string
   subject: string
@@ -110,7 +118,7 @@ interface EmailCardProps {
   children: React.ReactNode
 }
 
-function EmailCard({ actionLabel, from, recipients, subject, date, asset, children }: EmailCardProps) {
+export function EmailCard({ actionLabel, sender = "VTS Deal Monitor", from, recipients, subject, date, asset, children }: EmailCardProps) {
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-border font-sans">
       {/* VTS header */}
@@ -123,7 +131,7 @@ function EmailCard({ actionLabel, from, recipients, subject, date, asset, childr
       <div className="px-8 py-4 border-b border-border bg-muted/30">
         <div className="grid grid-cols-[64px_1fr] gap-y-1.5 text-sm text-gray-500">
           <span className="font-medium text-gray-700">From</span>
-          <span>{from ?? "VTS Deal Monitor <no-reply@example.com>"}</span>
+          <span>{from ?? `${sender} <no-reply@example.com>`}</span>
           <span className="font-medium text-gray-700">To</span>
           <span>{recipients}</span>
           <span className="font-medium text-gray-700">Subject</span>
@@ -141,7 +149,7 @@ function EmailCard({ actionLabel, from, recipients, subject, date, asset, childr
       {/* Footer */}
       <div className="px-8 py-6 flex flex-col items-center gap-3 bg-muted/20 border-t border-border">
         <VtsLogo height={20} className="text-primary" />
-        <p className="text-xs text-center text-gray-400">Sent automatically by VTS Deal Monitor · {asset}</p>
+        <p className="text-xs text-center text-gray-400">Sent automatically by {sender} · {asset}</p>
       </div>
     </div>
   )

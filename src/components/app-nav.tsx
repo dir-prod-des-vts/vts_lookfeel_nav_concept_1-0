@@ -19,6 +19,7 @@ import {
   FileBarChart,
   FileText,
   Grid2x2,
+  Columns2,
   Handshake,
   Inbox,
   KeyRound,
@@ -81,7 +82,10 @@ const NAV: AppNavItem[] = [
     label: "Stacking plan",
     icon: <Layers className={ICON} />,
     href: "#/nav/stacking",
-    items: [{ id: "spaces", label: "Spaces", icon: <Grid2x2 className={ICON} />, href: "#/nav/spaces" }],
+    items: [
+      { id: "spaces", label: "Spaces", icon: <Grid2x2 className={ICON} />, href: "#/nav/spaces" },
+      { id: "compare-buildings", label: "Compare", icon: <Columns2 className={ICON} />, href: "#/nav/compare-buildings" },
+    ],
   },
   {
     id: "deals",
@@ -220,17 +224,19 @@ function PrototypeSettingsMenu({
   align: "start" | "end"
 }) {
   const [open, setOpen] = React.useState(false)
+  // The name shows on hover only. When the menu closes, focus returns to the trigger, which would otherwise pin the tooltip open.
+  const [tipOpen, setTipOpen] = React.useState(false)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={o => { setOpen(o); setTipOpen(false) }}>
       {tooltip ? (
-        <Tooltip>
+        <Tooltip open={tipOpen && !open} onOpenChange={(o, details) => setTipOpen(o && details?.reason !== "trigger-focus")}>
           <TooltipTrigger render={<PopoverTrigger render={trigger} />} />
           <TooltipContent side="right" align="center" hidden={open}>{tooltip}</TooltipContent>
         </Tooltip>
       ) : (
         <PopoverTrigger render={trigger} />
       )}
-      <PopoverContent side="right" align={align} className="w-64 overflow-hidden p-0">
+      <PopoverContent side="right" align={align} className="w-[44rem] max-w-[calc(100vw-2rem)] overflow-hidden p-0" finalFocus={type => type === "keyboard"}>
         <LogoMenuContent
           isDark={isDark}
           onToggleDark={() => {
@@ -315,7 +321,13 @@ export function AppFrame({
     const items = isPortfolioOrAll
       ? [
           ...base.slice(0, 1),
-          { id: "spaces", label: "Spaces", icon: <SquareStack className={ICON} />, href: "#/nav/spaces" },
+          {
+            id: "spaces",
+            label: "Spaces",
+            icon: <SquareStack className={ICON} />,
+            href: "#/nav/spaces",
+            items: [{ id: "compare-buildings", label: "Compare", icon: <Columns2 className={ICON} />, href: "#/nav/compare-buildings" }],
+          },
           ...base.slice(1),
         ]
       : base

@@ -5,7 +5,9 @@ import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
-import { TenantAvatar } from "@/components/tenant-avatar"
+import { TenantMark } from "@/components/tenant-mark"
+import { encumbranceLines, dealLine } from "@/components/space-hover"
+import { rentStepFor, rentStepLabel } from "@/lib/rent-steps"
 import { SpaceFlyout } from "@/components/space-flyout"
 import { clearablesFor, openItems, spaceScope, useClearing } from "@/components/encumbrance-clearing"
 import {
@@ -220,6 +222,10 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
         show("Gross rent ($/sf/yr)") && s.grossRent != null && `Gross $${s.grossRent.toFixed(2)}`,
       ])
       if (rents) lines.push(rents)
+      if (show("Rent steps")) {
+        const step = rentStepFor(assetName, s)
+        if (step) lines.push(rentStepLabel(step))
+      }
     } else {
       lines.push(s.expBucket === "available" ? "Available" : "Vacant")
       const meta = join([show("Space") && s.suite, show("Total Size") && fmtShort(s.sf)])
@@ -411,6 +417,11 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
                           {truncate(ln, s.w, i === 0 ? 7 : 6.2)}
                         </text>
                       ))}
+                      {show("Tenant logos") && s.tenant && s.w >= 90 && s.h >= 64 && (
+                        <foreignObject x={s.x + s.w - 36} y={s.y + s.h - 36} width={32} height={32} className="pointer-events-none">
+                          <TenantMark name={s.tenant} />
+                        </foreignObject>
+                      )}
                       {show("Total Encumbrances") && openEncumbrances(s, b).length > 0 && (
                         <g>
                           <circle cx={s.x + s.w - 12} cy={s.y + 12} r={8} className="fill-primary" />
@@ -425,7 +436,7 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
           </svg>
 
           {/* Hover details */}
-          <div className="pointer-events-none absolute bottom-3 left-3 max-w-72 rounded-lg border border-border bg-popover px-3 py-2 text-popover-foreground shadow-md" hidden={!hovered}>
+          <div className="pointer-events-none absolute bottom-3 left-3 max-w-80 rounded-lg border border-border bg-popover px-3 py-2 text-popover-foreground shadow-md" hidden={!hovered}>
             {hovered && (
               <div className="flex flex-col gap-0.5">
                 <span className="eyebrow text-xxs text-muted-foreground">{hovered.building.name}</span>
@@ -433,6 +444,14 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
                 <span className="text-xs text-muted-foreground">{hovered.space.suite} · {fmtSf(hovered.space.sf)}</span>
                 {hovered.space.lxd && <span className="text-xs text-muted-foreground">Expires {hovered.space.lxd}</span>}
                 {hovered.space.baseRent != null && <span className="text-xs text-muted-foreground">Base ${hovered.space.baseRent.toFixed(2)}/sf/yr</span>}
+                {dealLine(hovered.space) && <span className="text-xs text-muted-foreground">{dealLine(hovered.space)}</span>}
+                {encumbranceLines(hovered.space).length > 0 ? (
+                  <ul className="mt-1 flex flex-col gap-0.5 border-t border-border pt-1.5">
+                    {encumbranceLines(hovered.space).map(l => <li key={l} className="text-xs text-foreground">{l}</li>)}
+                  </ul>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No encumbrances recorded</span>
+                )}
               </div>
             )}
           </div>
@@ -462,7 +481,7 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
                     onClick={() => { if (isSel) { setSelectedSuite(null) } else { setSelectedSuite(s.suite); setBuildingId(String(b.number)); focus(b) } }}>
                     <span className="flex min-w-0 items-center gap-2.5">
                       {s.tenant
-                        ? <TenantAvatar name={s.tenant} />
+                        ? <TenantMark name={s.tenant} />
                         : <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><DoorOpenIcon className="size-3.5" /></span>}
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate text-sm font-medium text-foreground">{s.tenant ?? (s.expBucket === "available" ? "Available" : "Vacant")}</span>

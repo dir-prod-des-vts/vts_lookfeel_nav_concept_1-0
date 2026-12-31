@@ -79,9 +79,9 @@ const ChatPatternContext = React.createContext<ChatPatternContextValue>({
   closeSidePush: () => {},
   agentsView: "ask-vts",
   setAgentsView: () => {},
-  showMarket: false,
+  showMarket: true,
   setShowMarket: () => {},
-  showInsights: false,
+  showInsights: true,
   setShowInsights: () => {},
 })
 
@@ -100,8 +100,8 @@ export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProvide
   const [sideOverOpen, setSideOverOpen] = React.useState(false)
   const [sidePushOpen, setSidePushOpen] = React.useState(false)
   const [agentsView, setAgentsView] = React.useState<AgentsView>("ask-vts")
-  const [showMarket, setShowMarket] = React.useState(false)
-  const [showInsights, setShowInsights] = React.useState(false)
+  const [showMarket, setShowMarket] = React.useState(true)
+  const [showInsights, setShowInsights] = React.useState(true)
   const [pageContext, setPageContextState] = React.useState<PageChatContext | null>(null)
   // Ignore updates with the same content so a caller passing a fresh object each render can't loop.
   const setPageContext = React.useCallback((next: PageChatContext | null) => {

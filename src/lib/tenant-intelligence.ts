@@ -258,7 +258,7 @@ export function leaseInsight(l: Lease, deals: Deal[]): LeaseInsight {
     parts.push(`Expires ${fmtShort(lxd)}, ${countdown(l.remaining)}.`)
     severity = severity ?? (l.remaining <= 12 ? "critical" : "warning")
   }
-  if (["In talks", "Negotiating"].includes(l.renewalStatus)) parts.push(`Renewal is ${l.renewalStatus.toLowerCase()}.`)
+  if (l.renewalStatus === "Negotiating") parts.push(`Renewal is ${l.renewalStatus.toLowerCase()}.`)
   const gapPct = l.marketRentPsf ? Math.round((marketGapPsf / l.marketRentPsf) * 100) : 0
   if (gapPct >= 5) parts.push(`Rent is ${gapPct}% below market.`)
   else if (gapPct <= -5) parts.push(`Rent is ${Math.abs(gapPct)}% above market.`)
@@ -456,7 +456,7 @@ export function tenantSignals(args: {
   for (const d of deals) if (d.lastUpdated >= windowStart) changes.push({ date: d.lastUpdated, text: `${dealTypeLabel(d.dealType)} at ${d.asset} moved to ${d.stage}`, dealId: d.id })
   for (const l of leases) {
     const u = toIso(l.lastUpdate)
-    if (u >= windowStart && l.renewalStatus && l.renewalStatus !== "Renewal option") changes.push({ date: u, text: `Renewal status at ${leaseLabel(l)} updated to ${l.renewalStatus.toLowerCase()}`, leaseId: l.id })
+    if (u >= windowStart && l.renewalStatus && l.renewalStatus !== "Renewing") changes.push({ date: u, text: `Renewal status at ${leaseLabel(l)} updated to ${l.renewalStatus.toLowerCase()}`, leaseId: l.id })
   }
   changes.sort((a, b) => b.date.localeCompare(a.date))
 

@@ -21,7 +21,7 @@ interface StageDef {
   done: boolean
 }
 
-const STAGE_TASKS: Record<StageValue, StageDef[]> = {
+export const STAGE_TASKS: Record<StageValue, StageDef[]> = {
   "Inquiry":   [
     { label: "Qualify tenant requirements", required: true,  done: false },
     { label: "Schedule intro call",         required: true,  done: false },

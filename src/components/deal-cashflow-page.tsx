@@ -1,6 +1,6 @@
 import * as React from "react"
 import { toast } from "sonner"
-import { Download, LineChart, X } from "lucide-react"
+import { Calculator, Download, LineChart, X } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
 import { cardBase, cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { calculateCashFlow, type CashFlowInput } from "@/lib/budget-profile-data"
 import type { Deal } from "@/components/deals-page"
+import { CommissionCalculatorDialog } from "@/components/commission-calculator-dialog"
 
 // Full screen cash flow for one proposal. Page chrome follows the budget form; the content follows the
 // Legacy cash flow page: deal term select with the primary metric, deal terms,
@@ -92,9 +93,14 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
 }) {
   const [frequency, setFrequency] = React.useState<"yearly" | "monthly">("yearly")
   const [basis, setBasis] = React.useState<"total" | "area">("total")
+  const [calcOpen, setCalcOpen] = React.useState(false)
   const round = rounds[selected]
   const input = React.useMemo(() => roundToInput(round, deal.sf), [round, deal.sf])
   const result = React.useMemo(() => calculateCashFlow(input), [input])
+  const commissionDeal = React.useMemo(() => ({
+    sf: deal.sf, termMonths: round.term, rentPsf: round.rent, escalationPct: parseFloat(round.escalation) || 3,
+    tiPsf: round.ti, freeRentMonths: round.freeRent,
+  }), [deal.sf, round])
   const recoveryShare = OPEX_PSF / (OPEX_PSF + TAX_PSF)
 
   const toPeriod = React.useCallback((r: { baseRent: number; freeRent: number; concessions: number; recoveries: number; otherRevenue: number; net: number }, label: string, start: string, hasFirstMonth: boolean): Period => {
@@ -156,6 +162,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
         <Button variant="outline" onClick={() => toast.success("Export started", { description: "The cash flow will download as an Excel file." })}>
           <Download />Export cash flow
         </Button>
+        <Button variant="outline" onClick={() => setCalcOpen(true)}><Calculator />Commission calculator</Button>
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Close and go back" onClick={onClose}><X /></Button>
       </div>
 
@@ -252,6 +259,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
           </Table>
         </div>
       </section>
+      <CommissionCalculatorDialog open={calcOpen} onOpenChange={setCalcOpen} deal={commissionDeal} title={`${deal.tenant} | ${deal.asset}`} />
     </div>
   )
 }

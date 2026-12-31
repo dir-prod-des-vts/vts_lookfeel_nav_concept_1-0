@@ -1,7 +1,9 @@
 import * as React from "react"
+import { getThresholds } from "@/lib/thresholds"
 import { cn, cardBase } from "@/lib/utils"
 import { Progress } from "@/components/ui/progress"
 import { TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { DataSourceLabel, type DataSource } from "@/components/data-source-label"
 import { AgentBtn } from "@/components/agent-btn"
 
 export interface MoveEvent {
@@ -32,6 +34,9 @@ interface OccupancyCardProps {
   moveEvents: MoveEvent[]
   vacantSpaces: VacantSpace[]
   expirations: NearTermExpiration[]
+  /** Where the occupancy data came from and when it was last updated (MM/DD/YYYY). Omit when not recorded. */
+  source?: DataSource
+  updated?: string
   className?: string
 }
 
@@ -41,7 +46,7 @@ function fmt(n: number) {
 }
 
 const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
-  ({ occupiedSf, vacantSf, occupancyTrend = "flat", moveEvents, vacantSpaces, expirations, className }, ref) => {
+  ({ occupiedSf, vacantSf, occupancyTrend = "flat", moveEvents, vacantSpaces, expirations, source, updated, className }, ref) => {
     const totalSf = occupiedSf + vacantSf
     const occupiedPct = Math.round((occupiedSf / totalSf) * 100)
     const vacantPct = 100 - occupiedPct
@@ -67,6 +72,7 @@ const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
           </div>
           {/* Bar */}
           <Progress value={occupiedPct} className="h-2" />
+          <DataSourceLabel source={source} updated={updated} className="mt-1.5" />
           <div className="flex justify-between mt-1.5 text-xxs text-muted-foreground tabular-nums">
             <span>{fmt(occupiedSf)} sf occupied</span>
             <span>{fmt(vacantSf)} sf vacant</span>
@@ -111,7 +117,7 @@ const OccupancyCard = React.forwardRef<HTMLDivElement, OccupancyCardProps>(
                   <span>{fmt(v.sf)} sf</span>
                   <span className={cn(
                     "text-xxs font-medium",
-                    v.daysVacant > 180 ? "text-destructive" : v.daysVacant > 90 ? "text-warning" : "text-muted-foreground"
+                    v.daysVacant > getThresholds().vacantCriticalDays ? "text-destructive" : v.daysVacant > getThresholds().vacantWarnDays ? "text-warning" : "text-muted-foreground"
                   )}>{v.daysVacant} d</span>
                   <AgentBtn entity="Space" label={`Find prospects and leasing strategy for ${v.space}`} onClick={e => e.stopPropagation()} />
                 </div>

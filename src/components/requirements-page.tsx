@@ -1,7 +1,8 @@
 import * as React from "react"
+import { AiActionButton } from "@/components/ai-action-button"
 import { toast } from "sonner"
 import {
-  ChevronDown, Download, FileSpreadsheet, FileType2, MessageSquarePlus, MoreHorizontal, Pencil, Plus, Upload, X,
+  ChevronDown, Download, FileSpreadsheet, FileType2, MessageSquarePlus, MoreHorizontal, Pencil, X,
 } from "lucide-react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import { cardBase } from "@/lib/utils"
@@ -23,6 +24,7 @@ import {
 import { FilterBar, toggleFilterValue, clearFilterKey } from "@/components/filter-chip"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { TenantAvatar } from "@/components/tenant-avatar"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { setAddDealOpen } from "@/lib/add-deal"
 import { setRequirementLists, useRequirementLists, type RequirementList } from "@/lib/requirement-lists"
 
@@ -88,6 +90,68 @@ export interface Requirement {
   commencement: string
   description: string
   comments: RequirementComment[]
+}
+
+function RequirementProfile({ r, onClose, onEdit }: { r: Requirement | null; onClose: () => void; onEdit?: (r: Requirement) => void }) {
+  // Keep the last requirement while the sheet animates closed.
+  const [shown, setShown] = React.useState<Requirement | null>(null)
+  React.useEffect(() => { if (r) setShown(r) }, [r])
+  const q = shown
+  const money = (n: number | null) => (n === null ? "Not set" : `$${n.toLocaleString()}`)
+  const rows: [string, string][] = q ? [
+    ["Status", q.status], ["Industry", q.industry || "Not set"], ["Lead", q.lead || "Not set"], ["Created", q.created],
+    ["Target location", q.submarkets.join(", ") || "Not set"], ["Target size", formatTargetSize(q) || "Not set"],
+    ["Space type", q.spaceType || "Not set"], ["Desired commencement", q.commencement || "Not set"],
+    ["Price", q.priceFrom !== null || q.priceTo !== null ? `${money(q.priceFrom)} to ${money(q.priceTo)} ${q.priceUnit}` : "Not set"],
+    ["Current address", q.currentAddress || "Not set"], ["Current size", q.currentSize ? `${q.currentSize.toLocaleString()} sf` : "Not set"],
+    ["Current rent", money(q.currentRent)], ["Lease expiration", q.leaseExpiration || "Not set"],
+  ] : []
+  return (
+    <Sheet open={r !== null} onOpenChange={o => { if (!o) onClose() }}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetHeader className="border-b border-border/60 p-5">
+          <SheetTitle>{q?.tenant}</SheetTitle>
+          <SheetDescription>Requirement details</SheetDescription>
+        </SheetHeader>
+        {q && (
+          <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-5">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {rows.map(([k, v]) => (
+                <div key={k} className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <dd className="text-sm text-foreground">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            {q.contacts.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-foreground">Contacts</h3>
+                <ul className="flex flex-col gap-1.5">
+                  {q.contacts.map(c => <li key={c.name} className="text-sm text-muted-foreground"><span className="text-foreground">{c.name}</span>, {c.role}{c.company ? `, ${c.company}` : ""}</li>)}
+                </ul>
+              </section>
+            )}
+            {q.description && (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-foreground">Description</h3>
+                <p className="text-sm text-muted-foreground">{q.description}</p>
+              </section>
+            )}
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-foreground">Comments</h3>
+              {q.comments.length === 0
+                ? <p className="text-sm text-muted-foreground">No comments yet.</p>
+                : <ul className="flex flex-col gap-2">{q.comments.map((c, i) => <li key={i} className="text-sm text-muted-foreground"><span className="text-foreground">{c.author}</span>, {c.when}: {c.text}</li>)}</ul>}
+            </section>
+          </div>
+        )}
+        <SheetFooter className="flex-row justify-end border-t border-border/60 p-4">
+          <Button variant="outline" onClick={onClose}>Close</Button>
+          {onEdit && q && <Button onClick={() => { onClose(); onEdit(q) }}>Edit requirement</Button>}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
 }
 
 // ── Data ───────────────────────────────────────────────────────────────────────
@@ -324,38 +388,17 @@ function EditListDialog({ list, onClose, onSave }: { list: RequirementList | nul
   )
 }
 
-function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [file, setFile] = React.useState<File | null>(null)
-  React.useEffect(() => { if (open) setFile(null) }, [open])
-  return (
-    <Dialog open={open} onOpenChange={o => { if (!o) onClose() }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Import requirements</DialogTitle>
-          <DialogDescription>Upload a spreadsheet of requirements. Each row becomes a requirement.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="import-file">File</Label>
-          <Input id="import-file" type="file" accept=".xlsx,.xls,.csv" onChange={e => setFile(e.target.files?.[0] ?? null)} />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={!file} onClick={() => { toast.success("Import started", { description: `${file?.name} will be added shortly.` }); onClose() }}>Import</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 // ── Main component ─────────────────────────────────────────────────────────────
 
-export function RequirementsPage({ onAddRequirement, onEditRequirement, extraRequirements = [], overrides }: {
+export function RequirementsPage({ onAddRequirement, onEditRequirement, extraRequirements = [], overrides, removedIds = [] }: {
   onAddRequirement?: () => void
   onEditRequirement?: (r: Requirement) => void
   /** Requirements added this session, shown first. */
   extraRequirements?: Requirement[]
   /** Edited versions of list requirements, by id. */
   overrides?: Record<string, Requirement>
+  /** Ids deleted this session. */
+  removedIds?: string[]
 }) {
   const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
@@ -364,11 +407,11 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
   const [patches, setPatches] = React.useState<Record<string, Partial<Requirement>>>({})
   const [addToList, setAddToList] = React.useState<string[] | null>(null)
   const [editingList, setEditingList] = React.useState<RequirementList | null>(null)
-  const [importing, setImporting] = React.useState(false)
+  const [viewing, setViewing] = React.useState<Requirement | null>(null)
 
   const all = React.useMemo(
-    () => [...extraRequirements, ...REQUIREMENTS.map(r => overrides?.[r.id] ?? r)].map(r => ({ ...r, ...patches[r.id] })),
-    [extraRequirements, overrides, patches],
+    () => [...extraRequirements, ...REQUIREMENTS.map(r => overrides?.[r.id] ?? r)].filter(r => !removedIds.includes(r.id)).map(r => ({ ...r, ...patches[r.id] })),
+    [extraRequirements, overrides, patches, removedIds],
   )
   const listName = React.useCallback((id: string) => lists.find(l => l.id === id)?.name ?? "", [lists])
 
@@ -566,8 +609,7 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
           onClearAll={onClearAll}
           visibleCount={3}
         />
-        <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-3.5 w-3.5" />Import</Button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />
@@ -580,7 +622,7 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
               <DropdownMenuItem className="gap-2 text-sm" onClick={() => toast.success("Export started", { description: "Your spreadsheet will download shortly." })}><FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button onClick={onAddRequirement}><Plus className="h-3.5 w-3.5" />Add requirement</Button>
+          <AiActionButton label="Requirements AI" tooltip="Add requirements with VTS AI" onClick={() => onAddRequirement?.()} />
         </div>
       </div>
 
@@ -597,8 +639,8 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
             emptyMessage: "No requirements found.",
             features: { globalFilter: false, rowSelection: true, columnOrdering: true, columnFilters: false, columnPinning: true, grouping: true },
           }}
-          onRowClick={onEditRequirement}
-          isRowClickable={() => Boolean(onEditRequirement)}
+          onRowClick={setViewing}
+          isRowClickable={() => true}
           getRowLabel={r => `Open ${r.tenant}`}
           toolbar={table => (
             <>
@@ -623,12 +665,12 @@ export function RequirementsPage({ onAddRequirement, onEditRequirement, extraReq
       </div>
 
       <AddToListDialog open={addToList !== null} count={addToList?.length ?? 0} lists={lists} onClose={() => setAddToList(null)} onConfirm={confirmAddToList} />
+      <RequirementProfile r={viewing} onClose={() => setViewing(null)} onEdit={onEditRequirement} />
       <EditListDialog
         list={editingList}
         onClose={() => setEditingList(null)}
         onSave={next => { setLists(prev => prev.map(l => (l.id === next.id ? next : l))); setEditingList(null); toast.success("List updated") }}
       />
-      <ImportDialog open={importing} onClose={() => setImporting(false)} />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { toast } from "sonner"
-import { ChevronDown, Plus, Sparkle, Trash2, Upload, Wallet, X } from "lucide-react"
+import { ChevronDown, Plus, Sparkle, Trash2, Wallet, X } from "lucide-react"
 import { type ColumnDef } from "@tanstack/react-table"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
 import { cn, cardBase } from "@/lib/utils"
@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -20,7 +19,11 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { StatStrip } from "@/components/tenant-profile"
 import { DateField as DatePick } from "@/components/date-field"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { type Budget } from "@/components/budgets-page"
+import { importKindOf, readBudgetFile, termsFound } from "@/lib/budget-import"
+import { addBudgetVersion, type BudgetVersionKind } from "@/lib/budget-versions"
+import { clearBudgetPrefill, peekBudgetPrefill } from "@/lib/budget-prefill"
 import {
   BUDGET_ASSET_NAME, assetFullName, budgetDetail, calculateCashFlow, type BudgetDetail,
   type BaseRent, type BudgetInputs, type CashFlowInput, type CostItem, type EscalationItem, type LeaseStructure,
@@ -46,7 +49,7 @@ const LEASE_TYPES: Opt<LeaseStructure>[] = [
 ]
 const YEARS: Opt[] = [2025, 2026, 2027, 2028].map(y => ({ value: String(y), label: String(y) }))
 const TERM_TYPES: Opt<BudgetInputs["dealType"]>[] = [
-  { value: "New deal", label: "New deal" }, { value: "Renewal", label: "Renewal" }, { value: "Expansion", label: "Expansion" },
+  ...(["New deal", "Renewal", "Expansion", "Break", "Extension", "License agreement", "Modification", "Original", "Relocation", "Rent review", "Short term lease", "Specialty", "Storage", "Sublease", "Termination", "Assignment", "Fixed option", "Other"] as const).map(x => ({ value: x, label: x })),
 ]
 const BUILDOUT_UNITS: Opt[] = [{ value: "months", label: "Months" }, { value: "weeks", label: "Weeks" }, { value: "days", label: "Days" }]
 const RENT_UNITS: Opt<RentPeriod>[] = [
@@ -61,7 +64,7 @@ const OTHER_TYPES: Opt<OtherRevenueType>[] = [
   { value: "promotional_charges", label: "Promotional charges" }, { value: "interest", label: "Interest" }, { value: "other", label: "Other" },
 ]
 const PARKING_UNITS: Opt<OtherPeriod>[] = [{ value: "quantity/month", label: "$/space/mo" }, { value: "quantity/year", label: "$/space/yr" }]
-const EXPENSE_TYPES: Opt[] = ["Operating expenses", "Real estate taxes", "Insurance", "Utilities", "Common area maintenance"].map(v => ({ value: v, label: v }))
+const EXPENSE_TYPES: Opt[] = ["Operating expenses", "Real estate taxes", "Insurance", "Utilities", "Common area maintenance", "CAM", "Cleaning", "Electric", "Landscaping", "Management fee", "Marketing", "O&M", "Repairs and maintenance", "Security", "Other"].map(v => ({ value: v, label: v }))
 const RECOVERY_METHODS: Opt<RecoveryMethod>[] = [
   { value: "net", label: "Net" }, { value: "gross", label: "Gross" }, { value: "modified_gross", label: "Modified gross" }, { value: "amount", label: "Amount" },
 ]
@@ -76,8 +79,8 @@ const COMMISSION_STRUCTURES: Opt<CommissionStructure>[] = [
   { value: "%", label: "% of rent" }, { value: "months", label: "Base rent months" }, { value: "total", label: "$" }, { value: "rsf", label: "$/sf" }, { value: "rsf/year", label: "$/sf/yr" },
 ]
 const NET_OR_GROSS: Opt<"gross" | "net">[] = [{ value: "gross", label: "Gross: base rent and recoveries" }, { value: "net", label: "Net: base rent" }]
-const COMMISSION_FREE_RENT: Opt<"amortized" | "free_rent_month" | "excluded">[] = [
-  { value: "amortized", label: "Amortized over term" }, { value: "free_rent_month", label: "Occurs in free rent months" }, { value: "excluded", label: "Excluded from commissions calculation" },
+const COMMISSION_FREE_RENT: Opt<"amortize_over_term" | "occurs_in_month" | "exclude_free_rent">[] = [
+  { value: "amortize_over_term", label: "Amortized over term" }, { value: "occurs_in_month", label: "Occurs in free rent months" }, { value: "exclude_free_rent", label: "Excluded from commissions calculation" },
 ]
 
 interface BaseRentRow { id: number; beginIn: string; rent: string; period: RentPeriod }
@@ -88,7 +91,7 @@ interface OtherIncomeRow { id: number; type: OtherRevenueType; beginIn: string; 
 interface ExpenseRow { id: number; type: string; recoveryMethod: RecoveryMethod; baseYear: string; amount: string; period: "rsf/year" | "rsf/month"; growth: string; expenseStop: string; recoveryAmount: string; description: string }
 interface CostRow { id: number; type: CostType; occurs: string; amount: string; unit: "rsf" | "total"; description: string }
 interface CommissionPeriodRow { id: number; fromYear: string; toYear: string; amount: string }
-interface CommissionRow { id: number; repType: "tenant_rep" | "landlord"; broker: string; date: Date | null; structure: CommissionStructure; amount: string; periods: CommissionPeriodRow[]; payoutMonth: string; netOrGross: "gross" | "net"; freeRent: "amortized" | "free_rent_month" | "excluded"; description: string }
+interface CommissionRow { id: number; repType: "tenant_rep" | "landlord"; broker: string; date: Date | null; structure: CommissionStructure; amount: string; periods: CommissionPeriodRow[]; payoutMonth: string; netOrGross: "gross" | "net"; freeRent: "amortize_over_term" | "occurs_in_month" | "exclude_free_rent"; description: string }
 
 interface FormValues {
   label: string; budgetYear: string; enteredDate: Date; leaseStructure: LeaseStructure; discountRate: string; executionDate: Date | null
@@ -157,7 +160,7 @@ function valuesFromBudget(b: Budget): FormValues {
       periods: c.commissionScales.length
         ? c.commissionScales.map(sc => ({ id: newId(), fromYear: String(sc.fromYear), toYear: sc.toYear ? String(sc.toYear) : "", amount: str(sc.rate) }))
         : [{ id: newId(), fromYear: "1", toYear: "", amount: "" }],
-      payoutMonth: String(c.payoutMonth), netOrGross: "net" as const, freeRent: "amortized" as const, description: "",
+      payoutMonth: String(c.payoutMonth), netOrGross: "net" as const, freeRent: "amortize_over_term" as const, description: "",
     })),
     expenses: d.reimbursableExpenses.map(r => {
       const method = methodFor(r.recoveryMethod)
@@ -186,20 +189,42 @@ export interface BudgetFormPageProps {
   spacesByAsset: Record<string, string[]>
   /** Preselects the building when the form is opened from one asset. */
   defaultAsset?: string
-  /** Opens with the Budgets AI welcome step on top, for adding from a document. */
-  startWithAi?: boolean
+  /** A document to read into the form as soon as it opens, from Budgets AI. */
+  initialFile?: File | null
+  /** For example "File 2 of 5" while a bulk upload is reviewed one file at a time. */
+  queueLabel?: string | null
+  /** Whether a file read here is saved as the original or a reforecast version. */
+  versionKind?: BudgetVersionKind
   onClose: () => void
   onSave: (budget: Budget) => void
 }
 
-export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, startWithAi = false, onClose, onSave }: BudgetFormPageProps) {
+export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, initialFile = null, queueLabel = null, versionKind = "Original", onClose, onSave }: BudgetFormPageProps) {
   const editing = Boolean(budget)
   const [tab, setTab] = React.useState("info")
-  const [aiOpen, setAiOpen] = React.useState(startWithAi && !editing)
   const [reading, setReading] = React.useState<string | null>(null)
+  const [importedFile, setImportedFile] = React.useState<{ name: string; type: string; source: "parsed" | "placeholder"; found: Awaited<ReturnType<typeof readBudgetFile>> } | null>(null)
   // What Budgets AI filled in, by field, with the value it wrote. A field leaves the list the moment its value changes.
   const [aiFilled, setAiFilled] = React.useState<{ file: string; values: Record<string, string> } | null>(null)
-  const [v, setV] = React.useState<FormValues>(() => (budget ? valuesFromBudget(budget) : { ...BLANK, enteredDate: new Date(), asset: defaultAsset ?? "" }))
+  // A scenario or space can hand its terms over; the form reads them once when it opens.
+  const [prefill] = React.useState(() => (budget ? null : peekBudgetPrefill()))
+  React.useEffect(() => { clearBudgetPrefill() }, [])
+  const [v, setV] = React.useState<FormValues>(() => {
+    if (budget) return valuesFromBudget(budget)
+    const base = { ...BLANK, enteredDate: new Date(), asset: defaultAsset ?? "" }
+    if (!prefill) return base
+    const n = (x: number | undefined) => (x ? String(x) : "")
+    return {
+      ...base,
+      label: prefill.label ?? "",
+      asset: prefill.asset ? assetFullName(prefill.asset) : base.asset,
+      space: prefill.suite ? `${prefill.floor ?? "Whole building"}, Suite ${prefill.suite}` : "",
+      rentableArea: n(prefill.size), term: n(prefill.term),
+      baseRents: [{ id: 1, beginIn: "1", rent: n(prefill.rent), period: "rsf/year" }],
+      freeRents: prefill.freeRent ? [{ id: newId(), beginIn: "1", duration: String(prefill.freeRent), percentage: "100", freeRentType: "net" }] : [],
+      costs: prefill.ti ? [{ id: newId(), type: "tenant_improvement", occurs: "1", amount: String(prefill.ti), unit: "rsf", description: "" }] : [],
+    }
+  })
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => setV(prev => ({ ...prev, [key]: value }))
   const patch = <K extends ListKey>(key: K, id: number, change: Partial<FormValues[K][number]>) =>
     setV(prev => ({ ...prev, [key]: (prev[key] as { id: number }[]).map(r => (r.id === id ? { ...r, ...change } : r)) }))
@@ -234,31 +259,46 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
   const built = React.useMemo(() => (ready ? buildBudget(v, area, term, discountRate) : null), [v, area, term, discountRate, ready])
   const result = React.useMemo(() => (built ? calculateCashFlow(built.cashFlow) : null), [built])
 
-  function readDocument(file: File) {
+  async function readDocument(file: File) {
     setReading(file.name)
-    window.setTimeout(() => {
-      const found = extractedBudget()
-      const label = v.label || file.name.replace(/\.[^.]+$/, "")
-      setV(prev => ({
-        ...prev, label, budgetYear: found.budgetYear, rentableArea: found.rentableArea, commencementDate: found.commencementDate, term: found.term,
-        baseRents: [{ id: 1, beginIn: "1", rent: found.rent, period: "rsf/year" }],
-        escalations: [{ id: newId(), beginIn: "13", escalation: found.escalation, escalationType: "percentage", recurrence: "12" }],
-        freeRents: [{ id: newId(), beginIn: "1", duration: found.freeRent, percentage: "100", freeRentType: "net" }],
-        costs: [{ id: newId(), type: "tenant_improvement", occurs: "1", amount: found.ti, unit: "rsf", description: "" }],
-      }))
-      setAiFilled({
-        file: file.name,
-        values: {
-          ...(v.label ? {} : { label }), budgetYear: found.budgetYear, rentableArea: found.rentableArea, commencementDate: found.commencementDate.toDateString(), term: found.term,
-          baseRent: found.rent, escalation: found.escalation, freeRent: found.freeRent, ti: found.ti,
-        },
-      })
-      setReading(null)
-      setAiOpen(false)
-      setTab("terms")
-      toast.success("Budgets AI filled in the terms it found", { description: "Review each field before you save." })
-    }, 1400)
+    const [found] = await Promise.all([readBudgetFile(file), new Promise(r => window.setTimeout(r, 1400))])
+    const label = v.label || file.name.replace(/\.[^.]+$/, "")
+    const has = (k: string) => found.source === "placeholder" || found.found.includes(k)
+    setV(prev => ({
+      ...prev, label,
+      budgetYear: has("budgetYear") ? found.budgetYear : prev.budgetYear,
+      rentableArea: has("rentableArea") ? found.rentableArea : prev.rentableArea,
+      commencementDate: has("commencementDate") ? found.commencementDate : prev.commencementDate,
+      term: has("term") ? found.term : prev.term,
+      baseRents: has("rent") ? [{ id: 1, beginIn: "1", rent: found.rent, period: "rsf/year" }] : prev.baseRents,
+      escalations: has("escalation") ? [{ id: newId(), beginIn: "13", escalation: found.escalation, escalationType: "percentage", recurrence: "12" }] : prev.escalations,
+      freeRents: has("freeRent") ? [{ id: newId(), beginIn: "1", duration: found.freeRent, percentage: "100", freeRentType: "net" }] : prev.freeRents,
+      costs: has("ti") ? [{ id: newId(), type: "tenant_improvement", occurs: "1", amount: found.ti, unit: "rsf", description: "" }] : prev.costs,
+    }))
+    const values: Record<string, string> = {}
+    if (!v.label) values.label = label
+    if (has("budgetYear")) values.budgetYear = found.budgetYear
+    if (has("rentableArea")) values.rentableArea = found.rentableArea
+    if (has("commencementDate")) values.commencementDate = found.commencementDate.toDateString()
+    if (has("term")) values.term = found.term
+    if (has("rent")) values.baseRent = found.rent
+    if (has("escalation")) values.escalation = found.escalation
+    if (has("freeRent")) values.freeRent = found.freeRent
+    if (has("ti")) values.ti = found.ti
+    setAiFilled({ file: file.name, values })
+    setImportedFile({ name: file.name, type: importKindOf(file.name) ?? "File", source: found.source, found })
+    setReading(null)
+    setTab("terms")
+    toast.success(found.source === "parsed" ? "Budgets AI read the terms from your file" : "Budgets AI filled in the terms it found", {
+      description: found.source === "parsed" ? "Review each field before you save." : "This file type uses a placeholder read in the prototype. Review each field before you save.",
+    })
   }
+
+  const readStarted = React.useRef(false)
+  React.useEffect(() => {
+    if (initialFile && !editing && !readStarted.current) { readStarted.current = true; void readDocument(initialFile) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function save() {
     if (!built || !result || !v.commencementDate) return
@@ -267,8 +307,15 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
     const esc = built.lineItems.rentEscalations[0]
     const ti = built.lineItems.tenantImprovements[0]
     const [floor, suite] = v.space ? v.space.split(", Suite ") : ["", ""]
+    const id = budget?.id ?? `new-${Date.now()}`
+    if (importedFile) {
+      addBudgetVersion(id, {
+        kind: versionKind, name: versionKind === "Original" ? "Original" : "Reforecast", fileName: importedFile.name, fileType: importedFile.type,
+        terms: termsFound(importedFile.found),
+      })
+    }
     onSave({
-      id: budget?.id ?? `new-${Date.now()}`,
+      id,
       label: v.label.trim() || "Untitled budget",
       asset: SHORT_ASSET[v.asset] ?? v.asset,
       budgetYear: v.budgetYear ? Number(v.budgetYear) : null,
@@ -289,7 +336,8 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
     })
   }
 
-  const spaces = (spacesByAsset[v.asset] ?? []).map(s => ({ value: s, label: s }))
+  const spaceList = spacesByAsset[v.asset] ?? []
+  const spaces = (v.space && !spaceList.includes(v.space) ? [v.space, ...spaceList] : spaceList).map(s => ({ value: s, label: s }))
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -300,6 +348,7 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
         <div className="flex-1 min-w-0">
           <p className="eyebrow text-xs text-muted-foreground">Budgets</p>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight">{editing ? `Edit ${budget!.label}` : "Add budget"}</h1>
+          {(reading || queueLabel) && <p className="text-sm text-muted-foreground">{reading ? `Reading ${reading}${queueLabel ? `. ${queueLabel}` : ""}` : queueLabel}</p>}
         </div>
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Close and go back" onClick={onClose}><X /></Button>
       </div>
@@ -312,6 +361,15 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
               <TabsTrigger value="terms">Terms</TabsTrigger>
             </TabsList>
             <p className="mb-4 text-xs text-muted-foreground"><span className="text-destructive">*</span> Required information</p>
+            {prefill && (
+              <Alert className="mb-4">
+                <AlertTitle>Started from {prefill.source}</AlertTitle>
+                <AlertDescription>
+                  {[prefill.asset && "Asset", prefill.suite && "space", prefill.size && "size", prefill.rent && "rent", prefill.term && "term", prefill.ti && "TI", prefill.freeRent && "free rent"].filter(Boolean).join(", ")} carried over.
+                  Anything the source does not hold is left blank for you to enter.
+                </AlertDescription>
+              </Alert>
+            )}
             {aiFilled && (
               <div className="mb-4 flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5">
                 <Sparkle className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -440,7 +498,7 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
                   </>}
                 </Repeatable>
                 <Repeatable title="Commission" items={v.commissions} onRemove={id => remove("commissions", id)}
-                  onAdd={() => add("commissions", { id: newId(), repType: "tenant_rep", broker: "", date: null, structure: "%", amount: "", periods: [{ id: newId(), fromYear: "1", toYear: "", amount: "" }], payoutMonth: "1", netOrGross: "gross", freeRent: "amortized", description: "" })}>
+                  onAdd={() => add("commissions", { id: newId(), repType: "tenant_rep", broker: "", date: null, structure: "%", amount: "", periods: [{ id: newId(), fromYear: "1", toYear: "", amount: "" }], payoutMonth: "1", netOrGross: "gross", freeRent: "amortize_over_term", description: "" })}>
                   {r => <>
                     <Row label="Type"><Choice label="Commission type" items={COMMISSION_TYPES} value={r.repType} onChange={x => patch("commissions", r.id, { repType: x as "tenant_rep" | "landlord" })} /></Row>
                     <Row label="Broker" htmlFor={`cm-broker-${r.id}`}><Input id={`cm-broker-${r.id}`} value={r.broker} onChange={e => patch("commissions", r.id, { broker: e.target.value })} /></Row>
@@ -503,42 +561,6 @@ export function BudgetFormPage({ budget, assets, spacesByAsset, defaultAsset, st
         <Button size="lg" className="shrink-0" onClick={save} disabled={!ready}>Save</Button>
       </div>
 
-      <Dialog open={aiOpen} onOpenChange={o => { if (!o && !reading) onClose() }}>
-        <DialogContent className="sm:max-w-xl" showCloseButton={false}>
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
-                <span className="pointer-events-none absolute inset-[-5px] rounded-full bg-gradient-to-br from-primary/80 via-primary to-primary/70 opacity-40 blur-[8px]" />
-                <Sparkle className="relative z-10 h-4 w-4" />
-              </span>
-              <DialogTitle className="text-2xl font-semibold">Add a budget with VTS AI</DialogTitle>
-            </div>
-            <DialogDescription>Upload the budget and VTS AI fills in the terms for you.</DialogDescription>
-          </DialogHeader>
-          <ol className="flex flex-col gap-3">
-            {[
-              { title: "Upload the budget", sub: "A PDF or Word document with the leasing assumptions." },
-              { title: "Review the terms", sub: "Check each field VTS AI filled in before you save." },
-            ].map((step, i) => (
-              <li key={step.title} className="flex gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
-                <div><p className="text-sm font-medium text-foreground">{step.title}</p><p className="text-sm text-muted-foreground">{step.sub}</p></div>
-              </li>
-            ))}
-          </ol>
-          <label className={cn("flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/30 px-6 py-8 text-center transition-colors hover:bg-muted/50", reading && "pointer-events-none opacity-70")}>
-            <Upload className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-            <span className="text-sm font-medium text-foreground">{reading ? `Reading ${reading}` : "Upload a budget document"}</span>
-            <span className="text-xs text-muted-foreground">{reading ? "This takes a moment." : "PDF, DOC or DOCX"}</span>
-            <input type="file" accept=".pdf,.doc,.docx" className="sr-only" aria-label="Upload a budget document" disabled={Boolean(reading)}
-              onChange={e => { const f = e.target.files?.[0]; if (f) readDocument(f); e.target.value = "" }} />
-          </label>
-          <DialogFooter className="sm:justify-between">
-            <Button variant="ghost" disabled={Boolean(reading)} onClick={onClose}>Cancel</Button>
-            <Button variant="outline" disabled={Boolean(reading)} onClick={() => setAiOpen(false)}>Enter manually</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
@@ -618,7 +640,7 @@ function buildBudget(v: FormValues, area: number, term: number, discountRate: nu
         const to = pos(p.toYear) ? Math.round(pos(p.toYear)) : Math.ceil(term / 12)
         const rate = pos(p.amount) / 100
         for (const y of pre.years.filter(r => r.year >= from && r.year <= to)) {
-          const rent = c.freeRent === "excluded" ? y.baseRent - y.freeRent : y.baseRent
+          const rent = c.freeRent === "exclude_free_rent" ? y.baseRent - y.freeRent : y.baseRent
           amount += (rent + (c.netOrGross === "gross" ? y.recoveries : 0)) * rate
         }
       }
@@ -675,14 +697,6 @@ export function FormSection({ title, children }: { title: string; children: Reac
 /** Label on the left, control on the right, like the VTS form's horizontal labels. Stacks in narrow columns. */
 /** Marks a field Budgets AI filled in: a small sparkle by the label and a soft tint on the control. It goes away once the value is edited. */
 const AI_FIELD = "[&_[data-slot=input]]:border-primary/40 [&_[data-slot=input]]:bg-primary/5 [&_[data-slot=input-group]]:border-primary/40 [&_[data-slot=input-group]]:bg-primary/5 [&_[data-slot=select-trigger]]:border-primary/40 [&_[data-slot=select-trigger]]:bg-primary/5 [&_[data-slot=textarea]]:border-primary/40 [&_[data-slot=textarea]]:bg-primary/5"
-
-/** Mock of what Budgets AI reads from an uploaded budget. */
-function extractedBudget() {
-  return {
-    budgetYear: "2026", rentableArea: "12500", commencementDate: new Date(2026, 6, 1), term: "84",
-    rent: "92", escalation: "3", freeRent: "6", ti: "85",
-  }
-}
 
 export function Row({ label, required, htmlFor, hint, ai, children }: { label: string; required?: boolean; htmlFor?: string; hint?: string; ai?: boolean; children: React.ReactNode }) {
   return (

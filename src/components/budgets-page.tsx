@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge"
+import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import * as React from "react"
 import { type BudgetInputs } from "@/lib/budget-profile-data"
 import { cardBase } from "@/lib/utils"
@@ -215,11 +216,7 @@ const COLUMNS: ColumnDef<Budget>[] = [
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-foreground" aria-label={`Actions for ${b.label || "budget"}`} />}>
               <MoreHorizontal className="h-3.5 w-3.5" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
-              <DropdownMenuItem>{b.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
-              <DropdownMenuItem>Edit</DropdownMenuItem>
-              <DropdownMenuItem>Duplicate</DropdownMenuItem>
-            </DropdownMenuContent>
+            <RowMenuItems b={b} />
           </DropdownMenu>
         </div>
       )
@@ -230,19 +227,43 @@ const COLUMNS: ColumnDef<Budget>[] = [
 /** Columns that start hidden, as before. */
 const INITIAL_VISIBILITY = { esca: false, freeRent: false }
 
+// ── Row and bulk actions ──────────────────────────────────────────────────────
+
+interface BudgetActions {
+  archive: (ids: string[], archived: boolean) => void
+  duplicate: (ids: string[]) => void
+  edit: (b: Budget) => void
+}
+const BudgetActionsContext = React.createContext<BudgetActions | null>(null)
+
+function RowMenuItems({ b }: { b: Budget }) {
+  const actions = React.useContext(BudgetActionsContext)
+  return (
+    <DropdownMenuContent align="end" className="w-36">
+      <DropdownMenuItem onClick={() => actions?.archive([b.id], !b.archived)}>{b.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => actions?.edit(b)}>Edit</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => actions?.duplicate([b.id])}>Duplicate</DropdownMenuItem>
+    </DropdownMenuContent>
+  )
+}
+
 // ── Bulk action bar ───────────────────────────────────────────────────────────
 
 function BulkBar({ table }: { table: TanTable<Budget> }) {
-  const count = table.getSelectedRowModel().rows.length
+  const actions = React.useContext(BudgetActionsContext)
+  const selected = table.getSelectedRowModel().rows.map(r => r.original)
+  const count = selected.length
   if (count === 0) return null
+  const allArchived = selected.every(b => b.archived)
+  const ids = selected.map(b => b.id)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
         {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
       </Button>
-      <Button variant="outline" size="sm">Archive</Button>
-      <Button variant="outline" size="sm">Duplicate</Button>
-      <Button variant="outline" size="sm" disabled>Edit</Button>
+      <Button variant="outline" size="sm" onClick={() => { actions?.archive(ids, !allArchived); table.resetRowSelection() }}>{allArchived ? "Unarchive" : "Archive"}</Button>
+      <Button variant="outline" size="sm" onClick={() => { actions?.duplicate(ids); table.resetRowSelection() }}>Duplicate</Button>
+      <Button variant="outline" size="sm" disabled={count !== 1} onClick={() => actions?.edit(selected[0])}>Edit</Button>
     </div>
   )
 }
@@ -272,7 +293,24 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
   /** Edited versions of list budgets, by id. */
   overrides?: Record<string, Budget>
 }) {
-  const allBudgets = React.useMemo(() => [...extraBudgets, ...BUDGETS.map(b => overrides?.[b.id] ?? b)], [extraBudgets, overrides])
+  const [archivedIds, setArchivedIds] = React.useState<Record<string, boolean>>({})
+  const [copies, setCopies] = React.useState<Budget[]>([])
+  const baseBudgets = React.useMemo(() => [...extraBudgets, ...BUDGETS.map(b => overrides?.[b.id] ?? b)], [extraBudgets, overrides])
+  const allBudgets = React.useMemo(
+    () => [...copies, ...baseBudgets].map(b => (b.id in archivedIds ? { ...b, archived: archivedIds[b.id] } : b)),
+    [copies, baseBudgets, archivedIds],
+  )
+  const actions = React.useMemo<BudgetActions>(() => ({
+    archive: (ids, archived) => setArchivedIds(prev => ({ ...prev, ...Object.fromEntries(ids.map(id => [id, archived])) })),
+    duplicate: ids => setCopies(prev => [
+      ...ids.map(id => {
+        const src = [...prev, ...baseBudgets].find(b => b.id === id)
+        return src ? { ...src, id: `${id}-copy-${prev.length + 1}-${Math.random().toString(36).slice(2, 6)}`, label: `${src.label} (copy)`, archived: false } : null
+      }).filter((b): b is Budget => b !== null),
+      ...prev,
+    ]),
+    edit: b => onBudgetClick?.(b),
+  }), [baseBudgets, onBudgetClick])
   const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({ _status: ["Active"] })
 
@@ -293,6 +331,7 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
 
 
   return (
+    <BudgetActionsContext.Provider value={actions}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
 <FilterBar search={search} onSearchChange={setSearch}
@@ -303,14 +342,16 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
           onClearAll={onClearAll}
           visibleCount={3}
         />
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant="outline" render={<a href="about:blank" target="_blank" rel="noreferrer" />} nativeButton={false}>
             Market rents
             <ExternalLink className="h-3.5 w-3.5" />
           </Button>
-          <AiActionButton label="Budgets AI" tooltip="Add a budget with VTS AI" onClick={() => onBudgetsAi?.()} />
+          <AiActionButton label="Budgets AI" tooltip="Add budgets with VTS AI" onClick={() => onBudgetsAi?.()} />
         </div>
       </div>
+
+      <DataSourceLabel source="VTS entry" updated={latestUpdate(baseBudgets.map(b => b.dateEntered))} />
 
       <div className={cardBase}>
         <DataTable
@@ -332,5 +373,6 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
         />
       </div>
     </div>
+    </BudgetActionsContext.Provider>
   )
 }

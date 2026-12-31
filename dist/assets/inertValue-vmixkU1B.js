@@ -1,0 +1,1 @@
+import{y as e}from"./button-CD2yroEl.js";function t(t){return e(19)?t:t?`true`:void 0}export{t};

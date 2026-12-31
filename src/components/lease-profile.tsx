@@ -12,7 +12,13 @@ import { DocumentList, FieldRow, type DocItem } from "@/components/deal-profile"
 import { DEALS } from "@/components/deals-page"
 import { OPTION_DETAILS } from "@/components/stacking-plan"
 import type { Lease } from "@/components/leases-page"
-import { Building2, Calendar, ChevronRight, DollarSign, FileText, MapPin, Ruler, Scale, Tag, User } from "lucide-react"
+import { Pick } from "@/components/deal-form"
+import { RENEWAL_STATUSES } from "@/components/lease-form-dialog"
+import { openEditLease, saveLeaseEdit, useLeaseEdits } from "@/lib/add-lease"
+import { toast } from "sonner"
+import { RecordFormDialog, type RecordField, type RecordValues } from "@/components/record-form-dialog"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Plus, Trash2, Building2, Calendar, ChevronRight, DollarSign, FileText, MapPin, Ruler, Scale, Tag, User } from "lucide-react"
 
 // Lease profile, modeled on the VTS app's lease profile and laid out like the deal profile:
 // a KPI bar, tabs on the left for the lease itself, and Updates, Docs and Reminders on the right.
@@ -78,12 +84,12 @@ function build(lease: Lease) {
     .map(d => ({ id: d.id, deal: `${d.tenant}, ${d.dealType}`, stage: d.stage, lead: d.contact ?? "Not set", modified: d.lastUpdated }))
 
   const docs: DocItem[] = [
-    { name: "Lease agreement, executed.pdf", type: "Executed", date: fmt(lease.executionDate) },
-    { name: "First amendment.pdf", type: "Executed", date: fmt(addMonths(lease.executionDate, 18)) },
-    { name: "Commencement date letter.pdf", type: "Legal", date: fmt(addMonths(lease.lcd, 0)) },
-    { name: "SNDA.pdf", type: "Legal", date: fmt(addMonths(lease.executionDate, 1)) },
-    { name: "Estoppel certificate.pdf", type: "Legal", date: fmt(addMonths(lease.lcd, 36)) },
-    { name: "Certificate of insurance.pdf", type: "Correspondence", date: fmt(addMonths(lease.lcd, 24)) },
+    { name: "Lease agreement, executed.pdf", type: "Full lease", date: fmt(lease.executionDate) },
+    { name: "First amendment.pdf", type: "Full lease", date: fmt(addMonths(lease.executionDate, 18)) },
+    { name: "Commencement date letter.pdf", type: "Other", date: fmt(addMonths(lease.lcd, 0)) },
+    { name: "SNDA.pdf", type: "Other", date: fmt(addMonths(lease.executionDate, 1)) },
+    { name: "Estoppel certificate.pdf", type: "Lease abstract", date: fmt(addMonths(lease.lcd, 36)) },
+    { name: "Certificate of insurance.pdf", type: "Other", date: fmt(addMonths(lease.lcd, 24)) },
   ]
   return { terms, steps, rights, costs, deals, docs }
 }
@@ -145,6 +151,62 @@ const dealCols: ColumnDef<DealRow, unknown>[] = [
   { accessorKey: "modified", header: head("Last modified"), cell: ({ row }) => <span className="whitespace-nowrap text-sm">{fmt(row.original.modified.replace(/(\d+)-(\d+)-(\d+)/, "$2/$3/$1"))}</span> },
 ]
 
+// ─── Editable rows: rights, costs, terms and subleases ──────────────────────────
+
+const RIGHT_NAMES = ["Audit rights", "Break", "Cap on rates", "Co-tenancy", "Consumer price index", "Contraction", "Exclusive use", "Expansion", "Generator rights", "Go dark", "Green lease", "Kick out", "Landlord and tenant act 1954", "Make good", "Must lease", "Parking", "Purchase", "Radius", "Relocation", "Renewal", "Rent review", "Rights to terminate", "ROFN", "ROFO", "ROFR", "Set off rights", "Signage", "Special provisions", "Storage", "Sublease", "Use", "Other"]
+const COST_TYPES = ["Tenant improvements", "Building improvements", "Free rent", "Leasing commission", "Lease incentive", "Other"]
+const RIGHT_FIELDS: RecordField[] = [
+  { key: "type", label: "Right", section: "Right", type: "select", required: true, options: RIGHT_NAMES },
+  { key: "role", label: "Held by", section: "Right", type: "select", options: ["Tenant", "Landlord", "Mutual"] },
+  { key: "noticeStart", label: "Notice start", section: "Dates", type: "date" },
+  { key: "noticeEnd", label: "Notice end", section: "Dates", type: "date" },
+  { key: "effective", label: "Effective date", section: "Dates", type: "date" },
+  { key: "description", label: "Description", section: "Details", type: "textarea", span: true },
+]
+const COST_FIELDS: RecordField[] = [
+  { key: "type", label: "Cost type", section: "Cost", type: "select", required: true, options: COST_TYPES },
+  { key: "occursIn", label: "Occurs in", section: "Cost", type: "text", hint: "For example, Month 1" },
+  { key: "amount", label: "Amount", section: "Cost", type: "number", required: true, positive: true, suffix: "$" },
+  { key: "description", label: "Description", section: "Cost", type: "textarea", span: true },
+]
+const TERM_FIELDS: RecordField[] = [
+  { key: "space", label: "Space", section: "Term", type: "text", required: true },
+  { key: "sf", label: "Size", section: "Term", type: "number", required: true, positive: true, suffix: "sf" },
+  { key: "lcd", label: "LCD", section: "Dates", type: "date", required: true },
+  { key: "lxd", label: "LXD", section: "Dates", type: "date", required: true },
+  { key: "base", label: "Base rent", section: "Rent", type: "number", required: true, positive: true, suffix: "$/sf" },
+  { key: "additional", label: "Additional rent", section: "Rent", type: "number", suffix: "$/sf" },
+]
+const SUB_FIELDS: RecordField[] = [
+  { key: "space", label: "Subleased space", section: "Sublease", type: "text", required: true },
+  { key: "sf", label: "Size", section: "Sublease", type: "number", required: true, positive: true, suffix: "sf" },
+  { key: "lcd", label: "LCD", section: "Dates", type: "date", required: true },
+  { key: "lxd", label: "LXD", section: "Dates", type: "date", required: true },
+  { key: "base", label: "Base rent", section: "Rent", type: "number", required: true, positive: true, suffix: "$/sf" },
+]
+const longDate = (s: string) => (s ? fmt(s) : "Not set")
+
+type Kind = "right" | "cost" | "term" | "sublease"
+const KIND_FIELDS: Record<Kind, RecordField[]> = { right: RIGHT_FIELDS, cost: COST_FIELDS, term: TERM_FIELDS, sublease: SUB_FIELDS }
+const KIND_LABEL: Record<Kind, string> = { right: "right", cost: "cost", term: "lease term", sublease: "sublease" }
+
+function withRemove<T extends { id: string }>(cols: ColumnDef<T, unknown>[], onRemove: (row: T) => void, label: string): ColumnDef<T, unknown>[] {
+  return [...cols, {
+    id: "remove", header: () => <span className="sr-only">Actions</span>,
+    cell: ({ row }) => (
+      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${label}`} onClick={() => onRemove(row.original)}><Trash2 className="h-3.5 w-3.5" /></Button>
+    ),
+  }]
+}
+
+function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="mb-3 flex justify-end">
+      <Button variant="outline" size="sm" className="gap-1.5" onClick={onClick}><Plus className="h-3.5 w-3.5" />{label}</Button>
+    </div>
+  )
+}
+
 function Table<T>({ columns, data, empty }: { columns: ColumnDef<T, unknown>[]; data: T[]; empty: string }) {
   return (
     <DataTable
@@ -159,12 +221,39 @@ function Heading({ children }: { children: React.ReactNode }) {
 
 // ─── Profile ──────────────────────────────────────────────────────────────────
 
-export function LeaseProfile({ lease, className }: { lease: Lease; className?: string }) {
+export function LeaseProfile({ lease: leaseProp, className }: { lease: Lease; className?: string }) {
+  const edits = useLeaseEdits()
+  const lease = edits[leaseProp.id] ?? leaseProp
   const [tab, setTab] = React.useState("info")
   const [rightTab, setRightTab] = React.useState("updates")
   const [rightCollapsed, setRightCollapsed] = React.useState(false)
   const d = React.useMemo(() => build(lease), [lease])
   const feed = React.useMemo(() => buildFeed(lease), [lease])
+  const [added, setAdded] = React.useState<{ rights: RightRow[]; costs: CostRow[]; terms: TermRow[]; subleases: TermRow[] }>({ rights: [], costs: [], terms: [], subleases: [] })
+  const [removed, setRemoved] = React.useState<Set<string>>(new Set())
+  const [form, setForm] = React.useState<Kind | null>(null)
+  const [toRemove, setToRemove] = React.useState<{ kind: Kind; id: string } | null>(null)
+  const rights = [...added.rights, ...d.rights].filter(r => !removed.has(r.id))
+  const costs = [...added.costs, ...d.costs].filter(r => !removed.has(r.id))
+  const terms = [...d.terms, ...added.terms].filter(r => !removed.has(r.id))
+  const subleaseRows = [...added.subleases, ...(lease.type === "Sublease" || lease.leaseStatus === "Subleased" ? d.terms.map(x => ({ ...x, id: "sub", type: "Sublease" })) : [])].filter(r => !removed.has(r.id))
+  const nextId = (k: string) => `${k}-${added.rights.length + added.costs.length + added.terms.length + added.subleases.length + 1}`
+  const saveRow = (kind: Kind, v: RecordValues) => {
+    const id = nextId(kind)
+    const date = (s: string) => (s ? fmt(s) : "Not set")
+    if (kind === "right") setAdded(a => ({ ...a, rights: [{ id, type: v.type, noticeStart: date(v.noticeStart), noticeEnd: date(v.noticeEnd), effective: date(v.effective) === "Not set" ? "On exercise" : date(v.effective), description: [v.role && `Held by ${v.role.toLowerCase()}.`, v.description].filter(Boolean).join(" ") || "No description." }, ...a.rights] }))
+    if (kind === "cost") setAdded(a => ({ ...a, costs: [{ id, type: v.type, occursIn: v.occursIn || "Not set", amount: Number(v.amount), description: v.description || "No description." }, ...a.costs] }))
+    const termRow = (): TermRow => ({ id, space: v.space, type: kind === "sublease" ? "Sublease" : "Additional term", sf: Number(v.sf), lcd: longDate(v.lcd), rcd: longDate(v.lcd), lxd: longDate(v.lxd), base: Number(v.base), additional: Number(v.additional || 0), gross: Number(v.base) + Number(v.additional || 0) })
+    if (kind === "term") setAdded(a => ({ ...a, terms: [...a.terms, termRow()] }))
+    if (kind === "sublease") setAdded(a => ({ ...a, subleases: [termRow(), ...a.subleases] }))
+    toast.success(`Added ${KIND_LABEL[kind]}`)
+  }
+  const confirmRemove = () => {
+    if (!toRemove) return
+    setRemoved(s => new Set(s).add(toRemove.id))
+    toast.success(`Removed ${KIND_LABEL[toRemove.kind]}`)
+    setToRemove(null)
+  }
 
   const upside = lease.marketRentPsf - lease.baseRent
   const kpis: Kpi[] = [
@@ -195,7 +284,33 @@ export function LeaseProfile({ lease, className }: { lease: Lease; className?: s
 
   return (
     <div className={cn("flex flex-col gap-4 pb-8", className)}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Renewal status</span>
+          <div className="w-44">
+            <Pick id="lease-profile-renewal" items={RENEWAL_STATUSES} value={lease.renewalStatus || "Unknown"}
+              onChange={v => { saveLeaseEdit({ ...lease, renewalStatus: v === "Unknown" ? "" : v }); toast.success("Renewal status updated", { description: v }) }} />
+          </div>
+        </div>
+        <Button variant="outline" onClick={() => openEditLease(lease)}>Edit lease</Button>
+      </div>
       <KpiBar kpis={kpis} />
+      {form && (
+        <RecordFormDialog open onOpenChange={o => { if (!o) setForm(null) }} title={`Add ${KIND_LABEL[form]}`} description={`Add a ${KIND_LABEL[form]} to this lease.`}
+          submitLabel={`Add ${KIND_LABEL[form]}`} idPrefix={`lease-${form}`} fields={KIND_FIELDS[form]} initial={{}} onSave={v => saveRow(form, v)} />
+      )}
+      <AlertDialog open={toRemove !== null} onOpenChange={o => { if (!o) setToRemove(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this {toRemove ? KIND_LABEL[toRemove.kind] : "row"}?</AlertDialogTitle>
+            <AlertDialogDescription>It will no longer appear on this lease.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmRemove}>Remove</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="flex flex-col items-stretch gap-4 lg:flex-row">
         {/* Left: Info, Terms, Rights, Costs, Deals, Subleases */}
@@ -215,6 +330,7 @@ export function LeaseProfile({ lease, className }: { lease: Lease; className?: s
                 <FieldRow icon={Calendar} label="Execution date">{lease.executionDate}</FieldRow>
                 {lease.terminationDate && <FieldRow icon={Calendar} label="Lock-in end">{lease.terminationDate}</FieldRow>}
                 <FieldRow icon={Tag} label="Lease type">{lease.type}</FieldRow>
+                <FieldRow icon={Tag} label="Lease structure">{lease.leaseStructure ?? "Not set"}</FieldRow>
                 <FieldRow icon={FileText} label="Status">{lease.leaseStatus}</FieldRow>
                 <FieldRow icon={DollarSign} label="Market rent">{money(lease.marketRentPsf)}/sf</FieldRow>
                 <FieldRow icon={Calendar} label="Term">{yearsMonths(lease.term)}</FieldRow>
@@ -230,17 +346,20 @@ export function LeaseProfile({ lease, className }: { lease: Lease; className?: s
 
               <TabsContent value="terms">
                 <Heading>Lease terms</Heading>
-                <Table columns={termCols} data={d.terms} empty="No lease terms." />
+                <AddRow label="Add lease term" onClick={() => setForm("term")} />
+                <Table columns={withRemove(termCols, r => setToRemove({ kind: "term", id: r.id }), "lease term")} data={terms} empty="No lease terms." />
                 <Heading>Base rent schedule</Heading>
                 <Table columns={stepCols} data={d.steps} empty="No rent schedule." />
               </TabsContent>
 
               <TabsContent value="rights">
-                <Table columns={rightCols} data={d.rights} empty="No options or rights on this lease." />
+                <AddRow label="Add right" onClick={() => setForm("right")} />
+                <Table columns={withRemove(rightCols, r => setToRemove({ kind: "right", id: r.id }), "right")} data={rights} empty="No options or rights on this lease." />
               </TabsContent>
 
               <TabsContent value="costs">
-                <Table columns={costCols} data={d.costs} empty="No lease costs." />
+                <AddRow label="Add cost" onClick={() => setForm("cost")} />
+                <Table columns={withRemove(costCols, r => setToRemove({ kind: "cost", id: r.id }), "cost")} data={costs} empty="No lease costs." />
               </TabsContent>
 
               <TabsContent value="deals">
@@ -248,15 +367,8 @@ export function LeaseProfile({ lease, className }: { lease: Lease; className?: s
               </TabsContent>
 
               <TabsContent value="subleases">
-                {lease.type === "Sublease" || lease.leaseStatus === "Subleased" ? (
-                  <Table
-                    columns={termCols}
-                    data={d.terms.map(t => ({ ...t, id: "sub", type: "Sublease" }))}
-                    empty="No subleases."
-                  />
-                ) : (
-                  <Empty><EmptyHeader><EmptyDescription>No subleases on this lease.</EmptyDescription></EmptyHeader></Empty>
-                )}
+                <AddRow label="Add sublease" onClick={() => setForm("sublease")} />
+                <Table columns={withRemove(termCols, r => setToRemove({ kind: "sublease", id: r.id }), "sublease")} data={subleaseRows} empty="No subleases on this lease." />
               </TabsContent>
             </Tabs>
           </div>

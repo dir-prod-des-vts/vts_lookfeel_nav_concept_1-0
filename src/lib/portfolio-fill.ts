@@ -137,7 +137,7 @@ export function generateLeases(base: Lease[], baseSpaces: Space[]): Lease[] {
         id: `${idPrefix}${n}`, tenant: pick(), asset: seed.name, floor: where.floor, suite: where.suite, sf,
         baseRent: rent, annualRent: Math.round(rent * sf), additionalRentPsf: extra, grossRentPsf: Math.round((rent + extra) * 100) / 100,
         marketRentPsf: Math.round(rent * 1.07 * 100) / 100,
-        renewalStatus: expired ? "" : soon ? (rand() > 0.5 ? "Negotiating" : "In talks") : remaining <= 36 ? "Renewal option" : "",
+        renewalStatus: expired ? "" : soon ? "Negotiating" : remaining <= 36 ? "Renewing" : "",
         lastUpdate: mdy(new Date(NOW.getTime() - Math.floor(rand() * 90) * 86_400_000)),
         lcd: mdy(lcd), lxd: mdy(lxd), executionDate: mdy(exec), terminationDate: "", terminationType: "", rentReviewDate: "", tenantAct: "",
         passingRentYr: Math.round(rent * sf), passingRentPsf: rent, nextRent: Math.round(rent * 1.025 * 100) / 100,
@@ -194,7 +194,7 @@ export function generateLeases(base: Lease[], baseSpaces: Space[]): Lease[] {
 
 // ─── Spaces ───────────────────────────────────────────────────────────────────
 
-const CONDITIONS: Space["condition"][] = ["As-Is", "Pre-Built", "Warm Shell", "Cold Dark Shell"]
+const CONDITIONS: Space["condition"][] = ["Pre-existing", "Pre-built", "White box", "Core and shell"]
 
 export function generateSpaces(leases: Lease[], base: Space[]): Space[] {
   const out: Space[] = []

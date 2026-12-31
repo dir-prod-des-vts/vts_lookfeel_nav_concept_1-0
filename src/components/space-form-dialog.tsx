@@ -27,7 +27,7 @@ export const SPACE_TYPES = [
 ]
 const RETAIL_SPACE_TYPES = ["Anchor", "Jr. anchor", "Endcap", "Inline", "Elbow", "Pad site", "Out parcel"]
 const CONDITIONS = [
-  "2nd generation", "Challenged", "Core and shell", "Floor and shell", "Pre-built", "Pre-existing", "Raw", "Turnkey", "Under construction", "White box",
+  "2nd generation", "Category A+", "Challenged", "Core and shell", "Floor and shell", "Pre-built", "Pre-existing", "Raw", "Turnkey", "Under construction", "White box",
 ]
 const FLOOR_COMPOSITIONS = ["Entire", "Partial"]
 const AVAILABLE = ["Immediate", "Specified date", "Month to month", "Arranged"]
@@ -129,12 +129,6 @@ function validate(v: FormValues): Errors {
   return e
 }
 
-const CONDITION_MAP: Record<string, Space["condition"]> = {
-  "Pre-built": "Pre-Built",
-  "Core and shell": "Cold Dark Shell", "Floor and shell": "Cold Dark Shell", "Raw": "Cold Dark Shell", "Challenged": "Cold Dark Shell", "Under construction": "Cold Dark Shell",
-  "White box": "Warm Shell", "Turnkey": "Warm Shell",
-}
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 export const longDate = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
 /** YYYY-MM-DD in local time, so a picked date never shifts a day. */
@@ -160,11 +154,32 @@ function toSpace(v: FormValues): Space {
     listingStatus: v.visibility === "Public" ? "Draft" : "Inactive",
     onMarketDate: toYMD(v.listedOn ?? new Date()),
     askingRent: rent,
+    askingRentMax: num(v.rentTo),
+    payType: v.payType,
     term: v.leaseTerm.trim() || "TBD",
-    condition: CONDITION_MAP[v.condition] ?? "As-Is",
+    condition: (v.condition || "Pre-existing") as Space["condition"],
     days: 0,
     docs,
     archivedDate: null,
+  }
+}
+
+/** Form values for an existing space, so it can be edited. */
+function valuesOf(s: Space): FormValues {
+  const known = [...AVAILABLE, ...NOT_AVAILABLE]
+  return {
+    ...BLANK,
+    asset: s.asset,
+    suite: s.space,
+    floor: s.floor,
+    size: String(s.sf),
+    listingSize: s.listingSf == null ? "" : String(s.listingSf),
+    availability: known.includes(s.availability) ? s.availability : s.availability ? "Specified date" : "Immediate",
+    visibility: s.listingStatus === "Inactive" ? "Private" : "Public",
+    rentFrom: s.askingRent == null ? "" : String(s.askingRent),
+    rentTo: s.askingRentMax == null ? "" : String(s.askingRentMax),
+    payType: s.payType ?? "/sf/year",
+    leaseTerm: s.term === "TBD" ? "" : s.term,
   }
 }
 
@@ -208,11 +223,13 @@ function FileField({ kind, label, multiple, accept, files, onChange }: {
   )
 }
 
-export function SpaceFormDialog({ open, onOpenChange, assets, defaultAsset, onSave }: {
+export function SpaceFormDialog({ open, onOpenChange, assets, defaultAsset, space, onSave }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   assets: AssetRef[]
   defaultAsset?: string
+  /** When given, the form edits this space instead of creating one. */
+  space?: Space
   onSave: (space: Space) => void
 }) {
   const [v, setV] = React.useState<FormValues>(BLANK)
@@ -221,10 +238,10 @@ export function SpaceFormDialog({ open, onOpenChange, assets, defaultAsset, onSa
 
   React.useEffect(() => {
     if (!open) return
-    setV({ ...BLANK, asset: defaultAsset ?? "" })
+    setV(space ? valuesOf(space) : { ...BLANK, asset: defaultAsset ?? "" })
     setErrors({})
     setTab("details")
-  }, [open, defaultAsset])
+  }, [open, defaultAsset, space])
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => setV(prev => ({ ...prev, [key]: value }))
   const floors = React.useMemo(() => floorsOf(v.asset), [v.asset])
@@ -271,8 +288,8 @@ export function SpaceFormDialog({ open, onOpenChange, assets, defaultAsset, onSa
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b border-border/60 p-5">
-          <DialogTitle>Add space</DialogTitle>
-          <DialogDescription>Create a space for an asset. Fields marked with an asterisk are required.</DialogDescription>
+          <DialogTitle>{space ? "Edit space" : "Add space"}</DialogTitle>
+          <DialogDescription>{space ? "Update this space. Fields marked with an asterisk are required." : "Create a space for an asset. Fields marked with an asterisk are required."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">

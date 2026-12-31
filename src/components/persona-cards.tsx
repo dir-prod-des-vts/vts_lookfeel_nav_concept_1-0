@@ -1,4 +1,9 @@
 import * as React from "react"
+import { ADDITIONAL_CRITICAL_DATES } from "@/lib/critical-dates-new"
+import { getDealFirm, useDealFirms } from "@/lib/deal-firms"
+import { getThresholds, vacancyLimits, vacancyReason } from "@/lib/thresholds"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useAllValidUntil, validityState } from "@/lib/proposal-flags"
 import { cn, cardBase } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
@@ -242,7 +247,7 @@ export function ApprovalsCard({ deals, nav, className }: PersonaCardProps) {
 // ── Idle deals ─────────────────────────────────────────────────────────────────
 
 export function IdleDealsCard({ deals, nav, className }: PersonaCardProps) {
-  const idle = React.useMemo(() => deals.filter(isOpen).map(d => ({ d, days: daysSince(d.lastUpdated) })).filter(x => x.days >= 14)
+  const idle = React.useMemo(() => deals.filter(isOpen).map(d => ({ d, days: daysSince(d.lastUpdated) })).filter(x => x.days >= getThresholds().idleDealDays)
     .sort((a, b) => (EARLY.includes(b.d.stage) ? 1 : 0) - (EARLY.includes(a.d.stage) ? 1 : 0) || b.days - a.days), [deals])
   const [scope, setScope] = React.useState("all")
   const early = idle.filter(x => EARLY.includes(x.d.stage)).length
@@ -251,10 +256,10 @@ export function IdleDealsCard({ deals, nav, className }: PersonaCardProps) {
   const showAsset = multi(null, deals)
   const list = useShown(rows)
   return (
-    <ActionCard className={className} scroll={list.scroll} eyebrow="No update in 14+ days" title="Idle deals" action="View idle deals" onAction={() => nav.open("deals", { inactivity: ["14"] })}
+    <ActionCard className={className} scroll={list.scroll} eyebrow={`No update in ${getThresholds().idleDealDays}+ days`} title="Idle deals" action="View idle deals" onAction={() => nav.open("deals", { inactivity: ["14"] })}
       stats={[]}
       tabs={<Tabs value={scope} onChange={setScope} items={[{ label: "All", value: "all", count: idle.length }, { label: "Inquiry and touring", value: "early", count: early }, { label: "LOI and later", value: "late", count: late }]} />}>
-      <DataTable rows={list.shown} sort="idle" dir="desc" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty="Every open deal has been updated in the last 14 days."
+      <DataTable rows={list.shown} sort="idle" dir="desc" rowKey={x => x.d.id} entity="Deal" label={x => x.d.tenant} onRow={x => nav.deal(x.d)} empty={`Every open deal has been updated in the last ${getThresholds().idleDealDays} days.`}
         cols={[
           { key: "tenant", label: "Tenant", value: x => x.d.tenant, cell: x => <TenantCell name={x.d.tenant} sub={x.d.dealType} /> },
           { key: "stage", label: "Stage", value: x => stageRank(x.d.stage), cell: x => <Badge variant="secondary">{x.d.stage}</Badge> },
@@ -310,9 +315,106 @@ export function RollingLeasesCard({ deals, assetNames, nav, className }: Persona
   )
 }
 
+// ── Pipeline: deals in each stage, with approvals and leases out ───────────────
+
+export function PipelineByStageCard({ deals, nav, className }: PersonaCardProps) {
+  const open = React.useMemo(() => deals.filter(isOpen), [deals])
+  const rows = React.useMemo(() => STAGE_ORDER.filter(st => st !== "Executed").map(st => {
+    const inStage = open.filter(d => d.stage === st)
+    return { stage: st, n: inStage.length, sf: inStage.reduce((t, d) => t + (d.sf ?? 0), 0) }
+  }), [open])
+  const inApproval = open.filter(d => ["Your approval", "In approval"].includes(dealMeta(d).approval)).length
+  const leasesOut = open.filter(d => d.stage === "Lease Out").length
+  return (
+    <ActionCard className={className} eyebrow="Leasing activity" title="Pipeline by stage" action="View deals" onAction={() => nav.open("deals", {})}
+      stats={[
+        { label: "open deals", value: String(open.length) },
+        { label: "in approval", value: String(inApproval) },
+        { label: "leases out", value: String(leasesOut) },
+      ]}>
+      <DataTable rows={rows} sort="stage" rowKey={r => r.stage} entity="Stage" label={r => r.stage} onRow={r => nav.open("deals", { stage: [r.stage] })} empty="No open deals."
+        cols={[
+          { key: "stage", label: "Stage", value: r => stageRank(r.stage), cell: r => <Badge variant="secondary">{r.stage}</Badge> },
+          { key: "n", label: "Deals", right: true, value: r => r.n, cell: r => String(r.n) },
+          { key: "sf", label: "Size", right: true, value: r => r.sf, cell: r => fmtSf(r.sf) },
+        ]} />
+    </ActionCard>
+  )
+}
+
+// ── My actions: what needs you today, across every building ───────────────────
+
+export function MyActionsCard({ deals, nav, className }: PersonaCardProps) {
+  const validity = useAllValidUntil()
+  const items = React.useMemo(() => {
+    const now = Date.now(), day = 86_400_000
+    const approvals = deals.filter(isOpen).filter(d => dealMeta(d).approval === "Your approval").map(d => ({ id: `a-${d.id}`, kind: "Approval", what: `${d.tenant}, ${d.stage}`, where: d.asset, rank: 0, open: () => nav.deal(d) }))
+    const idle = deals.filter(isOpen).filter(d => daysSince(d.lastUpdated) >= getThresholds().idleDealDays).map(d => ({ id: `i-${d.id}`, kind: "Idle deal", what: `${d.tenant}, ${daysSince(d.lastUpdated)} days without an update`, where: d.asset, rank: 2, open: () => nav.deal(d) }))
+    const notices = ADDITIONAL_CRITICAL_DATES.filter(c => c.dateType !== "Expiring" && new Date(c.date).getTime() >= now && new Date(c.date).getTime() <= now + 30 * day).map(c => ({ id: `n-${c.id}`, kind: "Notice date", what: `${c.tenant}, ${c.suite}`, where: c.asset, rank: 1, open: () => nav.open("critical-dates") }))
+    const expiring = validity.filter(v => validityState(v.date) !== "ok").flatMap(v => {
+      const d = deals.find(x => x.id === v.dealId)
+      return d ? [{ id: `e-${v.dealId}-${v.label}`, kind: "Expiring proposal", what: `${d.tenant}, ${v.label} ${validityState(v.date) === "expired" ? "expired" : "expires"} ${fmtDate(v.date)}`, where: d.asset, rank: 0, open: () => nav.deal(d) }] : []
+    })
+    return [...approvals, ...expiring, ...notices, ...idle].sort((a, b) => a.rank - b.rank)
+  }, [deals, nav, validity])
+  const list = useShown(items)
+  return (
+    <ActionCard className={className} scroll={list.scroll} eyebrow="Across every building" title="My actions" action="View reminders" onAction={() => nav.open("reminders")}
+      stats={[
+        { label: "approvals for you", value: String(items.filter(i => i.kind === "Approval").length) },
+        { label: "expiring proposals", value: String(items.filter(i => i.kind === "Expiring proposal").length) },
+        { label: "notice dates, 30 days", value: String(items.filter(i => i.kind === "Notice date").length) },
+        { label: "idle deals", value: String(items.filter(i => i.kind === "Idle deal").length) },
+      ]}>
+      <DataTable rows={list.shown} sort="kind" rowKey={i => i.id} entity="Action" label={i => i.what} onRow={i => i.open()} empty="Nothing needs you right now."
+        cols={[
+          { key: "kind", label: "Type", value: i => i.rank, cell: i => <Badge variant={i.kind === "Approval" || i.kind === "Expiring proposal" ? "destructive" : i.kind === "Notice date" ? "warning" : "info"}>{i.kind}</Badge> },
+          { key: "what", label: "Item", value: i => i.what, cell: i => i.what },
+          { key: "where", label: "Asset", value: i => i.where, cell: i => i.where },
+        ]} />
+    </ActionCard>
+  )
+}
+
+// ── Rent roll: the largest tenants and their share of the building ─────────────
+
+export function TopTenantsCard({ assetNames, nav, className }: PersonaCardProps) {
+  const rows = React.useMemo(() => {
+    const leases = inScope(LEASES, assetNames).filter(l => l.leaseStatus === "In Place")
+    const byTenant = new Map<string, { id: string; tenant: string; sf: number; rent: number; leases: number }>()
+    leases.forEach(l => {
+      const cur = byTenant.get(l.tenant) ?? { id: l.tenant, tenant: l.tenant, sf: 0, rent: 0, leases: 0 }
+      cur.sf += l.sf; cur.rent += l.annualRent; cur.leases += 1
+      byTenant.set(l.tenant, cur)
+    })
+    return [...byTenant.values()].sort((a, b) => b.sf - a.sf)
+  }, [assetNames])
+  const totalSf = rows.reduce((t, r) => t + r.sf, 0)
+  const totalRent = rows.reduce((t, r) => t + r.rent, 0)
+  const top5 = rows.slice(0, 5).reduce((t, r) => t + r.sf, 0)
+  const list = useShown(rows)
+  const pct = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(1)}%` : "0%")
+  return (
+    <ActionCard className={className} scroll={list.scroll} eyebrow="Rent roll" title="Top tenants" action="View leases" onAction={() => nav.open("leases", { leaseStatus: ["In Place"] })}
+      stats={[
+        { label: "tenants", value: String(rows.length) },
+        { label: "annual rent", value: money(totalRent) },
+        { label: "top 5 share of sf", value: pct(top5, totalSf) },
+      ]}>
+      <DataTable rows={list.shown} sort="sf" dir="desc" rowKey={r => r.id} entity="Tenant" label={r => r.tenant} onRow={() => nav.open("leases", { leaseStatus: ["In Place"] })} empty="No tenants in place."
+        cols={[
+          { key: "tenant", label: "Tenant", value: r => r.tenant, cell: r => <TenantCell name={r.tenant} /> },
+          { key: "sf", label: "Size", right: true, value: r => r.sf, cell: r => `${fmtSf(r.sf)}` },
+          { key: "pctSf", label: "% of sf", right: true, value: r => r.sf, cell: r => pct(r.sf, totalSf) },
+          { key: "pctRent", label: "% of rent", right: true, value: r => r.rent, cell: r => pct(r.rent, totalRent) },
+        ]} />
+    </ActionCard>
+  )
+}
+
 // ── Vacancy: occupancy and the spaces behind it ───────────────────────────────
 
-const vacancyTone = (days: number): BadgeTone => (days >= 180 ? "destructive" : days >= 90 ? "warning" : "info")
+const vacancyTone = (days: number, asset: string): BadgeTone => { const l = vacancyLimits(asset); return days >= l.critical ? "destructive" : days >= l.warn ? "warning" : "info" }
 
 export function LargestVacanciesCard({ assetNames, nav, className }: PersonaCardProps) {
   const [scope, setScope] = React.useState("all")
@@ -323,7 +425,7 @@ export function LargestVacanciesCard({ assetNames, nav, className }: PersonaCard
     const vac = ids.reduce((n, id) => n + (ASSET_KPIS[id]?.vacantSf ?? 0), 0)
     return { rsf, vac, pct: rsf > 0 ? Math.round(((rsf - vac) / rsf) * 100) : 0 }
   }, [assetNames])
-  const long = vacant.filter(v => v.days >= 90)
+  const long = vacant.filter(v => v.days >= vacancyLimits(v.asset).warn)
   const big = vacant.filter(v => v.sf >= 10000)
   const rows = scope === "long" ? [...long].sort((a, b) => b.days - a.days) : scope === "big" ? big : vacant
   const avgDays = vacant.length ? Math.round(vacant.reduce((s, v) => s + v.days, 0) / vacant.length) : 0
@@ -351,7 +453,7 @@ export function LargestVacanciesCard({ assetNames, nav, className }: PersonaCard
           { key: "space", label: "Space", value: s => s.space, cell: s => <span className="truncate text-sm font-medium text-foreground">{s.space}</span> },
           { key: "where", label: showAsset ? "Asset" : "Floor", value: s => (showAsset ? s.asset : s.floorNum ?? 0), cell: s => (showAsset ? s.asset : s.floor) },
           { key: "size", label: "Size", right: true, value: s => s.sf, cell: s => fmtSf(s.sf) },
-          { key: "vacant", label: "Vacant", right: true, value: s => s.days, cell: s => <Badge variant={vacancyTone(s.days)} className="tabular-nums">{s.days} days</Badge> },
+          { key: "vacant", label: "Vacant", right: true, value: s => s.days, cell: s => (<Tooltip><TooltipTrigger render={<span className="cursor-default" />}><Badge variant={vacancyTone(s.days, s.asset)} className="tabular-nums">{s.days} days</Badge></TooltipTrigger><TooltipContent>{vacancyReason(s.asset, s.days) || `${s.days} days on the market, not flagged.`}</TooltipContent></Tooltip>) },
         ]} />
     </ActionCard>
   )
@@ -577,11 +679,12 @@ export function DealsInLegalCard({ deals, nav, className }: PersonaCardProps) {
 // ── Broker and firm activity ───────────────────────────────────────────────────
 
 function firmOf(d: Deal) {
-  const firm = d.contact?.split("·")[1]?.trim()
+  const firm = getDealFirm(d.id) || d.contact?.split("·")[1]?.trim()
   return firm || "Direct"
 }
 
 export function BrokerActivityCard({ deals, nav, className }: PersonaCardProps) {
+  const firmOverrides = useDealFirms()
   const [scope, setScope] = React.useState("all")
   const pool = React.useMemo(() => deals.filter(d => scope === "all" || (scope === "active" ? isOpen(d) : !isOpen(d))), [deals, scope])
   const firms = React.useMemo(() => {
@@ -593,7 +696,7 @@ export function BrokerActivityCard({ deals, nav, className }: PersonaCardProps) 
       m.set(f, x)
     }
     return [...m.entries()].map(([firm, x]) => ({ firm, ...x })).sort((a, b) => b.n - a.n)
-  }, [pool])
+  }, [pool, firmOverrides])
   const brokered = firms.filter(f => f.firm !== "Direct")
   const top = brokered[0]
   const list = useShown(firms)
@@ -672,7 +775,7 @@ const nameList = (names: string[]) => names.slice(0, 3).join(", ")
 export function MonitorAgentCard({ deals, nav, className }: PersonaCardProps) {
   const steps = React.useMemo<AgentStep[]>(() => {
     const stalled = buildStallRows(deals)
-    const idle = deals.filter(d => isOpen(d) && daysSince(d.lastUpdated) >= 14)
+    const idle = deals.filter(d => isOpen(d) && daysSince(d.lastUpdated) >= getThresholds().idleDealDays)
     const quiet = deals.filter(d => isOpen(d) && EARLY.includes(d.stage) && daysSince(d.lastUpdated) >= 7)
     return [
       { icon: Timer, title: "Slower than similar deals", description: stalled.length ? "In this stage longer than comparable deals took" : "No deal is slower than similar ones", count: stalled.length,

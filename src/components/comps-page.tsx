@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge"
+import { DataSourceLabel } from "@/components/data-source-label"
 import * as React from "react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import {
@@ -17,10 +18,27 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  ChevronDown, Plus, Eye, EyeOff, X,
+  ChevronDown, Eye, EyeOff, X, Layers, Lock,
   Download, FileType2, FileSpreadsheet,
 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
+import { RecordFormDialog, type RecordField, type RecordValues } from "@/components/record-form-dialog"
+import { toast } from "sonner"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { downloadCsv } from "@/lib/export-csv"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { CompsAiDialog } from "@/components/comps-ai-dialog"
+import { AiActionButton } from "@/components/ai-action-button"
+import { CompSetAssignDialog, CompSetsDialog } from "@/components/comps-sets"
+import {
+  COMP_PRIVACY_STATEMENT, COMP_VISIBILITY_LABEL, COMP_VISIBILITY_OPTIONS, addCompSet, setCompSets, setCompVisibility, useCompExtras, visibilityFromLabel, type CompExtras,
+} from "@/lib/comp-extras"
+import { toMDY } from "@/components/date-field"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { TenantAvatar } from "@/components/tenant-avatar"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -51,10 +69,12 @@ export interface Comp {
   industry: string
   dealType: "New deal" | "Expansion" | "Renewal" | "Sublease"
   archived: boolean
+  /** Suite in the building, used with the address to spot duplicates. */
+  suite?: string
 }
 
 type Sector    = "Office" | "Industrial" | "Retail"
-type LeaseType = "Gross full service" | "Modified gross" | "Triple net" | "Percentage lease"
+type LeaseType = "Full service" | "Modified gross" | "Triple net"
 
 interface CompMeta {
   sector: Sector
@@ -66,19 +86,19 @@ interface CompMeta {
 }
 
 const COMP_META: Record<string, CompMeta> = {
-  c01: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Newmark",              discountRate: 8.0 },
-  c02: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.0 },
-  c03: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "JLL",                  discountRate: 7.5 },
-  c04: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "Cushman & Wakefield",  discountRate: 8.0 },
-  c05: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Savills",             leasingBroker: "JLL",                  discountRate: 8.5 },
-  c06: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.0 },
-  c07: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Eastdil Secured",     leasingBroker: "Newmark",              discountRate: 9.0 },
-  c08: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 8.0 },
-  c09: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark",              discountRate: 8.5 },
-  c10: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "JLL",                  discountRate: 8.0 },
-  c11: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 7.5 },
-  c12: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "CBRE",                 discountRate: 8.0 },
-  c13: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "Newmark",              discountRate: 8.0 },
+  c01: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Newmark",              discountRate: 8.0 },
+  c02: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.0 },
+  c03: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "JLL",                  discountRate: 7.5 },
+  c04: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "Cushman & Wakefield",  discountRate: 8.0 },
+  c05: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Savills",             leasingBroker: "JLL",                  discountRate: 8.5 },
+  c06: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.0 },
+  c07: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Eastdil Secured",     leasingBroker: "Newmark",              discountRate: 9.0 },
+  c08: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 8.0 },
+  c09: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark",              discountRate: 8.5 },
+  c10: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "JLL",                  discountRate: 8.0 },
+  c11: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 7.5 },
+  c12: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "CBRE",                 discountRate: 8.0 },
+  c13: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "Newmark",              discountRate: 8.0 },
   c14: { sector: "Office", leaseType: "Modified gross",     recoveries: 14,   tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 8.0 },
   c15: { sector: "Office", leaseType: "Modified gross",     recoveries: 12,   tenantRep: "Avison Young",        leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
   c16: { sector: "Office", leaseType: "Modified gross",     recoveries: 13,   tenantRep: "Newmark",             leasingBroker: "CBRE",                 discountRate: 7.5 },
@@ -100,23 +120,23 @@ const COMP_META: Record<string, CompMeta> = {
   c32: { sector: "Office", leaseType: "Modified gross",     recoveries: 11,   tenantRep: "Newmark",             leasingBroker: "JLL",                  discountRate: 7.5 },
   c33: { sector: "Office", leaseType: "Modified gross",     recoveries: 8,    tenantRep: "Savills",             leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
   // Boston / Financial Dist additions
-  c34: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 7.5 },
-  c35: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark",              discountRate: 7.5 },
+  c34: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 7.5 },
+  c35: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark",              discountRate: 7.5 },
   c36: { sector: "Office", leaseType: "Modified gross",     recoveries: 10,   tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 7.5 },
-  c37: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "JLL",                  discountRate: 8.0 },
+  c37: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "JLL",                  discountRate: 8.0 },
   c38: { sector: "Office", leaseType: "Modified gross",     recoveries: 9,    tenantRep: "Savills",             leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
   // New York / Hudson Sq additions
-  c39: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.5 },
-  c40: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Newmark",              discountRate: 8.5 },
-  c41: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "JLL",                  discountRate: 8.5 },
-  c42: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "CBRE",                 discountRate: 8.5 },
+  c39: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.5 },
+  c40: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Newmark",              discountRate: 8.5 },
+  c41: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Cushman & Wakefield", leasingBroker: "JLL",                  discountRate: 8.5 },
+  c42: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Newmark",             leasingBroker: "CBRE",                 discountRate: 8.5 },
   // New York / Downtown additions
-  c43: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
-  c44: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 7.5 },
-  c45: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Savills",             leasingBroker: "Newmark",              discountRate: 8.0 },
+  c43: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
+  c44: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 7.5 },
+  c45: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Savills",             leasingBroker: "Newmark",              discountRate: 8.0 },
   // New York / Midtown additions
-  c46: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Eastdil Secured",     leasingBroker: "JLL",                  discountRate: 8.5 },
-  c47: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.0 },
+  c46: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Eastdil Secured",     leasingBroker: "JLL",                  discountRate: 8.5 },
+  c47: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 8.0 },
   // Chicago / Loop additions
   c48: { sector: "Office", leaseType: "Modified gross",     recoveries: 15,   tenantRep: "CBRE",                leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
   c49: { sector: "Office", leaseType: "Modified gross",     recoveries: 14,   tenantRep: "Avison Young",        leasingBroker: "JLL",                  discountRate: 7.5 },
@@ -133,11 +153,11 @@ const COMP_META: Record<string, CompMeta> = {
   c56: { sector: "Office", leaseType: "Modified gross",     recoveries: 8,    tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 7.5 },
   c57: { sector: "Office", leaseType: "Modified gross",     recoveries: 9,    tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark",              discountRate: 7.5 },
   // Archived
-  c58: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "Cushman & Wakefield",  discountRate: 8.0 },
-  c60: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "Eastdil Secured",     leasingBroker: "Newmark",              discountRate: 9.0 },
+  c58: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "JLL",                 leasingBroker: "Cushman & Wakefield",  discountRate: 8.0 },
+  c60: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "Eastdil Secured",     leasingBroker: "Newmark",              discountRate: 9.0 },
   c64: { sector: "Office", leaseType: "Modified gross",     recoveries: 17,   tenantRep: "CBRE",                leasingBroker: "JLL",                  discountRate: 8.0 },
   c68: { sector: "Office", leaseType: "Triple net",         recoveries: 20,   tenantRep: "JLL",                 leasingBroker: "CBRE",                 discountRate: 7.5 },
-  c70: { sector: "Office", leaseType: "Gross full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
+  c70: { sector: "Office", leaseType: "Full service", recoveries: null, tenantRep: "CBRE",                leasingBroker: "Cushman & Wakefield",  discountRate: 7.5 },
   cn01: { sector: "Industrial", leaseType: "Triple net", recoveries: 3.1, tenantRep: "CBRE", leasingBroker: "JLL", discountRate: 7.0 },
   cn02: { sector: "Industrial", leaseType: "Triple net", recoveries: 2.9, tenantRep: "Cushman & Wakefield", leasingBroker: "Newmark", discountRate: 7.0 },
   cn03: { sector: "Industrial", leaseType: "Triple net", recoveries: 3.0, tenantRep: "JLL", leasingBroker: "CBRE", discountRate: 7.5 },
@@ -376,7 +396,7 @@ type ColSpec = {
   sortable?: boolean
 }
 
-function buildColumns(ownedMarkets?: string[]): ColumnDef<Comp>[] {
+function buildColumns(ownedMarkets: string[] | undefined, extras: CompExtras): ColumnDef<Comp>[] {
   const num = (id: string, label: string, value: (c: Comp) => number, fmt: (n: number) => string, sortable = false): ColSpec =>
     ({ id, label, value, cell: c => <NumCell>{fmt(value(c))}</NumCell>, right: true, sortable })
   const text = (id: string, label: string, value: (c: Comp) => string, sortable = false): ColSpec =>
@@ -402,6 +422,13 @@ function buildColumns(ownedMarkets?: string[]): ColumnDef<Comp>[] {
       return <TextCell>{city ? <>{city}{notOwned && <span className="text-muted-foreground/50"> (Not owned)</span>}</> : <Dash />}</TextCell>
     } },
     text("submarket", "Submarket", c => c.citySubmarket.split(" / ")[1] ?? ""),
+    { id: "compSet", label: "Comp sets", value: c => extras.setNamesOf(c.id).join(", "), cell: c => {
+      const names = extras.setNamesOf(c.id)
+      return names.length ? <div className="flex flex-wrap gap-1">{names.map(n => <Badge key={n} variant="secondary">{n}</Badge>)}</div> : <Dash />
+    } },
+    { id: "visibility", label: "Visibility", value: c => COMP_VISIBILITY_LABEL[extras.visibilityOf(c.id)], cell: c => (
+      <Badge variant="secondary">{COMP_VISIBILITY_LABEL[extras.visibilityOf(c.id)]}</Badge>
+    ), sortable: true },
     text("sector", "Sector", c => COMP_META[c.id]?.sector ?? "Office"),
     num("sf", "SF", c => c.sf, fmtSf, true),
     num("rent", "$/SF/yr", c => c.rent, fmtRent, true),
@@ -448,11 +475,7 @@ function buildColumns(ownedMarkets?: string[]): ColumnDef<Comp>[] {
       return (
         <div className="flex items-center justify-end gap-1">
           <AgentBtn entity="Comp" label={`${c.label || "Unlabeled"} · ${c.tenant} · ${fmtSf(c.sf)} sf · rent ${fmtRent(c.rent)} · TI ${fmtRent(c.ti)} · LCD ${c.lcd}`} />
-          <DataTableRowActions row={row} actions={[
-            { label: c.archived ? "Unarchive" : "Archive", onClick: () => undefined },
-            { label: "Edit", onClick: () => undefined },
-            { label: "Duplicate", onClick: () => undefined },
-          ]} />
+          <CompRowMenu c={c} row={row} />
         </div>
       )
     },
@@ -460,21 +483,55 @@ function buildColumns(ownedMarkets?: string[]): ColumnDef<Comp>[] {
   return defs
 }
 
+// Numeric range filters, as in the legacy comps filters. Blank means no limit.
+const RANGE_FIELDS: { key: "sf" | "term" | "rent" | "ti" | "freeRent"; label: string }[] = [
+  { key: "sf", label: "Size (sf)" }, { key: "term", label: "Term (months)" }, { key: "rent", label: "Rent ($/sf/yr)" },
+  { key: "ti", label: "TI ($/sf)" }, { key: "freeRent", label: "Free rent (months)" },
+]
+type Ranges = Record<string, { min: string; max: string }>
+
+interface CompActions {
+  archive: (ids: string[], archived: boolean) => void
+  duplicate: (ids: string[]) => void
+  edit: (c: Comp) => void
+  remove: (c: Comp) => void
+  addToSet: (ids: string[]) => void
+}
+const CompActionsContext = React.createContext<CompActions | null>(null)
+
+function CompRowMenu({ c, row }: { c: Comp; row: Parameters<typeof DataTableRowActions<Comp>>[0]["row"] }) {
+  const actions = React.useContext(CompActionsContext)
+  return (
+    <DataTableRowActions row={row} actions={[
+      { label: c.archived ? "Unarchive" : "Archive", onClick: () => actions?.archive([c.id], !c.archived) },
+      { label: "Edit", onClick: () => actions?.edit(c) },
+      { label: "Duplicate", onClick: () => actions?.duplicate([c.id]) },
+      { label: "Add to set", onClick: () => actions?.addToSet([c.id]) },
+      { label: "Delete", onClick: () => actions?.remove(c) },
+    ]} />
+  )
+}
+
 const INITIAL_VISIBILITY = { label: false, currentAddress: false, lcd: false, createdDate: false }
 
 // ── Bulk action bar ───────────────────────────────────────────────────────────
 
 function BulkBar({ table }: { table: TanTable<Comp> }) {
-  const count = table.getSelectedRowModel().rows.length
+  const actions = React.useContext(CompActionsContext)
+  const selected = table.getSelectedRowModel().rows.map(r => r.original)
+  const count = selected.length
   if (count === 0) return null
+  const allArchived = selected.every(c => c.archived)
+  const ids = selected.map(c => c.id)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
         {count} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
       </Button>
-      <Button size="sm" variant="outline">Archive</Button>
-      <Button size="sm" variant="outline">Duplicate</Button>
-      <Button size="sm" variant="outline" disabled>Edit</Button>
+      <Button size="sm" variant="outline" onClick={() => { actions?.archive(ids, !allArchived); table.resetRowSelection() }}>{allArchived ? "Unarchive" : "Archive"}</Button>
+      <Button size="sm" variant="outline" onClick={() => { actions?.duplicate(ids); table.resetRowSelection() }}>Duplicate</Button>
+      <Button size="sm" variant="outline" onClick={() => actions?.addToSet(ids)}>Add to set</Button>
+      <Button size="sm" variant="outline" disabled={count !== 1} onClick={() => actions?.edit(selected[0])}>Edit</Button>
     </div>
   )
 }
@@ -486,6 +543,72 @@ function BulkBar({ table }: { table: TanTable<Comp> }) {
 const SF_BUCKETS        = ["< 5,000 SF", "5,000–10,000 SF", "10,000–25,000 SF", "25,000–50,000 SF", "50,000–100,000 SF", "100,000+ SF"]
 const ALL_LEASE_TYPES   = Array.from(new Set(Object.values(COMP_META).map(m => m.leaseType))).sort()
 const ALL_DEAL_TYPES    = Array.from(new Set(COMPS.map(c => c.dealType))).sort()
+
+// ── Add and edit form ────────────────────────────────────────────────────────
+
+const COMP_LEASE_TYPES = ["Full service", "Modified gross", "Triple net"]
+const COMP_DEAL_TYPES = ["New deal", "Expansion", "Renewal", "Sublease"]
+const COMP_ESCA_TYPES = ["Percentage", "Bump"]
+
+const compFields = (industries: string[], submarkets: string[], setNames: string[]): RecordField[] => [
+  { key: "label", label: "Label", section: "Comp", type: "text" },
+  { key: "dealType", label: "Deal type", section: "Comp", type: "select", options: COMP_DEAL_TYPES },
+  { key: "tenant", label: "Tenant company", section: "Tenant", type: "text", required: true },
+  { key: "industry", label: "Industry", section: "Tenant", type: "select", options: industries },
+  { key: "currentAddress", label: "Tenant location", section: "Tenant", type: "text" },
+  { key: "suite", label: "Suite", section: "Tenant", type: "text" },
+  { key: "citySubmarket", label: "Submarket", section: "Tenant", type: "select", options: submarkets, required: true },
+  { key: "sf", label: "Rentable area", section: "Lease terms", type: "number", suffix: "sf", required: true, positive: true },
+  { key: "term", label: "Duration", section: "Lease terms", type: "number", suffix: "months", required: true, positive: true },
+  { key: "rent", label: "Starting rent", section: "Lease terms", type: "number", suffix: "/sf/yr", required: true, positive: true },
+  { key: "leaseType", label: "Lease type", section: "Lease terms", type: "select", options: COMP_LEASE_TYPES },
+  { key: "escaType", label: "Escalation type", section: "Lease terms", type: "select", options: COMP_ESCA_TYPES },
+  { key: "escaValue", label: "Escalation", section: "Lease terms", type: "number", suffix: "% or $/sf" },
+  { key: "ti", label: "Tenant improvements", section: "Lease terms", type: "number", suffix: "/sf" },
+  { key: "freeRent", label: "Free rent", section: "Lease terms", type: "number", suffix: "months" },
+  { key: "lcd", label: "Commencement date", section: "Dates", type: "date" },
+  { key: "executedDate", label: "Executed date", section: "Dates", type: "date" },
+  { key: "note", label: "Description", section: "Notes", type: "textarea", span: true },
+  { key: "visibility", label: "Who can see this comp", section: "Sharing", type: "select", options: COMP_VISIBILITY_OPTIONS, hint: COMP_PRIVACY_STATEMENT, span: true },
+  { key: "compSet", label: "Comp set", section: "Sharing", type: "select", options: [NO_SET, ...setNames] },
+]
+const NO_SET = "None"
+
+/** Whether two comps look like the same deal: same address and suite, or same address and executed date. */
+const norm = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+const dateKey = (d: string | undefined) => { const m = (d ?? "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/); return m ? `${+m[1]}/${+m[2]}/${m[3].slice(-2)}` : "" }
+function isDuplicate(a: { currentAddress: string; suite?: string; executedDate: string }, b: { currentAddress: string; suite?: string; executedDate: string }) {
+  if (!norm(a.currentAddress) || norm(a.currentAddress) !== norm(b.currentAddress)) return false
+  return (Boolean(norm(a.suite)) && norm(a.suite) === norm(b.suite)) || (Boolean(dateKey(a.executedDate)) && dateKey(a.executedDate) === dateKey(b.executedDate))
+}
+
+const compShort = (mdy: string) => { if (!mdy) return ""; const [m, d, y] = mdy.split("/"); return `${m}/${d}/${y.slice(-2)}` }
+const compLong = (short: string) => { if (!short) return ""; const [m, d, y] = short.split("/"); return `${m}/${d}/20${y}` }
+
+function compValues(c: Comp, extras: CompExtras): RecordValues {
+  const pct = c.esca?.match(/^([\d.]+)%/)
+  const bump = c.esca?.match(/^\$([\d.]+) bump/)
+  return {
+    label: c.label, dealType: c.dealType, tenant: c.tenant, industry: c.industry, currentAddress: c.currentAddress, citySubmarket: c.citySubmarket,
+    sf: String(c.sf), term: String(c.term), rent: String(c.rent), leaseType: COMP_META[c.id]?.leaseType ?? "",
+    escaType: bump ? "Bump" : pct ? "Percentage" : "", escaValue: bump?.[1] ?? pct?.[1] ?? "", ti: String(c.ti), freeRent: String(c.freeRent),
+    lcd: compLong(c.lcd), executedDate: compLong(c.executedDate), note: c.note ?? "",
+    suite: c.suite ?? "", visibility: COMP_VISIBILITY_LABEL[extras.visibilityOf(c.id)], compSet: extras.setNamesOf(c.id)[0] ?? NO_SET,
+  }
+}
+
+let compCount = 0
+function toComp(raw: RecordValues, id?: string, keep?: Pick<Comp, "archived" | "createdDate">): Comp {
+  const v: RecordValues = { label: "", currentAddress: "", note: "", escaValue: "", lcd: "", executedDate: "", industry: "", suite: "", ...raw }
+  const esca = v.escaValue ? (v.escaType === "Bump" ? `$${v.escaValue} bump` : `${v.escaValue}% fixed`) : null
+  return {
+    id: id ?? `new-comp-${Date.now()}-${++compCount}`, suite: v.suite?.trim() || undefined, label: v.label.trim(), tenant: v.tenant.trim(), currentAddress: v.currentAddress.trim(), citySubmarket: v.citySubmarket,
+    sf: Number(v.sf), term: Number(v.term), rent: Number(v.rent), esca, ti: Number(v.ti || 0), freeRent: Number(v.freeRent || 0),
+    lcd: compShort(v.lcd), executedDate: compShort(v.executedDate), createdDate: keep?.createdDate ?? compShort(toMDY(new Date())),
+    note: v.note.trim() || null, industry: v.industry || "Other", dealType: (COMP_DEAL_TYPES.includes(v.dealType) ? v.dealType : "New deal") as Comp["dealType"],
+    archived: keep?.archived ?? false,
+  }
+}
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -502,6 +625,51 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
   })
   const [chartView, setChartView] = React.useState<"executed" | "year" | "market" | "submarket">("executed")
   const [chartVisible, setChartVisible] = React.useState(true)
+  const [added, setAdded] = React.useState<Comp[]>([])
+  const [edits, setEdits] = React.useState<Record<string, Comp>>({})
+  const [archivedIds, setArchivedIds] = React.useState<Record<string, boolean>>({})
+  const [removed, setRemoved] = React.useState<string[]>([])
+  const [form, setForm] = React.useState<{ mode: "add" } | { mode: "edit"; comp: Comp } | null>(null)
+  const [confirmDelete, setConfirmDelete] = React.useState<Comp | null>(null)
+  const [aiOpen, setAiOpen] = React.useState(false)
+  const extras = useCompExtras()
+  const [managingSets, setManagingSets] = React.useState(false)
+  const [assignIds, setAssignIds] = React.useState<string[] | null>(null)
+  // Rows waiting on a duplicate decision.
+  const [dupCheck, setDupCheck] = React.useState<{ rows: RecordValues[]; dupes: number[]; matches: string[] } | null>(null)
+  const [ranges, setRanges] = React.useState<Ranges>({})
+  const rangeCount = Object.values(ranges).filter(r => r.min !== "" || r.max !== "").length
+  const fields = React.useMemo(
+    () => compFields(Array.from(new Set(COMPS.map(c => c.industry))).sort(), Array.from(new Set(COMPS.map(c => c.citySubmarket))).sort(), extras.sets.map(s => s.name)),
+    [extras.sets],
+  )
+  const formInitial = React.useMemo<RecordValues>(
+    () => (form?.mode === "edit" ? compValues(form.comp, extras) : { dealType: "New deal", leaseType: "Full service", escaType: "Percentage", visibility: COMP_VISIBILITY_LABEL.organization, compSet: NO_SET }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [form],
+  )
+  const allComps = React.useMemo(
+    () => [...added, ...COMPS].filter(c => !removed.includes(c.id)).map(c => {
+      const e = edits[c.id] ?? c
+      return c.id in archivedIds ? { ...e, archived: archivedIds[c.id] } : e
+    }),
+    [added, edits, archivedIds, removed],
+  )
+  const actions = React.useMemo<CompActions>(() => ({
+    archive: (ids, archived) => setArchivedIds(prev => ({ ...prev, ...Object.fromEntries(ids.map(id => [id, archived])) })),
+    duplicate: ids => setAdded(prev => [
+      ...ids.map(id => allComps.find(c => c.id === id)).filter((c): c is Comp => Boolean(c)).map(c => {
+        const id = `${c.id}-copy-${++compCount}`
+        const meta = COMP_META[c.id]
+        if (meta) COMP_META[id] = meta
+        return { ...c, id, label: `${c.label} (copy)`, archived: false }
+      }),
+      ...prev,
+    ]),
+    edit: c => setForm({ mode: "edit", comp: c }),
+    remove: setConfirmDelete,
+    addToSet: setAssignIds,
+  }), [allComps])
 
   function onToggle(key: string, value: string) { setActiveFilters(prev => toggleFilterValue(prev, key, value)) }
   function onClear(key: string) { setActiveFilters(prev => clearFilterKey(prev, key)) }
@@ -521,8 +689,8 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
 
   // Filter options scoped to asset-selector markets
   const scopedComps = React.useMemo(
-    () => cityFilter?.length ? COMPS.filter(c => cityFilter.some(city => c.citySubmarket.toLowerCase().includes(city.toLowerCase()))) : COMPS,
-    [cityFilter]
+    () => cityFilter?.length ? allComps.filter(c => cityFilter.some(city => c.citySubmarket.toLowerCase().includes(city.toLowerCase()))) : allComps,
+    [cityFilter, allComps]
   )
   const FILTER_DEFS = React.useMemo(() => {
     const selectedMarkets = activeFilters["_market"] ?? []
@@ -543,22 +711,31 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
         ...other.map(v => ({ label: ownedMarkets?.includes(v) ? v : `${v} (Not owned)`, value: v, group: "Other markets" })),
       ]
     })() },
+    { key: "_compSet", label: "Comp set", options: extras.sets.map(s => ({ label: s.name, value: s.name })) },
+    { key: "_visibility", label: "Visibility", options: COMP_VISIBILITY_OPTIONS.map(v => ({ label: v, value: v })) },
     { key: "_submarket", label: "Submarket",  options: Array.from(new Set(marketFilteredComps.map(c => c.citySubmarket.split(" / ")[1]).filter(Boolean))).sort().map(v => ({ label: v, value: v })) },
     { key: "_sfBucket",  label: "SF",         options: SF_BUCKETS.map(v => ({ label: v, value: v })) },
     { key: "_lcdYear",   label: "Executed year", options: Array.from(new Set(COMPS.map(c => `20${c.executedDate.slice(-2)}`))).sort().map(v => ({ label: v, value: v })) },
     { key: "dealType",   label: "Deal type",  options: ALL_DEAL_TYPES.map(v => ({ label: v, value: v })) },
     { key: "_leaseType", label: "Lease type", options: ALL_LEASE_TYPES.map(v => ({ label: v, value: v })) },
-  ]}, [scopedComps, activeFilters, ownedMarkets, cityFilter])
+  ]}, [scopedComps, activeFilters, ownedMarkets, cityFilter, extras.sets])
 
-  const columns = React.useMemo(() => buildColumns(ownedMarkets), [ownedMarkets])
+  const columns = React.useMemo(() => buildColumns(ownedMarkets, extras), [ownedMarkets, extras])
 
   const filtered = React.useMemo(() => {
-    let r = [...COMPS]
+    let r = [...allComps]
+    for (const f of RANGE_FIELDS) {
+      const { min = "", max = "" } = ranges[f.key] ?? {}
+      if (min !== "") r = r.filter(c => c[f.key] >= Number(min))
+      if (max !== "") r = r.filter(c => c[f.key] <= Number(max))
+    }
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length) continue
       if (key === "_status") { r = r.filter(c => values.includes(c.archived ? "Archived" : "Active")); continue }
       if (key === "_market")     { r = r.filter(c => values.includes(c.citySubmarket.split(" / ")[0] ?? c.citySubmarket)); continue }
       if (key === "_submarket")  { r = r.filter(c => values.includes(c.citySubmarket.split(" / ")[1] ?? c.citySubmarket)); continue }
+      if (key === "_compSet")    { r = r.filter(c => extras.setNamesOf(c.id).some(n => values.includes(n))); continue }
+      if (key === "_visibility") { r = r.filter(c => values.includes(COMP_VISIBILITY_LABEL[extras.visibilityOf(c.id)])); continue }
       if (key === "_sfBucket")   { r = r.filter(c => values.includes(sfBucket(c.sf)));     continue }
       if (key === "_termBucket") { r = r.filter(c => values.includes(termBucket(c.term))); continue }
       if (key === "_rentBucket") { r = r.filter(c => values.includes(rentBucket(c.rent))); continue }
@@ -568,7 +745,8 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [activeFilters, search])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFilters, search, allComps, ranges, extras])
 
   // KPIs and chart derive from the same filtered set as the table
   const base          = filtered
@@ -608,7 +786,61 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       })
   }, [filtered, chartView])
 
+  function exportCsv() {
+    downloadCsv("comps.csv",
+      ["Label", "Tenant", "Location", "Submarket", "Deal type", "Lease type", "SF", "Term (mo)", "Rent/SF/yr", "TI/SF", "Free rent (mo)", "Executed", "Commencement", "Suite", "Visibility"],
+      filtered.map(c => [c.label, c.tenant, c.currentAddress, c.citySubmarket, c.dealType, COMP_META[c.id]?.leaseType ?? "", c.sf, c.term, c.rent, c.ti, c.freeRent, c.executedDate, c.lcd, c.suite ?? "", COMP_VISIBILITY_LABEL[extras.visibilityOf(c.id)]]))
+  }
+
+  /** Adds comps for real, and records the set and visibility each row asked for. */
+  function commitRows(rows: RecordValues[]) {
+    const next = rows.map(v => {
+      const c = toComp(v)
+      COMP_META[c.id] = { ...({} as CompMeta), leaseType: (COMP_LEASE_TYPES.includes(v.leaseType) ? v.leaseType : "Full service") as LeaseType }
+      setCompVisibility([c.id], visibilityFromLabel(v.visibility))
+      const set = v.compSet && v.compSet !== NO_SET ? extras.sets.find(x => x.name === v.compSet) ?? addCompSet(v.compSet) : null
+      if (set) setCompSets(c.id, [set.id])
+      return c
+    })
+    setAdded(prev => [...next, ...prev])
+    return next.length
+  }
+
+  /** Every way of adding comps (form, import, dropped document) passes through here, so duplicates are caught once. */
+  function requestAdd(rows: RecordValues[], toastLabel: (n: number) => string) {
+    const known: { currentAddress: string; suite?: string; executedDate: string }[] = allComps
+    const seen: { currentAddress: string; suite?: string; executedDate: string }[] = []
+    const dupes: number[] = []
+    const matches: string[] = []
+    rows.forEach((v, i) => {
+      const probe = { currentAddress: v.currentAddress ?? "", suite: v.suite, executedDate: v.executedDate ?? "" }
+      const hit = known.find(c => isDuplicate(probe, c)) ?? seen.find(c => isDuplicate(probe, c))
+      if (hit) { dupes.push(i); matches.push(`${v.tenant || "Comp"} at ${probe.currentAddress}${probe.suite ? `, suite ${probe.suite}` : ""}`) }
+      seen.push(probe)
+    })
+    if (dupes.length) { setDupCheck({ rows, dupes, matches }); pendingLabel.current = toastLabel; return }
+    toast.success(toastLabel(commitRows(rows)))
+  }
+  const pendingLabel = React.useRef<(n: number) => string>(n => `${n} comps added`)
+
+  function submitForm(v: RecordValues) {
+    if (form?.mode === "edit") {
+      const old = form.comp
+      const next = toComp(v, old.id, old)
+      setEdits(prev => ({ ...prev, [old.id]: next }))
+      COMP_META[old.id] = { ...(COMP_META[old.id] ?? ({} as CompMeta)), leaseType: v.leaseType as LeaseType }
+      setCompVisibility([old.id], visibilityFromLabel(v.visibility))
+      const set = v.compSet && v.compSet !== NO_SET ? extras.sets.find(x => x.name === v.compSet) : null
+      setCompSets(old.id, set ? [set.id] : [])
+      toast.success("Comp updated")
+    } else {
+      requestAdd([v], () => "Comp added")
+    }
+    setForm(null)
+  }
+
   return (
+    <CompActionsContext.Provider value={actions}>
     <div className="space-y-4">
       {/* Filter bar above KPIs */}
       <div className="flex flex-wrap items-center gap-2">
@@ -636,7 +868,7 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
           />
         </div>
 
-        <div className="flex items-center gap-2 ml-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           <Button variant="outline"
             onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -649,21 +881,49 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
               <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem className="gap-2 text-sm">
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => window.print()}>
                 <FileType2 className="h-3.5 w-3.5" />Download as PDF
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-sm">
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportCsv}>
                 <FileSpreadsheet className="h-3.5 w-3.5" />Download as Excel
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button>
-            <Plus className="h-3.5 w-3.5" />
-            Add comp
+          <Popover>
+            <PopoverTrigger render={<Button variant="outline" />}>
+              Ranges{rangeCount > 0 ? ` (${rangeCount})` : ""}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80">
+              <div className="flex flex-col gap-3">
+                {RANGE_FIELDS.map(f => (
+                  <div key={f.key} className="flex flex-col gap-1.5">
+                    <Label htmlFor={`range-${f.key}-min`}>{f.label}</Label>
+                    <div className="flex items-center gap-2">
+                      <Input id={`range-${f.key}-min`} inputMode="decimal" placeholder="Min" aria-label={`${f.label} minimum`} value={ranges[f.key]?.min ?? ""}
+                        onChange={e => setRanges(prev => ({ ...prev, [f.key]: { min: e.target.value, max: prev[f.key]?.max ?? "" } }))} />
+                      <Input id={`range-${f.key}-max`} inputMode="decimal" placeholder="Max" aria-label={`${f.label} maximum`} value={ranges[f.key]?.max ?? ""}
+                        onChange={e => setRanges(prev => ({ ...prev, [f.key]: { min: prev[f.key]?.min ?? "", max: e.target.value } }))} />
+                    </div>
+                  </div>
+                ))}
+                <Button variant="ghost" size="sm" className="self-start" disabled={rangeCount === 0} onClick={() => setRanges({})}>Clear ranges</Button>
+              </div>
+            </PopoverContent>
+          </Popover>
+          <Button variant="outline" onClick={() => setManagingSets(true)}>
+            <Layers className="h-3.5 w-3.5" />
+            Comp sets
           </Button>
+          <AiActionButton label="Comps AI" tooltip="Add comps with VTS AI" onClick={() => setAiOpen(true)} />
         </div>
       </div>
+
+      <Alert>
+        <Lock />
+        <AlertTitle>Who can see your comps</AlertTitle>
+        <AlertDescription>{COMP_PRIVACY_STATEMENT} Each comp shows its visibility in the table, and you can change it when you edit the comp.</AlertDescription>
+      </Alert>
 
       {/* Analytics KPIs */}
       <KpiBar kpis={[
@@ -806,6 +1066,8 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       </div>
       </div>
 
+      <DataSourceLabel source="VTS entry" updated={null} />
+
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable
           data={{
@@ -822,6 +1084,56 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
           toolbar={table => <BulkBar table={table} />}
         />
       </div>
+      <CompSetsDialog open={managingSets} onOpenChange={setManagingSets}
+        countBySet={Object.fromEntries(extras.sets.map(s => [s.id, allComps.filter(c => (extras.membership[c.id] ?? []).includes(s.id)).length]))} />
+      <CompSetAssignDialog compIds={assignIds} onClose={() => setAssignIds(null)} onManage={() => setManagingSets(true)} />
+      <AlertDialog open={dupCheck !== null} onOpenChange={o => { if (!o) setDupCheck(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{dupCheck?.dupes.length === 1 ? "This comp may already exist" : `${dupCheck?.dupes.length} comps may already exist`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              The address and suite, or the address and executed date, match a comp you already have: {dupCheck?.matches.slice(0, 4).join("; ")}
+              {dupCheck && dupCheck.matches.length > 4 ? `; and ${dupCheck.matches.length - 4} more` : ""}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button variant="outline" onClick={() => {
+              if (!dupCheck) return
+              const rest = dupCheck.rows.filter((_, i) => !dupCheck.dupes.includes(i))
+              const n = rest.length ? commitRows(rest) : 0
+              toast.success(n ? pendingLabel.current(n) : "Nothing added", { description: `${dupCheck.dupes.length} skipped as ${dupCheck.dupes.length === 1 ? "a duplicate" : "duplicates"}.` })
+              setDupCheck(null)
+            }}>Skip {dupCheck?.dupes.length === 1 ? "duplicate" : "duplicates"}</Button>
+            <AlertDialogAction onClick={() => { if (dupCheck) toast.success(pendingLabel.current(commitRows(dupCheck.rows))); setDupCheck(null) }}>Add anyway</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <CompsAiDialog open={aiOpen} onOpenChange={setAiOpen} onManual={() => setForm({ mode: "add" })} onConfirm={rows => requestAdd(rows, n => `${n} ${n === 1 ? "comp" : "comps"} added`)} />
+      <RecordFormDialog
+        open={form !== null}
+        onOpenChange={o => { if (!o) setForm(null) }}
+        title={form?.mode === "edit" ? "Edit comp" : "Add comp"}
+        submitLabel={form?.mode === "edit" ? "Save changes" : "Add comp"}
+        fields={fields}
+        initial={formInitial}
+        description={`Market comparable used for benchmarking. ${COMP_PRIVACY_STATEMENT}`}
+        idPrefix="comp"
+        onSave={submitForm}
+      />
+      <AlertDialog open={confirmDelete !== null} onOpenChange={o => { if (!o) setConfirmDelete(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this comp?</AlertDialogTitle>
+            <AlertDialogDescription>This removes {confirmDelete?.tenant} from your comps. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (confirmDelete) setRemoved(prev => [...prev, confirmDelete.id]); setConfirmDelete(null); toast.success("Comp deleted") }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+    </CompActionsContext.Provider>
   )
 }

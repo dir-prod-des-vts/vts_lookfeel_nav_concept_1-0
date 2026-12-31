@@ -25,7 +25,7 @@ import type { Deal } from "@/components/deals-page"
 // (deals/form: DealOverview, Tenant, TenantWithRequirements, AssetSelector, Comment, validation-schema).
 
 type DealType = Deal["dealType"]
-const DEAL_TYPES: DealType[] = ["New Deal", "Renewal", "Expansion"]
+const DEAL_TYPES: DealType[] = ["New Deal", "Renewal", "Expansion", "Termination", "Assignment", "Sublease"]
 const REQUIREMENT_TYPES = ["Office", "Retail", "Coworking", "Storage"]
 const RETAIL_DEAL_TYPES = ["Lease", "Sublease", "Renewal", "Expansion"]
 const TIM_LISTS = ["Q1 tour targets", "Large block prospects", "Renewal watch list"]

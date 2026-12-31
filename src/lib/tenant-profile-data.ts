@@ -27,6 +27,10 @@ export interface Contact {
   touchpoints: number
   lastContact: string
   assets: string[]
+  /** Legacy contact role, set on contacts added in the prototype. */
+  role?: string
+  /** Legacy phone label: office, mobile, home or other. */
+  phoneLabel?: string
 }
 
 const KNOWN_SUBSIDIARIES: Record<string, string[]> = {

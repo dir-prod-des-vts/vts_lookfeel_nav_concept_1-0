@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DateField } from "@/components/date-field"
 import { GRID, Multi, Num, Pick, Row, Section } from "@/components/deal-form"
 import { SPACES, type Space } from "@/components/spaces-page"
+import { openBudgetFormWith, monthsFromTerm } from "@/lib/budget-prefill"
 import { SPACE_TYPES, floorsOf, longDate, toYMD, type AssetRef } from "@/components/space-form-dialog"
 
 // Add scenario form. A marketing scenario is a what-if set of hypothetical spaces for one asset, each tied to the
@@ -61,7 +62,9 @@ function validate(v: FormValues): Errors {
 let created = 0
 
 /** The spaces a scenario adds to the list: hypothetical, so they do not count toward asset metrics. */
-function toSpaces(v: FormValues): Space[] {
+let scenarioCount = 0
+
+function toSpaces(v: FormValues, scenarioId = `scenario-${++scenarioCount}`): Space[] {
   return v.spaces.map(s => ({
     id: `new-scenario-${++created}`,
     asset: v.asset,
@@ -76,31 +79,51 @@ function toSpaces(v: FormValues): Space[] {
     onMarketDate: toYMD(new Date()),
     askingRent: null,
     term: "TBD",
-    condition: "As-Is",
+    condition: "Pre-existing",
     days: 0,
     docs: 0,
     archivedDate: null,
     hypothetical: true,
+    scenario: {
+      id: scenarioId, description: v.description.trim(), effectiveOn: v.effectiveOn ? toYMD(v.effectiveOn) : "",
+      spaceType: s.spaceType, availabilityDate: s.availabilityDate ? toYMD(s.availabilityDate) : "", originating: s.originating,
+    },
   }))
+}
+
+const ymd = (s: string) => { if (!s) return null; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d) }
+
+function valuesFromScenario(spaces: Space[]): FormValues {
+  const first = spaces[0]
+  return {
+    asset: first.asset, description: first.scenario?.description ?? "", effectiveOn: ymd(first.scenario?.effectiveOn ?? ""),
+    spaces: spaces.map(sp => ({
+      key: nextKey++, suite: sp.space, size: String(sp.sf),
+      availability: sp.scenario?.availabilityDate ? "Specified date" : sp.status === "Unavailable" ? "Not available" : sp.availability,
+      availabilityDate: ymd(sp.scenario?.availabilityDate ?? ""), spaceType: sp.scenario?.spaceType ?? "Office", floor: sp.floor, originating: sp.scenario?.originating ?? [],
+    })),
+  }
 }
 
 const originLabel = (s: Space) => `${s.floor}, ${s.space} (${s.sf.toLocaleString()} sf)`
 
-export function ScenarioFormDialog({ open, onOpenChange, assets, defaultAsset, onSave }: {
+export function ScenarioFormDialog({ open, onOpenChange, assets, defaultAsset, scenarioSpaces, onSave }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   assets: AssetRef[]
   defaultAsset?: string
-  onSave: (spaces: Space[]) => void
+  /** Edit mode: the spaces of the scenario being changed. */
+  scenarioSpaces?: Space[] | null
+  onSave: (spaces: Space[], editingScenarioId?: string) => void
 }) {
   const [v, setV] = React.useState<FormValues>(() => blank(""))
   const [errors, setErrors] = React.useState<Errors | null>(null)
 
   React.useEffect(() => {
     if (!open) return
-    setV(blank(defaultAsset ?? ""))
+    setV(scenarioSpaces?.length ? valuesFromScenario(scenarioSpaces) : blank(defaultAsset ?? ""))
     setErrors(null)
-  }, [open, defaultAsset])
+  }, [open, defaultAsset, scenarioSpaces])
 
   const floors = React.useMemo(() => floorsOf(v.asset), [v.asset])
   const assetSpaces = React.useMemo(() => SPACES.filter(s => s.asset === v.asset && s.status !== "Archived"), [v.asset])
@@ -113,7 +136,8 @@ export function ScenarioFormDialog({ open, onOpenChange, assets, defaultAsset, o
     const next = validate(v)
     setErrors(next)
     if (next.asset || next.description || next.spaces || Object.keys(next.byKey).length) return
-    onSave(toSpaces(v))
+    const editingId = scenarioSpaces?.[0]?.scenario?.id
+    onSave(toSpaces(v, editingId), editingId)
     onOpenChange(false)
   }
 
@@ -123,7 +147,7 @@ export function ScenarioFormDialog({ open, onOpenChange, assets, defaultAsset, o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b border-border/60 p-5">
-          <DialogTitle>New scenario</DialogTitle>
+          <DialogTitle>{scenarioSpaces?.length ? "Edit scenario" : "New scenario"}</DialogTitle>
           <DialogDescription>Plan hypothetical spaces for an asset. They show in the spaces list but do not affect asset metrics.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -214,6 +238,17 @@ export function ScenarioFormDialog({ open, onOpenChange, assets, defaultAsset, o
             )}
           </div>
           <DialogFooter className="mx-0 mb-0 border-t border-border/60 p-4">
+            {scenarioSpaces?.length ? (
+              <Button type="button" variant="outline" className="sm:mr-auto" onClick={() => {
+                const first = scenarioSpaces[0]
+                onOpenChange(false)
+                openBudgetFormWith({
+                  source: `scenario ${first.scenario?.description ?? ""}`.trim(), label: first.scenario?.description, asset: first.asset,
+                  floor: first.floor, suite: first.space, size: first.sf || undefined,
+                  rent: first.askingRent ?? undefined, term: monthsFromTerm(first.term),
+                })
+              }}>Create budget</Button>
+            ) : null}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit">Save</Button>
           </DialogFooter>

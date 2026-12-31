@@ -30,6 +30,8 @@ export const TENANT_INDUSTRY: Record<string, string> = Object.fromEntries(
   Object.entries(INDUSTRY_TENANTS).flatMap(([industry, names]) => names.map(n => [n, industry]))
 )
 
+export const INDUSTRIES = [...Object.keys(INDUSTRY_TENANTS), "Other"]
+
 export const TENANT_PARENT: Record<string, string> = {
   "Amazon.com Inc.": "Amazon.com, Inc.",
   "Amazon Web Services": "Amazon.com, Inc.",

@@ -90,7 +90,7 @@ export interface BudgetComparison {
 export interface BudgetDetail {
   budget: Budget
   asset: string
-  dealType: "New deal" | "Renewal" | "Expansion"
+  dealType: "New deal" | "Renewal" | "Expansion" | "Break" | "Extension" | "License agreement" | "Modification" | "Original" | "Other" | "Relocation" | "Rent review" | "Short term lease" | "Specialty" | "Storage" | "Sublease" | "Termination" | "Fixed option" | "Assignment"
   leaseStructure: LeaseStructure
   commencementDate: string
   expirationDate: string

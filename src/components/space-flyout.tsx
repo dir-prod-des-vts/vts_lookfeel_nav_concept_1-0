@@ -3,9 +3,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { TenantAvatar } from "@/components/tenant-avatar"
+import { TenantMark } from "@/components/tenant-mark"
+import { Input } from "@/components/ui/input"
+import { clearTenantLogo, readLogoFile, setTenantLogo, useTenantLogo } from "@/lib/tenant-logos"
 import { ClearingPanel, clearablesFor, spaceScope, type Clearing } from "@/components/encumbrance-clearing"
 import type { Space } from "@/components/stacking-plan"
+import { setAddDealOpen } from "@/lib/add-deal"
+import { setAddLeaseOpen } from "@/lib/add-lease"
 import { Building2, ExternalLink, FileText, ShieldCheck, Handshake, StickyNote } from "lucide-react"
 
 // Space detail flyout for the stacking plan. Modeled on the Preview flyout in the VTS app
@@ -37,6 +41,28 @@ function Rows({ rows }: { rows: { label: string; value?: React.ReactNode }[] }) 
         </div>
       ))}
     </dl>
+  )
+}
+
+// Lets a user upload a logo for the tenant. An uploaded logo replaces the initials mark on the plans.
+function LogoUpload({ tenant }: { tenant: string }) {
+  const uploaded = useTenantLogo(tenant)
+  const [error, setError] = React.useState<string | null>(null)
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    try { setTenantLogo(tenant, await readLogoFile(file)); setError(null) } catch (err) { setError(err instanceof Error ? err.message : "Upload failed.") }
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-sm text-muted-foreground" htmlFor={`logo-${tenant}`}>Tenant logo</label>
+      <div className="flex items-center gap-2">
+        <Input id={`logo-${tenant}`} type="file" accept="image/*" onChange={onFile} className="h-8 text-xs" />
+        {uploaded && <Button variant="outline" size="sm" onClick={() => clearTenantLogo(tenant)}>Remove</Button>}
+      </div>
+      <p className="text-xs text-muted-foreground">{error ?? (uploaded ? "Uploaded logo is used on the plans." : "No logo uploaded. Plans show an initials placeholder.")}</p>
+    </div>
   )
 }
 
@@ -112,7 +138,7 @@ export function SpaceFlyout({ space, floor, locationLabel, optionDetails, cleari
           {occupied && s.tenant && (
             <Section icon={Building2} title="In-place lease" action={onOpenLease && <Button variant="link" size="sm" className="h-auto gap-1 px-0" onClick={() => onOpenLease(s.tenant!)}>View lease<ExternalLink className="h-3 w-3" /></Button>}>
               <div className="flex items-center gap-3">
-                <TenantAvatar name={s.tenant} />
+                <TenantMark name={s.tenant} />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{tenantLabel}</p>
                   {s.industry && <p className="truncate text-xs text-muted-foreground">{s.industry}</p>}
@@ -126,6 +152,7 @@ export function SpaceFlyout({ space, floor, locationLabel, optionDetails, cleari
                 { label: "Gross rent", value: s.grossRent ? `${usd(s.grossRent)}/sf` : undefined },
                 { label: "In-place rent", value: s.inPlaceRent ? `${usd(s.inPlaceRent)}/sf` : undefined },
               ]} />
+              <LogoUpload tenant={s.tenant} />
             </Section>
           )}
 
@@ -188,8 +215,9 @@ export function SpaceFlyout({ space, floor, locationLabel, optionDetails, cleari
           )}
         </div>
 
-        <SheetFooter className="flex-row justify-end border-t border-border/60 p-4">
-          <Button variant="outline" onClick={onClose}>Close</Button>
+        <SheetFooter className="flex-row flex-wrap justify-end border-t border-border/60 p-4">
+          {!occupied && <Button variant="outline" onClick={() => setAddDealOpen(true)}>Add deal</Button>}
+          {!occupied && <Button variant="outline" onClick={() => setAddLeaseOpen(true, { space: `Suite ${s.suite}` })}>Add lease</Button>}
           {onOpenProfile && (
             <Button onClick={onOpenProfile}>
               Open space profile

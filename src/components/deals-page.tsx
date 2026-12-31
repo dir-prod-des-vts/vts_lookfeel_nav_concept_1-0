@@ -1,4 +1,6 @@
 import * as React from "react"
+import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
+import { getThresholds } from "@/lib/thresholds"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -15,7 +17,7 @@ import {
 } from "lucide-react"
 import { getDealHealth } from "@/components/deal-profile"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { DealsTable, STAGES, daysSince, stageDays } from "@/components/deals-table"
+import { DealsTable, STAGES, daysSince, stageDays, dealProbability, PROBABILITY_BANDS } from "@/components/deals-table"
 import { addDeal, useAddedDeals } from "@/lib/add-deal"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
 import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
@@ -56,7 +58,7 @@ export function TenantAvatar({ name, size = "sm" }: { name: string; size?: "sm" 
 
 type Stage = "Inquiry" | "Touring" | "Proposal" | "LOI" | "Legal" | "Lease Out" | "Executed"
 type Status = "active" | "stalled" | "at-risk" | "executed"
-type DealType = "New Deal" | "Renewal" | "Expansion"
+type DealType = "New Deal" | "Renewal" | "Expansion" | "Termination" | "Assignment" | "Sublease"
 
 export interface Deal {
   id: string
@@ -77,6 +79,8 @@ export interface Deal {
   note?: string
   stalledDays?: number
   term?: number
+  /** Chance the deal closes, 0 to 100. Falls back to a stage default. */
+  probability?: number
 }
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
@@ -348,7 +352,8 @@ function filterData(deals: Deal[]): FilterMenuData {
           options("approval", "Approval status", APPROVAL_OPTIONS, true),
           options("lastUpdated", "Last updated", LAST_UPDATED_BUCKETS.map(b => choice(b.id, b.label)), true),
           options("stageUpdate", "Stage update", STAGE_UPDATE_OPTIONS.map(o => choice(o.id, o.label))),
-          options("dealType", "Deal type", plain(["New Deal", "Renewal", "Expansion"])),
+          options("probability", "Probability", PROBABILITY_BANDS.map(b => choice(b.id, b.label)), true),
+          options("dealType", "Deal type", plain(["New Deal", "Renewal", "Expansion", "Termination", "Assignment", "Sublease"])),
           options("inquiry", "Inquiry type", plain(FILTER_VALUES.inquiry)),
           options("lead", "Deal lead", plain(FILTER_VALUES.lead)),
           options("inactivity", "Days without activity", NO_ACTIVITY_DAYS.map(n => choice(String(n), `${n}+ days`))),
@@ -515,7 +520,7 @@ const sameFilter = (active: Record<string, string[]>, f: KpiFilter) => {
 function KpiSummary({ deals, active, onSelect }: { deals: Deal[]; active: Record<string, string[]>; onSelect: (f: KpiFilter | null) => void }) {
   const approval = (d: Deal) => dealMeta(d).approval
   const items: { label: string; count: number; subtitle: string; icon: React.ElementType; tone: string; filter: KpiFilter }[] = [
-    { label: "Idle deals", count: deals.filter(d => daysSince(d.lastUpdated) >= 14).length, subtitle: "No update in 14+ days", icon: Clock, tone: "bg-warning/10 text-warning-text", filter: { key: "inactivity", values: ["14"] } },
+    { label: "Idle deals", count: deals.filter(d => daysSince(d.lastUpdated) >= getThresholds().idleDealDays).length, subtitle: `No update in ${getThresholds().idleDealDays}+ days`, icon: Clock, tone: "bg-warning/10 text-warning-text", filter: { key: "inactivity", values: ["14"] } },
     { label: "In approval", count: deals.filter(d => ["In approval", "Your approval"].includes(approval(d))).length, subtitle: "Waiting on approvers", icon: Hourglass, tone: "bg-primary/10 text-primary", filter: { key: "approval", values: ["In approval", "Your approval"] } },
     { label: "Your approval", count: deals.filter(d => approval(d) === "Your approval").length, subtitle: "Needs your decision", icon: AlertTriangle, tone: "bg-destructive/10 text-destructive-text", filter: { key: "approval", values: ["Your approval"] } },
   ]
@@ -648,6 +653,8 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
       if (!values.length || key === skip) continue
       if (key === "lastUpdated") {
         r = r.filter(d => isOpenDeal(d) && LAST_UPDATED_BUCKETS.some(b => values.includes(b.id) && b.test(daysSince(d.lastUpdated))))
+      } else if (key === "probability") {
+        r = r.filter(d => PROBABILITY_BANDS.some(b => values.includes(b.id) && b.test(dealProbability(d))))
       } else if (key === "stageUpdate") {
         const limit = Math.max(...values.map(v => STAGE_UPDATE_OPTIONS.find(o => o.id === v)?.days ?? Infinity))
         r = r.filter(d => stageDays(d) <= limit)
@@ -702,6 +709,8 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
           <Button onClick={() => setForm({ mode: "add" })}><Plus className="h-3.5 w-3.5" />Add deal</Button>
         </div>
       </div>
+
+      <DataSourceLabel source="VTS entry" updated={latestUpdate(DEALS.map(d => d.lastUpdated))} />
 
       {/* Deals table */}
       <div className={cn(card, "min-w-0 overflow-hidden")}>

@@ -9,22 +9,42 @@ import { useSortState } from "@/components/sortable-table"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import { ASSET_KPIS, ASSET_DETAILS } from "@/App"
 import { fmtSf, fmtDelta, vacantSfOf } from "@/lib/asset-kpis"
+import { LEASES } from "@/components/leases-page"
+import { SPACES } from "@/components/spaces-page"
 import type { Deal } from "@/components/deals-page"
 import type { KpiTarget } from "@/lib/asset-kpis"
+import { CARD_METRICS, useCardMetrics, type CardMetricId } from "@/lib/card-metrics"
 
 export function AssetCard({ asset, deals, onClick, onStatClick, body }: { asset: { id: string; name: string; address?: string }; deals: Deal[]; onClick: () => void; onStatClick?: (target: KpiTarget, assetId: string) => void; body?: React.ReactNode }) {
+  const chosen = useCardMetrics()
   const kpi = ASSET_KPIS[asset.id]
   const detail = ASSET_DETAILS[asset.id]
   if (!kpi) return null
   const occupancyTone = kpi.occupancy >= 90 ? "**:data-[slot=progress-indicator]:bg-success" : kpi.occupancy >= 75 ? "**:data-[slot=progress-indicator]:bg-warning" : "**:data-[slot=progress-indicator]:bg-destructive"
   const openDeals = deals.filter(d => d.asset === asset.name && d.status !== "executed" && d.stage !== "Executed").length
   const postLoi = deals.filter(d => d.asset === asset.name && d.status !== "executed" && (d.stage === "LOI" || d.stage === "Legal" || d.stage === "Lease Out")).length
-  const stats = [
-    { target: "vacancy" as const, label: "Vacant", value: fmtSf(vacantSfOf(kpi)), sub: `of ${kpi.rsf}`, tone: "text-muted-foreground" },
-    { target: "rollover" as const, label: "Rollover, 12 mo", value: `${kpi.expiring12mo} ${kpi.expiring12mo === 1 ? "lease" : "leases"}`, sub: kpi.rolloverSf > 0 ? fmtSf(kpi.rolloverSf) : "0 sf", tone: "text-muted-foreground" },
-    { target: "deals" as const, label: "Active deals", value: `${openDeals} deal${openDeals !== 1 ? "s" : ""}`, sub: "In pipeline", tone: "text-muted-foreground" },
-    { target: "post-loi" as const, label: "Post-LOI", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, sub: "Not executed", tone: "text-muted-foreground" },
-  ]
+  const inPlace = LEASES.filter(l => l.asset === asset.name && l.leaseStatus === "In Place")
+  const inPlaceSf = inPlace.reduce((t, l) => t + l.sf, 0)
+  const wavg = (f: (l: typeof inPlace[number]) => number) => inPlaceSf > 0 ? inPlace.reduce((t, l) => t + f(l) * l.sf, 0) / inPlaceSf : 0
+  const inPlaceRent = wavg(l => l.baseRent)
+  const marketRent = wavg(l => l.marketRentPsf)
+  const rentGap = marketRent > 0 ? ((inPlaceRent - marketRent) / marketRent) * 100 : 0
+  const leaseOutSf = deals.filter(d => d.asset === asset.name && d.stage === "Lease Out" && d.status !== "executed").reduce((t, d) => t + (d.sf ?? 0), 0)
+  const totalSf = inPlaceSf + SPACES.filter(s => s.asset === asset.name && s.status === "Available").reduce((t, s) => t + s.sf, 0)
+  const forwardOcc = totalSf > 0 ? Math.min(100, Math.round(((inPlaceSf + leaseOutSf) / totalSf) * 100)) : 0
+  const all: Record<CardMetricId, { target?: KpiTarget; value: string; sub: string }> = {
+    vacant: { target: "vacancy", value: fmtSf(vacantSfOf(kpi)), sub: `of ${kpi.rsf}` },
+    rollover: { target: "rollover", value: `${kpi.expiring12mo} ${kpi.expiring12mo === 1 ? "lease" : "leases"}`, sub: kpi.rolloverSf > 0 ? fmtSf(kpi.rolloverSf) : "0 sf" },
+    deals: { target: "deals", value: `${openDeals} deal${openDeals !== 1 ? "s" : ""}`, sub: "In pipeline" },
+    "post-loi": { target: "post-loi", value: `${postLoi} deal${postLoi !== 1 ? "s" : ""}`, sub: "Not executed" },
+    rent: inPlaceSf > 0
+      ? { value: `$${inPlaceRent.toFixed(2)} / $${marketRent.toFixed(2)}`, sub: `${rentGap >= 0 ? "+" : ""}${rentGap.toFixed(1)}% vs market` }
+      : { value: "None in place", sub: "No leases" },
+    "forward-occ": { value: `${forwardOcc}%`, sub: "Incl. lease out deals" },
+    rsf: { target: "rsf", value: kpi.rsf, sub: "Rentable area" },
+    walt: { target: "walt", value: kpi.walt, sub: "In-place leases" },
+  }
+  const stats = chosen.map(id => ({ id, label: CARD_METRICS.find(m => m.id === id)?.label ?? id, ...all[id], tone: "text-muted-foreground" }))
   const hints: Record<KpiTarget, string> = {
     rsf: "View spaces",
     vacancy: "View available spaces",
@@ -59,22 +79,24 @@ export function AssetCard({ asset, deals, onClick, onStatClick, body }: { asset:
         </Progress>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
           {stats.map(st => {
+            const target = st.target
+            const clickable = Boolean(onStatClick && target)
             const stat = (
               <button
                 type="button"
-                className={cn("-mx-2 -my-1 rounded-md px-2 py-1 text-left", onStatClick && "transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}
-                onClick={e => { if (!onStatClick) return; e.stopPropagation(); onStatClick(st.target, asset.id) }}
+                className={cn("-mx-2 -my-1 rounded-md px-2 py-1 text-left", clickable ? "transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" : "cursor-pointer")}
+                onClick={e => { if (!onStatClick || !target) return; e.stopPropagation(); onStatClick(target, asset.id) }}
               >
                 <p className="text-xs text-muted-foreground">{st.label}</p>
                 <p className="text-sm font-semibold text-foreground">{st.value}</p>
                 <p className={cn("text-xs font-medium", st.tone)}>{st.sub}</p>
               </button>
             )
-            if (!onStatClick) return React.cloneElement(stat, { key: st.label })
+            if (!clickable || !target) return React.cloneElement(stat, { key: st.label })
             return (
               <Tooltip key={st.label}>
                 <TooltipTrigger render={stat} />
-                <TooltipContent>{hints[st.target]}</TooltipContent>
+                <TooltipContent>{hints[target]}</TooltipContent>
               </Tooltip>
             )
           })}

@@ -9,7 +9,13 @@ import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/u
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { FLOORS_BY_ASSET, OPTION_DETAILS, floors as defaultFloors, type Floor, type Space } from "@/components/stacking-plan"
 import type { SpaceRef } from "@/components/space-detail-page"
-import { Building2, ExternalLink, Eye, EyeOff, MoreHorizontal, Pencil, Share2, Archive, Plus } from "lucide-react"
+import { setAddLeaseOpen } from "@/lib/add-lease"
+import { openBudgetFormWith } from "@/lib/budget-prefill"
+import { addSpaceTour, removeSpaceTour, setSpaceListing, useSpaceExtras } from "@/lib/space-extras"
+import { DocumentList } from "@/components/deal-profile"
+import { RecordFormDialog, type RecordField } from "@/components/record-form-dialog"
+import { toast } from "sonner"
+import { Building2, ExternalLink, Eye, EyeOff, MoreHorizontal, Pencil, Share2, Archive, Plus, Wallet } from "lucide-react"
 
 // Space profile, modeled on the VTS app's space profile: highlight metrics, additional details,
 // then lease, deal, option and budget tables, with the floor composition alongside.
@@ -162,6 +168,67 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+const LISTING_FIELDS: RecordField[] = [
+  { key: "description", label: "Description", section: "Listing", type: "textarea", span: true },
+  { key: "availableOn", label: "Available on", section: "Listing", type: "date" },
+  { key: "askingMin", label: "Asking rent, minimum", section: "Asking rent", type: "number", suffix: "$/sf/yr" },
+  { key: "askingMax", label: "Asking rent, maximum", section: "Asking rent", type: "number", suffix: "$/sf/yr" },
+  { key: "zoning", label: "Retail zoning", section: "Use", type: "select", options: ["Not retail", "Street retail", "Mall or center", "Food and beverage", "Mixed use"] },
+]
+const TOUR_FIELDS: RecordField[] = [
+  { key: "date", label: "Tour date", section: "Tour", type: "date", required: true },
+  { key: "contact", label: "Prospect or broker", section: "Tour", type: "text", required: true },
+  { key: "notes", label: "Notes", section: "Tour", type: "textarea", span: true },
+]
+
+function SpaceExtras({ spaceKey }: { spaceKey: string }) {
+  const extras = useSpaceExtras(spaceKey)
+  const [listingOpen, setListingOpen] = React.useState(false)
+  const [tourOpen, setTourOpen] = React.useState(false)
+  const l = extras.listing
+  return (
+    <>
+      <CardSection title="Listing details" action={<Button variant="outline" size="sm" className="gap-1.5" onClick={() => setListingOpen(true)}><Pencil className="h-3.5 w-3.5" />{l ? "Edit" : "Add details"}</Button>}>
+        {l ? (
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {[["Available on", l.availableOn], ["Asking rent", l.askingMin || l.askingMax ? `$${l.askingMin || "?"} to $${l.askingMax || "?"} per sf per year` : ""], ["Retail zoning", l.zoning], ["Description", l.description]].filter(([, v]) => v).map(([k, v]) => (
+              <div key={k} className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">{k}</dt>
+                <dd className="text-sm font-medium text-foreground">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : <p className="text-sm text-muted-foreground">No listing details recorded.</p>}
+        <RecordFormDialog open={listingOpen} onOpenChange={setListingOpen} title="Listing details" description="Describe how this space is marketed." submitLabel="Save details" idPrefix="space-listing"
+          fields={LISTING_FIELDS} initial={l ? { ...l } : {}} check={v => (v.askingMin && v.askingMax && Number(v.askingMin) > Number(v.askingMax) ? { askingMax: "Maximum must be at least the minimum" } : ({} as Record<string, string>))}
+          onSave={v => { setSpaceListing(spaceKey, { description: v.description ?? "", availableOn: v.availableOn ?? "", askingMin: v.askingMin ?? "", askingMax: v.askingMax ?? "", zoning: v.zoning ?? "" }); toast.success("Listing details saved") }} />
+      </CardSection>
+
+      <CardSection title="Tours" action={<Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTourOpen(true)}><Plus className="h-3.5 w-3.5" />Log tour</Button>}>
+        {extras.tours.length === 0 ? <p className="text-sm text-muted-foreground">No tours logged.</p> : (
+          <ul className="flex flex-col divide-y divide-border/60">
+            {extras.tours.map(tour => (
+              <li key={tour.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">{tour.contact}, {tour.date}</p>
+                  {tour.notes && <p className="text-sm text-muted-foreground">{tour.notes}</p>}
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => { removeSpaceTour(spaceKey, tour.id); toast.success("Tour removed") }}>Remove</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <RecordFormDialog open={tourOpen} onOpenChange={setTourOpen} title="Log tour" description="Record a tour of this space." submitLabel="Log tour" idPrefix="space-tour" fields={TOUR_FIELDS} initial={{}}
+          onSave={v => { addSpaceTour(spaceKey, { id: `tour-${Date.now()}`, date: v.date, contact: v.contact, notes: v.notes ?? "" }); toast.success("Tour logged") }} />
+      </CardSection>
+
+      <CardSection title="Photos, floor plans and documents">
+        <DocumentList docs={[]} />
+      </CardSection>
+    </>
+  )
+}
+
 export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef: SpaceRef; className?: string; statusControl?: React.ReactNode }) {
   const { space, floor } = React.useMemo(() => findSpace(spaceRef), [spaceRef])
   const t = React.useMemo(() => buildTables(space), [space])
@@ -173,7 +240,7 @@ export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef:
   const highlights = [
     { label: "Space available", value: occupied ? "0 sf" : `${space.sf.toLocaleString()} sf`, sub: `${space.sf.toLocaleString()} sf total` },
     { label: "Type", value: "Office" },
-    { label: "Condition", value: spaceRef.condition ?? (occupied ? "Existing" : "Second generation") },
+    { label: "Condition", value: spaceRef.condition ?? (occupied ? "Pre-existing" : "2nd generation") },
     { label: "Occupancy", value: occupied ? "Occupied" : "Vacant", sub: occupied ? space.tenant : undefined },
     { label: "Availability", value: occupied ? "Not available" : "Available now", sub: occupied && space.lxd ? `Lease ends ${space.lxd}` : undefined },
     { label: "Asking rent", value: occupied ? "Not available" : `${money(askMin)} to ${money(askMin + 10)}`, sub: occupied ? undefined : "per sf per year" },
@@ -199,6 +266,7 @@ export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef:
         <div className="flex items-center gap-2">
           <Button variant="outline"><Share2 className="h-3.5 w-3.5" />Share</Button>
           <Button variant="outline"><Pencil className="h-3.5 w-3.5" />Edit space</Button>
+          <Button variant="outline" onClick={() => openBudgetFormWith({ source: `space ${spaceRef.suite}`, label: `Suite ${spaceRef.suite} budget`, asset: spaceRef.assetName, floor: spaceRef.floor, suite: spaceRef.suite, size: spaceRef.sf })}><Wallet className="h-3.5 w-3.5" />Create budget</Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-8" aria-label="More actions" />}>
               <MoreHorizontal className="h-4 w-4" />
@@ -293,7 +361,7 @@ export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef:
       </CardSection>
 
       {/* Leases */}
-      <CardSection title="Leases" action={<Button variant="outline" size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />Add lease</Button>}>
+      <CardSection title="Leases" action={<Button variant="outline" size="sm" className="gap-1.5" onClick={() => setAddLeaseOpen(true, { asset: spaceRef.assetName, space: space.suite })}><Plus className="h-3.5 w-3.5" />Add lease</Button>}>
         <Tabs value={leaseTab} onValueChange={v => setLeaseTab(v as string)} className="w-full">
           <TabsList variant="line" className="mb-4 justify-start">
             <TabsTrigger value="committed">Committed</TabsTrigger>
@@ -317,6 +385,8 @@ export function SpaceProfile({ spaceRef, className, statusControl }: { spaceRef:
       <CardSection title="Budgets">
         <Table columns={budgetColumns} data={t.budgets} empty="No budgets for this space." />
       </CardSection>
+
+      <SpaceExtras spaceKey={`${spaceRef.floor}-${spaceRef.suite}`} />
     </div>
   )
 }

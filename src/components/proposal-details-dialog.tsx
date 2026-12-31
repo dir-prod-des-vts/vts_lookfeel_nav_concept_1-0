@@ -1,8 +1,10 @@
 import * as React from "react"
 import { toast } from "sonner"
-import { Download, Pencil } from "lucide-react"
+import { ChevronDown, Download, Pencil } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { downloadCsv } from "@/lib/export-csv"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -112,7 +114,11 @@ export function ProposalDetailsDialog({ open, onOpenChange, deal, round, approva
   const capital = round.ti * deal.sf
   const assetPct = Math.min(99, deal.sf / 12000)
 
-  const exportDetails = () => toast.success("Export started", { description: "The proposal details will download as a PDF." })
+  const exportExcel = () => {
+    downloadCsv(`proposal-details-${deal.id}.csv`, ["Months", "Period", "Rent per sf per year", "Monthly rent", "Annual rent"],
+      schedule.map(r => [r.range, r.period, r.psf.toFixed(2), r.monthly.toFixed(2), r.annual.toFixed(2)]))
+    toast.success("Proposal details downloaded", { description: "The rent schedule is in the Excel file." })
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -339,7 +345,13 @@ export function ProposalDetailsDialog({ open, onOpenChange, deal, round, approva
         </div>
 
         <DialogFooter className="mx-0 mb-0 border-t border-border/60 p-4">
-          <Button variant="outline" onClick={exportDetails}><Download />Export</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" />}><Download />Export<ChevronDown /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => window.print()}>Download as PDF</DropdownMenuItem>
+              <DropdownMenuItem onClick={exportExcel}>Download as Excel</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Tooltip>
             <TooltipTrigger render={<span className="inline-flex" tabIndex={locked ? 0 : undefined} />}>
               <Button disabled={locked} onClick={() => { onOpenChange(false); onEdit?.() }}><Pencil />Edit</Button>

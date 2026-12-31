@@ -131,7 +131,7 @@ export const FILTER_OPTIONS = {
   dealType: ["New lease", "Renewal", "Expansion", "Sublease"],
   dealLead: ["Broker A", "Broker B", "Broker C"],
   assetType: ["Office", "Retail", "Industrial", "Mixed use"],
-  condition: ["As-Is", "Pre-Built", "Warm Shell", "Cold Dark Shell"],
+  condition: ["Pre-existing", "Pre-built", "White box", "Core and shell"],
   market: ["New York", "Chicago", "Boston"],
   submarket: ["Midtown", "Downtown", "Loop"],
   city: ["New York", "Chicago", "Boston"],

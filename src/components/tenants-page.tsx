@@ -1,12 +1,16 @@
 import * as React from "react"
+import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { type ColumnDef } from "@tanstack/react-table"
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip,
 } from "recharts"
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Info, Plus } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, FileSpreadsheet, Info, Plus, Star } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { downloadCsv } from "@/lib/export-csv"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
+import { setAddTenantOpen, useAddedTenants } from "@/lib/add-tenant"
 import { KpiBar } from "@/components/kpi-bar"
 import { FilterBar, MobileFilterSheet, toggleFilterValue, clearFilterKey, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS, type FilterDef } from "@/components/filter-chip"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
@@ -24,6 +28,10 @@ import {
 } from "@/lib/tenants-data"
 
 const CHART_PAGE_SIZE = 10
+
+// Legacy tenancy status filter values: in place, committed, expired.
+const TENANCY_STATUSES = ["In place", "Committed", "Expired"]
+const TENANCY_LEASE_STATUS: Record<string, string> = { "In place": "In Place", Committed: "Committed", Expired: "Expired" }
 
 const GROUPING_TITLE: Record<TenantGrouping, string> = {
   parent: "Top parent companies by revenue and size",
@@ -44,7 +52,7 @@ const SORT_OPTIONS = [
   { value: "sf-asc", label: "Size (ascending)" },
 ]
 
-const RENEWAL_ORDER = ["Not renewing", "Negotiating", "In talks", "Renewal option", "Committed"]
+const RENEWAL_ORDER = ["Not renewing", "Negotiating", "Renewing"]
 
 const WALT_BUCKETS = [
   { value: "lt1", label: "Under 1 year", test: (y: number) => y < 1 },
@@ -59,6 +67,8 @@ const SIZE_BUCKETS = [
   { value: "25to50", label: "25,000 to 50,000 sf", test: (sf: number) => sf >= 25000 && sf < 50000 },
   { value: "50plus", label: "50,000+ sf", test: (sf: number) => sf >= 50000 },
 ]
+
+const STAR_OPTIONS = [{ value: "starred", label: "Starred only" }]
 
 const DEAL_OPTIONS = [
   { value: "active", label: "Has active deals" },
@@ -78,10 +88,17 @@ const TenantCommentsContext = React.createContext<{
 
 const TenantClickContext = React.createContext<((tenant: string) => void) | undefined>(undefined)
 
+const TenantStarContext = React.createContext<{ starred: string[]; toggle: (tenant: string) => void }>({ starred: [], toggle: () => undefined })
+
 function TenantNameCell({ tenant }: { tenant: string }) {
   const onClick = React.useContext(TenantClickContext)
+  const { starred, toggle } = React.useContext(TenantStarContext)
+  const isStarred = starred.includes(tenant)
   return (
     <div className="flex items-center gap-2">
+      <Button variant="ghost" size="icon-sm" aria-label={isStarred ? `Unstar ${tenant}` : `Star ${tenant}`} aria-pressed={isStarred} onClick={() => toggle(tenant)}>
+        <Star className={cn("h-3.5 w-3.5", isStarred ? "fill-warning text-warning" : "text-muted-foreground")} />
+      </Button>
       <TenantAvatar name={tenant} />
       {onClick
         ? <Button variant="link" className="h-auto p-0 text-foreground hover:text-primary" onClick={() => onClick(tenant)}>{tenant}</Button>
@@ -175,8 +192,11 @@ const COLUMNS: ColumnDef<TenantRow>[] = [
 export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { assetContext?: string; allowedAssets?: string[]; onTenantClick?: (tenant: string) => void }) {
   const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>({})
+  const [starred, setStarred] = React.useState<string[]>([])
+  const starValue = React.useMemo(() => ({ starred, toggle: (t: string) => setStarred(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t])) }), [starred])
   const [grouping, setGrouping] = React.useState<TenantGrouping>("parent")
   const [sort, setSort] = React.useState("revenue-desc")
+  const addedTenants = useAddedTenants()
   const [chartPage, setChartPage] = React.useState(1)
   const [slotWidth, setSlotWidth] = React.useState(120)
   const narrowChart = slotWidth < 96
@@ -204,6 +224,8 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
     const renewals = RENEWAL_ORDER.filter(v => scopedLeases.some(l => l.renewalStatus === v))
     const defs: FilterDef[] = [
       { key: "industry", label: "Industry", options: industries.map(v => ({ label: v, value: v })) },
+      { key: "starred", label: "Important", options: STAR_OPTIONS },
+      { key: "tenancy", label: "Tenancy status", options: TENANCY_STATUSES.map(v => ({ label: v, value: v })) },
       { key: "renewalStatus", label: "Renewal status", options: renewals.map(v => ({ label: v, value: v })) },
       { key: "walt", label: "WALT", options: WALT_BUCKETS.map(({ value, label }) => ({ value, label })) },
       { key: "size", label: "Size", options: SIZE_BUCKETS.map(({ value, label }) => ({ value, label })) },
@@ -225,15 +247,22 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
     const renewalTenants = has("renewalStatus")
       ? new Set(assetLeases.filter(l => sel("renewalStatus").includes(l.renewalStatus)).map(l => l.tenant))
       : null
-    return buildTenantRows(assetLeases).filter(r =>
+    const tenancyTenants = has("tenancy")
+      ? new Set(assetLeases.filter(l => sel("tenancy").some(t => TENANCY_LEASE_STATUS[t] === l.leaseStatus)).map(l => l.tenant))
+      : null
+    const none = { assets: [] as string[], inPlaceLeases: 0, sf: 0, annualRevenue: 0, revenuePsfMo: 0, waltYears: 0, subleasesAsSubtenant: 0, activeDeals: 0, lastUpdate: "", latestUpdate: null }
+    const fresh = addedTenants.map(t => ({ tenant: t.name, parent: t.name, industry: t.industry, ...none }))
+    return [...fresh, ...buildTenantRows(assetLeases)].filter(r =>
       (!renewalTenants || renewalTenants.has(r.tenant)) &&
+      (!tenancyTenants || tenancyTenants.has(r.tenant)) &&
+      (!has("starred") || starred.includes(r.tenant)) &&
       (!has("industry") || sel("industry").includes(r.industry)) &&
       (!has("walt") || sel("walt").includes(bucketOf(WALT_BUCKETS, r.waltYears))) &&
       (!has("size") || sel("size").includes(bucketOf(SIZE_BUCKETS, r.sf))) &&
       (!has("deals") || sel("deals").includes(r.activeDeals > 0 ? "active" : "none")) &&
       matchesSearch(r, search)
     )
-  }, [assetLeases, activeFilters, search])
+  }, [assetLeases, activeFilters, search, addedTenants, starred])
 
   const totalSf = rows.reduce((a, r) => a + r.sf, 0)
   const totalRevenue = rows.reduce((a, r) => a + r.annualRevenue, 0)
@@ -244,6 +273,17 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
     const [metric, dir] = sort.split("-") as ["revenue" | "sf", "asc" | "desc"]
     return groupTenantRows(rows, grouping).sort((a, b) => dir === "asc" ? a[metric] - b[metric] : b[metric] - a[metric])
   }, [rows, grouping, sort])
+
+  function exportCompanies() {
+    downloadCsv("tenants.csv",
+      ["Tenant id", "Tenant", "Industry", "In-place leases", "Size (sf)", "Revenue ($/sf/mo)", "WALT (years)", "Subleases as subtenant", "Active deals", "Last update"],
+      rows.map(r => [r.tenant.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), r.tenant, r.industry, r.inPlaceLeases, r.sf, r.revenuePsfMo.toFixed(2), r.waltYears.toFixed(1), r.subleasesAsSubtenant, r.activeDeals, r.lastUpdate]))
+  }
+
+  function exportUpdates() {
+    downloadCsv("tenant-updates.csv", ["Tenant", "Author", "When", "Update"],
+      rows.filter(r => r.latestUpdate).map(r => [r.tenant, r.latestUpdate!.name, r.latestUpdate!.timestamp, r.latestUpdate!.message]))
+  }
 
   const chartPages = Math.max(1, Math.ceil(groups.length / CHART_PAGE_SIZE))
   const chartStart = (chartPage - 1) * CHART_PAGE_SIZE
@@ -261,7 +301,18 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {chartVisible ? "Hide chart" : "Show chart"}
           </Button>
-          <Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
+              <Download className="h-3.5 w-3.5" />
+              Export
+              <ChevronDown />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportCompanies}><FileSpreadsheet className="h-3.5 w-3.5" />Companies</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportUpdates}><FileSpreadsheet className="h-3.5 w-3.5" />Company updates</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={() => setAddTenantOpen(true)}>
             <Plus className="h-3.5 w-3.5" />
             Add tenant
           </Button>
@@ -408,14 +459,18 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
       </CollapsibleContent>
       </Collapsible>
 
+      <DataSourceLabel source="VTS entry" updated={latestUpdate(rows.map(r => r.lastUpdate))} />
+
       <div className={cn(cardBase, "min-w-0")}>
         <h2 className="text-xl font-semibold text-foreground mb-4">All tenants</h2>
         <TenantClickContext.Provider value={onTenantClick}>
+        <TenantStarContext.Provider value={starValue}>
         <TenantCommentsContext.Provider value={commentsValue}>
         <DataTable
           data={{ columns: COLUMNS, rows, initialSorting: [{ id: "revenuePsfMo", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No tenants match these filters.", features: { globalFilter: false, columnFilters: false, columnPinning: true } }}
         />
         </TenantCommentsContext.Provider>
+        </TenantStarContext.Provider>
         </TenantClickContext.Provider>
       </div>
     </div>

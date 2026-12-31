@@ -1,5 +1,6 @@
 import * as React from "react"
 import { AiActionButton } from "@/components/ai-action-button"
+import { AiAddDialog, useFileQueue } from "@/components/ai-add-dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { toast } from "sonner"
@@ -8,6 +9,7 @@ import { cn, cardBase } from "@/lib/utils"
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { DocUploadDialog } from "@/components/doc-upload-dialog"
+import { useCoordinationProject, setCoordinationProject } from "@/lib/coordination-projects"
 import { TenantCoordinationTab, StartTenantCoordinationDialog, type CoordinationProject } from "@/components/tenant-coordination"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
@@ -43,6 +45,16 @@ import { LEASES } from "@/components/leases-page"
 import { TENANT_LOGO } from "@/components/tenant-avatar"
 import { TENANT_DOMAIN } from "@/lib/tenant-data"
 import { KpiBar } from "@/components/kpi-bar"
+import { RecordFormDialog } from "@/components/record-form-dialog"
+import { RestrictionsCard } from "@/components/restrictions-card"
+import { CounterLoiDialog } from "@/components/counter-loi-dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { useProposalFlags, setMostLikely, setValidUntil, validityState } from "@/lib/proposal-flags"
+import { setDealFirm, useDealFirms } from "@/lib/deal-firms"
+import { EMAIL_FIELD_LABEL, useDealEmailUpdates } from "@/lib/deal-email-updates"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { downloadCsv } from "@/lib/export-csv"
 import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
 import { EncumbranceClearing } from "@/components/encumbrance-clearing"
 import {
@@ -365,6 +377,14 @@ export function FieldRow({ icon: Icon, label, children }: { icon?: React.Element
 
 
 function OverviewTab({ deal, stageIdx }: { deal: Deal; stageIdx: number }) {
+  const firmOverrides = useDealFirms()
+  const emailUpdates = useDealEmailUpdates().filter(u => u.dealId === deal.id)
+  const tenantLeases = LEASES.filter(l => l.tenant === deal.tenant && l.leaseStatus === "In Place")
+  const current = [...tenantLeases].sort((a, b) => b.sf - a.sf)[0]
+  const tenantSf = tenantLeases.reduce((t, l) => t + l.sf, 0)
+  const tenantRent = tenantLeases.reduce((t, l) => t + l.annualRent, 0)
+  const walt = tenantSf > 0 ? tenantLeases.reduce((t, l) => t + l.remaining * l.sf, 0) / tenantSf / 12 : 0
+  const otherDeals = DEALS.filter(d => d.tenant === deal.tenant && d.id !== deal.id && d.status !== "executed" && d.stage !== "Executed").length
   return (
     <div>
         <FieldRow icon={User}      label="Tenant">{deal.tenant}</FieldRow>
@@ -373,7 +393,9 @@ function OverviewTab({ deal, stageIdx }: { deal: Deal; stageIdx: number }) {
         <FieldRow icon={Ruler}     label="Size">{deal.sf.toLocaleString()} sf</FieldRow>
         <FieldRow icon={Tag}       label="Type">{deal.dealType}</FieldRow>
         {deal.contact && <FieldRow icon={User}      label="Contact">{deal.contact}</FieldRow>}
-        <FieldRow icon={Briefcase}  label="Broker">CBRE</FieldRow>
+        <FieldRow icon={Briefcase}  label="Broker firm">
+          <Input aria-label="Broker firm" className="h-7 w-48" placeholder="Add a firm" value={firmOverrides[deal.id] ?? deal.contact?.split("·")[1]?.trim() ?? ""} onChange={e => setDealFirm(deal.id, e.target.value)} />
+        </FieldRow>
         <FieldRow icon={Layers}     label="Industry">Technology</FieldRow>
         <FieldRow icon={Globe}      label="City / submarket">Midtown Manhattan</FieldRow>
         {deal.term && <FieldRow icon={Calendar} label="Term">{deal.term} months ({(deal.term / 12).toFixed(0)} yrs)</FieldRow>}
@@ -388,11 +410,28 @@ function OverviewTab({ deal, stageIdx }: { deal: Deal; stageIdx: number }) {
         <FieldRow icon={Target}     label="Target occupancy">Q1 2027</FieldRow>
         <FieldRow icon={Star}       label="Special">Dedicated server room · Open plan · 4:1,000 parking</FieldRow>
 
+        {emailUpdates.length > 0 && (<>
+          <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Updated from forwarded emails</p></div>
+          {emailUpdates.map(u => (
+            <FieldRow key={u.id} icon={Mail} label={new Date(u.appliedAt).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" })}>
+              {u.subject || "Email"}: {u.changes.map(c => `${EMAIL_FIELD_LABEL[c.field]} ${c.from} to ${c.to}`).join(", ")}
+            </FieldRow>
+          ))}
+        </>)}
+
+        <RestrictionsCard asset={deal.asset} suite={deal.space?.replace(/^Suite\s+/i, "")} />
+
+        <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Tenant snapshot</p></div>
+        <FieldRow icon={Building2}  label="Leases in place">{tenantLeases.length > 0 ? `${tenantLeases.length} ${tenantLeases.length === 1 ? "lease" : "leases"} · ${tenantSf.toLocaleString()} sf` : "None with us"}</FieldRow>
+        <FieldRow icon={DollarSign} label="Annual rent">{tenantRent > 0 ? `$${Math.round(tenantRent).toLocaleString()}` : "–"}</FieldRow>
+        <FieldRow icon={Calendar}   label="WALT">{tenantLeases.length > 0 ? `${walt.toFixed(1)} yrs` : "–"}</FieldRow>
+        <FieldRow icon={Tag}        label="Other open deals">{otherDeals}</FieldRow>
+
         <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Current lease</p></div>
-        <FieldRow icon={Home}       label="Current address" />
-        <FieldRow icon={Ruler}      label="Current size" />
-        <FieldRow icon={DollarSign} label="Current rent" />
-        <FieldRow icon={Calendar}   label="Current LXD" />
+        <FieldRow icon={Home}       label="Current address">{current ? `${current.asset}, ${current.floor}, Suite ${current.suite}` : "–"}</FieldRow>
+        <FieldRow icon={Ruler}      label="Current size">{current ? `${current.sf.toLocaleString()} sf` : "–"}</FieldRow>
+        <FieldRow icon={DollarSign} label="Current rent">{current ? `$${current.baseRent.toFixed(2)} PSF/yr` : "–"}</FieldRow>
+        <FieldRow icon={Calendar}   label="Current LXD">{current ? current.lxd : "–"}</FieldRow>
 
         {stageIdx >= 1 && (<>
           <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Tour</p></div>
@@ -444,6 +483,8 @@ type ProposalRound = {
   escalation: string
   options: string
 }
+
+const rounds0 = (deal: Deal, rounds?: ProposalRound[]) => rounds ?? buildProposals(deal)
 
 function buildProposals(deal: Deal): ProposalRound[] {
   // Renewal: show prior lease + negotiation rounds
@@ -558,12 +599,34 @@ type CardCompare = {
   varMode: VarianceMode
   checked?: boolean
   onCheck?: (checked: boolean) => void
+  mostLikely?: boolean
+  onMostLikely?: () => void
+  current?: boolean
+  validUntil?: string
+  onValidUntil?: (date: string) => void
   drag?: { onDragStart: () => void; onDragOver: () => void; onDrop: () => void; onDragEnd: () => void; dragging: boolean; over: boolean }
 }
 
 function VarianceText({ v, className }: { v: Variance | null; className?: string }) {
   if (!v) return null
   return <span className={cn("tabular-nums", FAVOR_CLS[v.favor], className)}>{v.text}</span>
+}
+
+function ProposalMarkers({ dealId, rounds }: { dealId: string; rounds: ProposalRound[] }) {
+  const flags = useProposalFlags(dealId)
+  const current = [...rounds].reverse().find(r => r.party === "landlord" || r.party === "tenant" || r.party === "agreed")
+  const dated = Object.entries(flags.validUntil).filter(([label]) => rounds.some(r => r.label === label))
+  if (!current && !flags.mostLikely) return null
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      {current && <span className="inline-flex items-center gap-1.5"><Badge variant="info">Current</Badge>{current.label}</span>}
+      {flags.mostLikely && <span className="inline-flex items-center gap-1.5"><Badge variant="success">Most likely</Badge>{flags.mostLikely}</span>}
+      {dated.map(([label, date]) => {
+        const st = validityState(date)
+        return <span key={label} className="inline-flex items-center gap-1.5">{st !== "ok" && <Badge variant={st === "expired" ? "destructive" : "warning"}>{st === "expired" ? "Expired" : "Expires soon"}</Badge>}{label} valid until {fmtDate(date)}</span>
+      })}
+    </div>
+  )
 }
 
 function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { round: ProposalRound; sf: number; measure: ProposalMeasure; compare?: CardCompare; onCashflow?: () => void; onDetails?: () => void }) {
@@ -600,6 +663,10 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
             <Badge variant={cfg.tone} className="uppercase tracking-wide">
               {cfg.pillText}
             </Badge>
+            {compare?.current && <Badge variant="info">Current</Badge>}
+            {compare?.mostLikely && <Badge variant="success">Most likely</Badge>}
+            {compare?.validUntil && validityState(compare.validUntil) === "expired" && <Badge variant="destructive">Expired</Badge>}
+            {compare?.validUntil && validityState(compare.validUntil) === "soon" && <Badge variant="warning">Expires soon</Badge>}
           </span>
           <span className="text-xs text-muted-foreground">{fmtDate(round.date)}</span>
         </div>
@@ -629,6 +696,21 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
         <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={onDetails}>Details</Button>
         <div className="w-px h-4 bg-border/60" />
         <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={onCashflow}>Cash flow</Button>
+        {compare?.onMostLikely && (<>
+          <div className="w-px h-4 bg-border/60" />
+          <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={compare.onMostLikely}>{compare.mostLikely ? "Unmark" : "Most likely"}</Button>
+        </>)}
+        {compare?.onValidUntil && (<>
+          <div className="w-px h-4 bg-border/60" />
+          <Popover>
+            <PopoverTrigger render={<Button variant="link" size="sm" className="flex-1 h-auto text-primary" />}>{compare.validUntil ? "Valid until " + fmtDate(compare.validUntil) : "Valid until"}</PopoverTrigger>
+            <PopoverContent className="w-56 space-y-2" align="end">
+              <Label htmlFor={`valid-${round.label}`}>Valid until</Label>
+              <Input id={`valid-${round.label}`} type="date" value={compare.validUntil ?? ""} onChange={e => compare.onValidUntil?.(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Shows up in My actions a week before it ends.</p>
+            </PopoverContent>
+          </Popover>
+        </>)}
       </div>
 
       {/* Financial statement */}
@@ -734,7 +816,7 @@ const REF_GROUPS = Array.from(new Set(REFERENCE_POOL.map(r => r.group)))
 type CompareCard = { key: string; kind: "budget" | "reference" | "deal" | "proposal"; round: ProposalRound }
 
 const COMPARE_STORE = "proposals:compare"
-const BASELINE_PERSISTABLE = new Set(["budget", "previous", ...REFERENCE_POOL.map(r => r.id)])
+const BASELINE_PERSISTABLE = new Set(["budget", "previous", "underwriting", ...REFERENCE_POOL.map(r => r.id)])
 
 function loadCompareDefaults(): { baseline: string; locked: boolean } {
   try {
@@ -772,10 +854,25 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
   const [refOpen, setRefOpen] = React.useState(false)
   const [baseline, setBaseline] = React.useState(() => loadCompareDefaults().baseline)
   const [locked, setLocked] = React.useState(() => loadCompareDefaults().locked)
-  const [metric, setMetric] = React.useState<CompareMetric>("ner")
+  const [metric, setMetricState] = React.useState<CompareMetric>(() => { try { const m = localStorage.getItem("vts-compare-metric"); return m && m in METRIC_LABELS ? (m as CompareMetric) : "ner" } catch { return "ner" } })
+  const setMetric = (m: CompareMetric) => { setMetricState(m); try { localStorage.setItem("vts-compare-metric", m) } catch { /* ignore */ } }
   const [showVariance, setShowVariance] = React.useState(false)
   const [varMode, setVarMode] = React.useState<VarianceMode>("pct")
   const [picked, setPicked] = React.useState<Set<string>>(new Set())
+  const uwKey = `vts-underwriting-${deal.id}`
+  const [underwriting, setUnderwriting] = React.useState<ProposalRound | null>(() => { try { const v = localStorage.getItem(uwKey); return v ? JSON.parse(v) : null } catch { return null } })
+  const [uwOpen, setUwOpen] = React.useState(false)
+  const [counterOpen, setCounterOpen] = React.useState(false)
+  const saveUnderwriting = (v: Record<string, string>) => {
+    const r: ProposalRound = { label: "Underwriting", party: "prior", date: "Underwriting", rent: Number(v.rent), ti: Number(v.ti || 0), freeRent: Number(v.freeRent || 0), term: Number(v.term), escalation: v.escalation || "None", options: "None" }
+    setUnderwriting(r); setSelectedRefs(prev => new Set(prev).add("underwriting"))
+    try { localStorage.setItem(uwKey, JSON.stringify(r)) } catch { /* ignore */ }
+    setUwOpen(false)
+  }
+  const flags = useProposalFlags(deal.id)
+  const mostLikely = flags.mostLikely
+  const toggleMostLikely = (label: string) => setMostLikely(deal.id, label)
+  const currentLabel = [...rounds0(deal, roundsProp)].reverse().find(r => r.party === "landlord" || r.party === "tenant" || r.party === "agreed")?.label ?? ""
 
   React.useEffect(() => {
     if (!BASELINE_PERSISTABLE.has(baseline)) return
@@ -814,6 +911,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
   const shownProposals = sortOrder === "asc" ? proposalCards : [...proposalCards].reverse()
   const refCards: CompareCard[] = [
     ...REFERENCE_POOL.filter(r => selectedRefs.has(r.id) || r.id === baseline).map(r => ({ key: r.id, kind: "reference" as const, round: r.round })),
+    ...(underwriting && (selectedRefs.has("underwriting") || baseline === "underwriting") ? [{ key: "underwriting", kind: "reference" as const, round: underwriting }] : []),
     ...pulled.filter(d => selectedRefs.has(d.key) || d.key === baseline),
   ]
   const basePool: CompareCard[] = [...refCards, { key: "budget", kind: "budget", round: budget }, ...shownProposals]
@@ -874,10 +972,41 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
     })
   }
 
+  // A set layout for leasing committee: one row per proposal with the same terms and totals every time.
+  function exportCommittee(kind: "html" | "csv") {
+    const cards = visible
+    const rowsOut = cards.map(c => {
+      const a = roundAmounts(c.round, deal.sf)
+      const base = baseFor(c)
+      return [
+        c.round.label + (c === baselineCard ? " (baseline)" : ""),
+        c.round.rent.toFixed(2),
+        metricValue(c.round, deal.sf, "psf-yr", "ner").toFixed(2),
+        metricValue(c.round, deal.sf, "psf-yr", "avg").toFixed(2),
+        metricValue(c.round, deal.sf, "psf-yr", "gaap").toFixed(2),
+        String(c.round.term),
+        String(c.round.freeRent),
+        c.round.ti.toFixed(2),
+        Math.round(-a.ti).toString(),
+        Math.round(-a.commission).toString(),
+        Math.round(metricValue(c.round, deal.sf, "total", "npv")).toString(),
+        base ? (metricValue(c.round, deal.sf, "psf-yr", "ner") - metricValue(base.round, deal.sf, "psf-yr", "ner")).toFixed(2) : "",
+      ]
+    })
+    const header = ["Proposal", "Base rent $/sf/yr", "NER $/sf/yr", "Average rent $/sf/yr", "GAAP rent $/sf/yr", "Term months", "Free rent months", "TI $/sf", "Total TI $", "Total commissions $", "NPV $", "NER vs baseline $/sf"]
+    const name = `committee-${deal.tenant.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
+    if (kind === "csv") { downloadCsv(`${name}.csv`, header, rowsOut); return }
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(deal.tenant)} leasing committee summary</title><style>body{font-family:system-ui,sans-serif;margin:32px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#f4f4f5}@media print{body{margin:12px}}</style></head><body><h1>${esc(deal.tenant)}, leasing committee summary</h1><p>${esc(deal.asset)}${deal.space ? ", " + esc(deal.space) : ""}, ${deal.sf.toLocaleString()} sf. Baseline: ${esc(baselineCard?.round.label ?? "none")}.</p><table><thead><tr>${header.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rowsOut.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }))
+    window.open(url, "_blank")
+  }
+
   // Everything the baseline can be, in groups. Flat list feeds the closed select its label.
   const baselineGroups: { label: string; items: { value: string; label: string }[] }[] = [
     { label: "Budget", items: [{ value: "budget", label: "FY 2026 budget" }, ...REFERENCE_POOL.filter(r => r.group === "Budget").map(r => ({ value: r.id, label: r.label }))] },
     { label: "This deal", items: [{ value: "previous", label: "Previous proposal" }, ...proposalCards.map(c => ({ value: c.key, label: c.round.label }))] },
+    ...(underwriting ? [{ label: "Underwriting", items: [{ value: "underwriting", label: "Underwriting" }] }] : []),
     ...["Prior lease", "Appraisal", "Market comp"].map(g => ({ label: g, items: REFERENCE_POOL.filter(r => r.group === g).map(r => ({ value: r.id, label: r.label })) })),
     { label: "Other deals", items: pulled.map(d => ({ value: d.key, label: `${d.round.label}, ${d.sub}` })) },
   ]
@@ -936,6 +1065,16 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   Clear all
                 </Button>
               )}
+            </div>
+            <div className="mb-2">
+              <p className="text-xxs font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">Underwriting</p>
+              {underwriting && (
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted cursor-pointer text-sm">
+                  <Checkbox checked={selectedRefs.has("underwriting")} onCheckedChange={() => toggleRef("underwriting")} className="size-3.5" />
+                  Underwriting
+                </label>
+              )}
+              <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => setUwOpen(true)}>{underwriting ? "Edit underwriting terms" : "Enter underwriting terms"}</Button>
             </div>
             {REF_GROUPS.map(group => (
               <div key={group} className="mb-2">
@@ -1029,12 +1168,22 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
             className={cn(ICON_BTN_CLS, view === "table" && "bg-primary/10")}>
             <Table2 className="h-3.5 w-3.5" />
           </Button>
+          <Button variant="outline" size="sm" onClick={() => setCounterOpen(true)}>Draft counter</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Export comparison" className={ICON_BTN_CLS} />}>
+              <Download className="h-3.5 w-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => exportCommittee("html")}>Committee summary (opens as a page to print)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportCommittee("csv")}>Excel (CSV)</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Popover>
             <PopoverTrigger render={<Button variant="outline" size="icon" aria-label="Compare settings"
               className={cn(ICON_BTN_CLS, compareCustomized && "bg-primary/10")} />}>
               <Settings className="h-3.5 w-3.5" />
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 gap-0 p-0">
+            <PopoverContent align="end" className="w-[28rem] max-w-[calc(100vw-2rem)] gap-0 p-0">
               <div className="flex flex-col gap-2 px-4 py-3">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-foreground">Compare on</p>
@@ -1101,6 +1250,33 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
         </div>
       </div>
 
+      <CounterLoiDialog
+        open={counterOpen}
+        onOpenChange={setCounterOpen}
+        dealKey={deal.id}
+        tenant={deal.tenant}
+        tenantAsk={[...rounds].reverse().find(r => r.party === "tenant") ?? null}
+        start={{ rent: budget.rent, ti: budget.ti, freeRent: budget.freeRent, term: budget.term, escalation: budget.escalation, options: budget.options }}
+      />
+
+      <RecordFormDialog
+        open={uwOpen}
+        onOpenChange={setUwOpen}
+        title="Underwriting terms"
+        description="The terms this deal was underwritten to. Compare proposals against them like any other baseline."
+        submitLabel="Save underwriting"
+        idPrefix="uw"
+        fields={[
+          { key: "rent", label: "Base rent", section: "Terms", type: "number", required: true, positive: true, suffix: "$/sf/yr" },
+          { key: "term", label: "Term", section: "Terms", type: "number", required: true, positive: true, suffix: "months" },
+          { key: "ti", label: "Tenant improvements", section: "Terms", type: "number", suffix: "$/sf" },
+          { key: "freeRent", label: "Free rent", section: "Terms", type: "number", suffix: "months" },
+          { key: "escalation", label: "Escalation", section: "Terms", type: "text" },
+        ]}
+        initial={{ rent: underwriting ? String(underwriting.rent) : "", term: underwriting ? String(underwriting.term) : String(deal.term ?? 84), ti: underwriting ? String(underwriting.ti) : "", freeRent: underwriting ? String(underwriting.freeRent) : "", escalation: underwriting?.escalation ?? "" }}
+        onSave={saveUnderwriting}
+      />
+
       {view === "cards" && (
         <div className={cn("grid gap-3", showVariance ? "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]")}>
           {visible.map((c, i) => {
@@ -1121,6 +1297,11 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   varMode,
                   checked: picked.has(c.key),
                   onCheck: on => togglePicked(c.key, on),
+                  mostLikely: c.kind === "proposal" && mostLikely === c.round.label,
+                  onMostLikely: c.kind === "proposal" ? () => toggleMostLikely(c.round.label) : undefined,
+                  current: c.kind === "proposal" && c.round.label === currentLabel,
+                  validUntil: c.kind === "proposal" ? flags.validUntil[c.round.label] : undefined,
+                  onValidUntil: c.kind === "proposal" ? (d: string) => setValidUntil(deal.id, c.round.label, d) : undefined,
                   drag: dragProps(c.key),
                 }}
                 onCashflow={() => onCashflow?.(rounds4cash, i)}
@@ -1133,21 +1314,22 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
 
       {view === "table" && (() => {
         const rows = ["Base rent","Abated base rent","Opex recovery","RE tax recovery","Abated recoveries","Gross revenue","Opex","Real estate taxes","Total expenses","Net operating income","Tenant improvements","Commissions","Capital","Net cash flow"]
-        const allLines = visible.map(c => buildLines(c.round, deal.sf, measure))
-        const baseLinesFor = visible.map(c => { const b = baseFor(c); return b ? buildLines(b.round, deal.sf, measure) : null })
+        const cols = baselineCard && visible.includes(baselineCard) ? [baselineCard, ...visible.filter(c => c !== baselineCard)] : visible
+        const allLines = cols.map(c => buildLines(c.round, deal.sf, measure))
+        const baseLinesFor = cols.map(c => { const b = baseFor(c); return b ? buildLines(b.round, deal.sf, measure) : null })
         return (
           <div className="rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <Table>
+              <Table containerProps={{ className: "max-h-[70vh] overflow-auto" }}>
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="w-44 py-4">Line item</TableHead>
-                    {visible.map((c, i) => {
+                    <TableHead className="sticky left-0 top-0 z-30 w-44 bg-muted py-4">Line item</TableHead>
+                    {cols.map((c, i) => {
                       const r = c.round
                       const cfg = PARTY_CONFIG[r.party]
                       const textCls = cfg.tone === "info" ? "text-primary" : cfg.tone === "success" ? "text-success" : "text-muted-foreground"
                       return (
-                        <TableHead key={c.key} className="text-right whitespace-nowrap py-4">
+                        <TableHead key={c.key} className={cn("sticky top-0 z-20 bg-muted text-right whitespace-nowrap py-4", c === baselineCard && "left-44 z-30")}>
                           <div className="font-semibold text-foreground">{r.label}</div>
                           <div className={cn("text-xxs font-medium", textCls)}>{c === baselineCard ? "Baseline" : cfg.pillText}</div>
                           <Button variant="link" size="sm" className="h-auto px-0 pt-1" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
@@ -1158,13 +1340,13 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 </TableHeader>
                 <TableBody>
                   <TableRow className="bg-background">
-                    <TableCell className="font-semibold text-foreground">{METRIC_LABELS[metric]}</TableCell>
-                    {visible.map(c => {
+                    <TableCell className="sticky left-0 z-10 bg-background font-semibold text-foreground">{METRIC_LABELS[metric]}</TableCell>
+                    {cols.map(c => {
                       const b = baseFor(c)
                       const value = metricValue(c.round, deal.sf, measure, metric)
                       const v = b ? variance(value, metricValue(b.round, deal.sf, measure, metric), varMode) : null
                       return (
-                        <TableCell key={c.key} className="text-right tabular-nums whitespace-nowrap font-semibold text-foreground">
+                        <TableCell key={c.key} className={cn("text-right tabular-nums whitespace-nowrap font-semibold text-foreground", c === baselineCard && "sticky left-44 z-10 bg-background")}>
                           {fmtMetric(value, metric)}
                           <div className="text-xxs font-medium"><VarianceText v={v} /></div>
                         </TableCell>
@@ -1176,7 +1358,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                     const isNcf = row === "Net cash flow"
                     return (
                       <TableRow key={ri} className={ri % 2 === 0 ? "bg-muted/20" : "bg-background"}>
-                        <TableCell className={cn(isBold ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                        <TableCell className={cn("sticky left-0 z-10 bg-background", isBold ? "font-semibold text-foreground" : "text-muted-foreground")}>
                           {row.charAt(0).toUpperCase() + row.slice(1)}
                         </TableCell>
                         {allLines.map((lines, ci) => {
@@ -1185,8 +1367,9 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                           const zero = !line || !baseLine || (Math.abs(line.raw) < 1e-9 && Math.abs(baseLine.raw) < 1e-9)
                           const v = showVariance && !zero ? variance(line.raw, baseLine.raw, varMode) : null
                           return (
-                            <TableCell key={visible[ci].key} className={cn(
+                            <TableCell key={cols[ci].key} className={cn(
                               "text-right tabular-nums whitespace-nowrap",
+                              cols[ci] === baselineCard && "sticky left-44 z-10 bg-background",
                               isBold ? "font-semibold text-foreground" : "text-foreground/80",
                               isNcf && "text-success font-bold"
                             )}>
@@ -1612,7 +1795,7 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
 // ─── Activity feed ────────────────────────────────────────────────────────────
 
 
-const DEAL_FEEDS: Record<string, FeedEntry[]> = {
+export const DEAL_FEEDS: Record<string, FeedEntry[]> = {
   "d216": [
     { initials: "RC", name: "Reggie Cole", timestamp: "Today · 10:20 AM", message: "DHL asked for a 3 year term and a rate under $15 per sf. They are also touring two buildings in Kearny.", kind: "comment" },
     { initials: "JE", name: "Jordan Ellis", timestamp: "Dec 2 · 2:10 PM", message: "Renewal proposal sent at $15.50 per sf with 3% bumps for 7 years.", kind: "comment" },
@@ -3090,19 +3273,20 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   const [formState, setFormState] = React.useState<string | undefined>(undefined)
   const formKey = onFormChange ? formProp : formState
   const openForm = (key?: string) => { setFormState(key); onFormChange?.(key) }
-  React.useEffect(() => { if (initialTab === "add-proposal") openForm("proposal") }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (initialTab === "add-proposal") openForm("proposal-ai") }, [])  // eslint-disable-line react-hooks/exhaustive-deps
   const [customRounds, setCustomRounds] = React.useState<ProposalRound[]>([])
   const [roundOverrides, setRoundOverrides] = React.useState<Record<string, ProposalRound>>({})
   const builtRounds = React.useMemo(() => buildProposals(dealProp), [dealProp])
   const allRounds = React.useMemo(() => [...builtRounds.map(r => roundOverrides[r.label] ?? r), ...customRounds], [builtRounds, roundOverrides, customRounds])
-  const proposalForm = React.useMemo<{ round?: ProposalRound; ai: boolean } | null>(() => {
+  const proposalFiles = useFileQueue()
+  const proposalAiOpen = formKey === "proposal-ai"
+  const proposalForm = React.useMemo<{ round?: ProposalRound } | null>(() => {
     if (!formKey) return null
-    if (formKey === "proposal") return { ai: false }
-    if (formKey === "proposal-ai") return { ai: true }
+    if (formKey === "proposal") return {}
     if (formKey.startsWith("proposal-edit:")) {
       const label = decodeURIComponent(formKey.slice("proposal-edit:".length))
       const round = allRounds.find(r => r.label === label)
-      return round ? { round, ai: false } : null
+      return round ? { round } : null
     }
     return null
   }, [formKey, allRounds])
@@ -3114,7 +3298,8 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
     return () => onFullScreenChange?.(false)
   }, [fullScreen, onFullScreenChange])
   // Tenant coordination starts from the deal at any stage and adds its own tab.
-  const [coordination, setCoordination] = React.useState<CoordinationProject | null>(null)
+  const coordination = useCoordinationProject(deal.id)
+  const setCoordination = (p: CoordinationProject | null) => setCoordinationProject(deal.id, p)
   const [startOpen, setStartOpen] = React.useState(false)
   const [stage, setStage]           = React.useState<StageValue>(deal.stage as StageValue)
   const [internalStatus, setInternalStatus] = React.useState<DealStatus>(deal.status as DealStatus)
@@ -3146,8 +3331,10 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         <ProposalFormPage
           deal={deal}
           round={editing}
-          startWithAi={proposalForm.ai}
-          onClose={() => openForm(undefined)}
+          key={proposalFiles.index}
+          initialFile={proposalFiles.current}
+          queueLabel={proposalFiles.label}
+          onClose={() => { proposalFiles.clear(); openForm(undefined) }}
           onSave={res => {
             const next: ProposalRound = { label: res.label, party: res.party as ProposalRound["party"], date: res.date, rent: res.rent, ti: res.ti, freeRent: res.freeRent, term: res.term, escalation: res.escalation, options: res.options }
             if (editing) {
@@ -3157,9 +3344,10 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
               setCustomRounds(prev => [...prev, next])
             }
             log({ kind: "update", message: `${editing ? "Updated" : "Added"} proposal ${next.label} (${next.party}).` })
+            toast.success(editing ? "Proposal updated" : "Proposal added", { description: `${next.label} for ${deal.tenant}.` })
+            if (!editing && proposalFiles.advance()) return
             openForm(undefined)
             setTab("proposals")
-            toast.success(editing ? "Proposal updated" : "Proposal added", { description: `${next.label} for ${deal.tenant}.` })
           }}
         />
       </React.Suspense>
@@ -3282,6 +3470,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
 
       {/* Financial KPI bar */}
       <FinancialBar deal={deal} stageIdx={stageIdx} onShowTasks={() => setRightTab("tasks")} />
+      <ProposalMarkers dealId={deal.id} rounds={allRounds} />
 
       {/* Stage journey */}
       <StageJourneyBar currentStage={stage} onChange={requestStage} openRequired={openRequired} />
@@ -3295,7 +3484,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         <div className="flex-[5] min-w-0 flex flex-col gap-4">
           <div className={cn(cardBase, "flex-1")}>
             <Tabs value={tab} onValueChange={v => setTab(v)} className="w-full">
-              <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
               <TabsList variant="line">
                 {[
                   { value: "info",         label: "Info" },
@@ -3306,7 +3495,13 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                   <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
                 ))}
               </TabsList>
-              <AiActionButton label="Proposal AI" tooltip="Add a proposal with VTS AI" onClick={() => openForm("proposal-ai")} lockReason={proposalLock} />
+              <AiActionButton label="Proposal AI" tooltip="Add proposals with VTS AI" onClick={() => openForm("proposal-ai")} lockReason={proposalLock} />
+              <AiAddDialog
+                open={proposalAiOpen} onOpenChange={o => { if (!o) openForm(undefined) }} plural="proposals" singular="proposal"
+                accept=".pdf,.doc,.docx" typesLabel="PDF or Word documents from the tenant or landlord"
+                onFiles={files => { proposalFiles.start(files); openForm("proposal") }}
+                onManual={() => { proposalFiles.clear(); openForm("proposal") }}
+              />
               </div>
               <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} /></TabsContent>
               <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} /></TabsContent>

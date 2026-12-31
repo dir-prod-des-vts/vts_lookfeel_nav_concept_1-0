@@ -45,6 +45,7 @@ export interface ApprovalRequest {
   documents: ApprovalDocument[]
   tenantFinancials: TenantFinancial[]
   sharedWith: string[]
+  approvalType?: string
 }
 
 export const CURRENT_USER: Person = { id: "jordan", name: "Jordan Lee", title: "Vice president, leasing" }
@@ -58,6 +59,7 @@ const PEOPLE: Person[] = [
 const REQUESTER: Person = { id: "sarah", name: "Sarah Chen", title: "Director of leasing" }
 const WATCHER_POOL = ["Dana Ruiz", "Marcus Webb", "Priya Nair", "Eli Foster"]
 const DEFAULT_APPROVERS = ["casey", "jordan", "alex"]
+export const APPROVAL_TYPES = ["Business terms", "LOI", "Lender", "Lease signature", "Legal"]
 const SECURITY_TYPES = ["Letter of credit", "Cash deposit", "Parent guaranty", "Personal guaranty"]
 const NOW_LABEL = "Jul 16, 2026 at 9:30 AM"
 
@@ -452,6 +454,38 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
   const pendingStep = approval.steps.find(s => s.status === "pending")
   const rejectedStep = approval.steps.find(s => s.status === "rejected")
   const mine = approval.status === "pending" && pendingStep?.approver.id === CURRENT_USER.id
+  const approvalType = approval.approvalType ?? APPROVAL_TYPES[1]
+  const [packetParts, setPacketParts] = React.useState<Record<string, boolean>>({ highlights: true, recommendation: true, rights: true, risk: true, documents: true, chain: true })
+
+  // Drafts the recommendation from the deal's own numbers. A rule based draft, not AI.
+  function draftRecommendation() {
+    const vsBudget = deal.budgetNer > 0 ? ((deal.ner - deal.budgetNer) / deal.budgetNer) * 100 : 0
+    const parts = [
+      `Recommend approving the ${deal.dealType.toLowerCase()} with ${deal.tenant} for ${deal.sf.toLocaleString()} sf at ${deal.asset}${deal.space ? `, ${deal.space}` : ""}.`,
+      deal.ner > 0 ? `Net effective rent is $${deal.ner.toFixed(2)} per sf, ${Math.abs(vsBudget).toFixed(1)}% ${vsBudget >= 0 ? "above" : "below"} the $${deal.budgetNer.toFixed(2)} budget.` : "",
+      deal.term ? `The term is ${deal.term} months.` : "",
+      rights.length > 0 ? `${rights.length} ${rights.length === 1 ? "right or encumbrance applies" : "rights and encumbrances apply"} and ${rights.length === 1 ? "is" : "are"} listed below.` : "No rights or encumbrances affect this space.",
+      approval.tenantFinancials.length > 0 ? `The tenant provides ${approval.tenantFinancials.length} ${approval.tenantFinancials.length === 1 ? "security item" : "security items"}.` : "",
+    ].filter(Boolean)
+    set({ recommendation: parts.join(" ") })
+    toast.success("Draft added from the deal terms. Review before sending.")
+  }
+
+  function downloadPacket() {
+    const lines: string[] = [`# ${approvalType} approval packet`, `${deal.tenant}, ${deal.asset}${deal.space ? `, ${deal.space}` : ""}, ${deal.sf.toLocaleString()} sf`, ""]
+    if (packetParts.highlights) lines.push("## Deal highlights", ...highlights.map(h => `- ${h.label}: ${h.value}`), "")
+    if (packetParts.recommendation) lines.push("## Recommendation", approval.recommendation || "None yet.", "")
+    if (packetParts.rights) lines.push("## Rights and encumbrances", ...(rights.length ? rights.map(r => `- ${r.optionType}, ${r.holder}, ${r.suite}${r.expiry ? `, expires ${r.expiry}` : ""}`) : ["None."]), "")
+    if (packetParts.risk) lines.push("## Tenant risk summary", ...(approval.tenantFinancials.length ? approval.tenantFinancials.map(f => `- ${f.securityType}: $${f.amount.toLocaleString()}`) : ["No tenant financials added."]), "")
+    if (packetParts.documents) lines.push("## Documents", ...(approval.documents.length ? approval.documents.map(d => `- ${d.name}`) : ["None attached."]), "")
+    if (packetParts.chain) lines.push("## Approval chain", ...approval.steps.map(st => `- ${st.approver.name} (${st.approver.title}): ${st.status}`), "")
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url; a.download = `approval-packet-${deal.tenant.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`
+    a.click(); URL.revokeObjectURL(url)
+    toast.success("Approval packet downloaded")
+  }
 
   const description = {
     draft: "Choose approvers and send this deal for approval.",
@@ -522,6 +556,16 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
         </div>
       </div>
 
+      <Section title="Approval type">
+        <div className="flex flex-wrap items-center gap-3">
+          <Select value={approvalType} onValueChange={v => { if (v) set({ approvalType: v as string }) }} disabled={approval.status !== "draft"}>
+            <SelectTrigger className="w-56" aria-label="Approval type"><SelectValue /></SelectTrigger>
+            <SelectContent>{APPROVAL_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+          </Select>
+          <p className="text-sm text-muted-foreground">{approval.status === "draft" ? "Choose what this approval is for." : "The type is fixed once the approval is sent."}</p>
+        </div>
+      </Section>
+
       <Section title="Approval chain"><ApprovalChain approval={approval} /></Section>
 
       <Section title="Deal highlights">
@@ -535,7 +579,7 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
         </dl>
       </Section>
 
-      <Section title="Recommendation" action={<Button variant="ghost" size="xs" className="h-7 px-2.5" onClick={() => setDialog("recommendation")}><Pencil />Edit</Button>}>
+      <Section title="Recommendation" action={<span className="flex items-center gap-2"><Button variant="outline" size="xs" className="h-7 px-2.5" onClick={draftRecommendation}>Draft from deal terms</Button><Button variant="ghost" size="xs" className="h-7 px-2.5" onClick={() => setDialog("recommendation")}><Pencil />Edit</Button></span>}>
         {approval.recommendation
           ? <p className="text-sm leading-relaxed text-foreground">{approval.recommendation}</p>
           : <Button variant="link" className="h-auto justify-start px-0" onClick={() => setDialog("recommendation")}>Add a recommendation for the approvers</Button>}
@@ -594,6 +638,17 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
               </li>
             ))}
           </ul>}
+      </Section>
+
+      <Section title="Approval packet" action={<Button variant="outline" size="xs" className="h-7 px-2.5" onClick={downloadPacket}><FileText />Download packet</Button>}>
+        <p className="mb-2 text-sm text-muted-foreground">Choose what goes in the packet for approvers.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {([["highlights", "Deal highlights"], ["recommendation", "Recommendation"], ["rights", "Rights and encumbrances"], ["risk", "Tenant risk summary"], ["documents", "Document list"], ["chain", "Approval chain"]] as const).map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2 text-sm text-foreground">
+              <Checkbox checked={packetParts[k]} onCheckedChange={c => setPacketParts(prev => ({ ...prev, [k]: Boolean(c) }))} />{label}
+            </label>
+          ))}
+        </div>
       </Section>
 
       <ApproversDialog open={dialog === "send" || dialog === "edit"} mode={dialog === "edit" ? "edit" : "send"} approval={approval} onOpenChange={o => { if (!o) setDialog(null) }} onSave={send} />

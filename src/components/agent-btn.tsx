@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sparkle } from "lucide-react"
+import { agentIsOn, useAiControls } from "@/lib/ai-controls"
 import { useChatPattern, type TransferMessage } from "@/contexts/chat-pattern"
 import { buildAgentAction } from "@/lib/agent-actions"
 import { ChatPopoverContent } from "@/components/chat-popover"
@@ -11,6 +12,8 @@ import { ChatPopoverContent } from "@/components/chat-popover"
 interface AgentBtnProps {
   label?: string
   entity?: string
+  /** Agent to key the admin switch on. When that agent is switched off the button is hidden. */
+  agentId?: string
   onClick?: (e: React.MouseEvent) => void
   /** "icon" = icon-only with tooltip (default). "run" = inline text button. */
   variant?: "icon" | "run"
@@ -126,7 +129,14 @@ function getSuggestions(label: string): string[] {
   ]
 }
 
-export function AgentBtn({ label, entity, onClick, variant = "icon", actionLabel, className }: AgentBtnProps) {
+export function AgentBtn(props: AgentBtnProps) {
+  const ai = useAiControls()
+  if (!ai.enabled || !ai.chat) return null
+  if (props.agentId && !agentIsOn(ai, props.agentId)) return null
+  return <AgentBtnInner {...props} />
+}
+
+function AgentBtnInner({ label, entity, onClick, variant = "icon", actionLabel, className }: AgentBtnProps) {
   const tooltipText = entity ? `Ask VTS about this ${entity}` : "Ask VTS"
   const { pattern, openChat } = useChatPattern()
   const [popoverOpen, setPopoverOpen] = React.useState(false)

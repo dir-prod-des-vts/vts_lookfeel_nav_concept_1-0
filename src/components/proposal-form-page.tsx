@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { toast } from "sonner"
-import { ChevronDown, FileText, Plus, Sparkle, Trash2, Upload, X } from "lucide-react"
+import { ChevronDown, FileText, Plus, Sparkle, Trash2, X } from "lucide-react"
 import { type ColumnDef } from "@tanstack/react-table"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
 import { cn, cardBase } from "@/lib/utils"
@@ -11,7 +11,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -83,8 +82,8 @@ const COMMISSION_STRUCTURES: Opt<CommissionStructure>[] = [
   { value: "%", label: "% of rent" }, { value: "months", label: "Base rent months" }, { value: "total", label: "$" }, { value: "rsf", label: "$/sf" }, { value: "rsf/year", label: "$/sf/yr" },
 ]
 const NET_OR_GROSS: Opt<"gross" | "net">[] = [{ value: "gross", label: "Gross: base rent and recoveries" }, { value: "net", label: "Net: base rent" }]
-const COMMISSION_FREE_RENT: Opt<"amortized" | "free_rent_month" | "excluded">[] = [
-  { value: "amortized", label: "Amortized over term" }, { value: "free_rent_month", label: "Occurs in free rent months" }, { value: "excluded", label: "Excluded from commissions calculation" },
+const COMMISSION_FREE_RENT: Opt<"amortize_over_term" | "occurs_in_month" | "exclude_free_rent">[] = [
+  { value: "amortize_over_term", label: "Amortized over term" }, { value: "occurs_in_month", label: "Occurs in free rent months" }, { value: "exclude_free_rent", label: "Excluded from commissions calculation" },
 ]
 
 interface BaseRentRow { id: number; beginIn: string; rent: string; period: RentPeriod }
@@ -95,7 +94,7 @@ interface OtherIncomeRow { id: number; type: OtherRevenueType; beginIn: string; 
 interface ExpenseRow { id: number; type: string; recoveryMethod: RecoveryMethod; baseYear: string; amount: string; period: "rsf/year" | "rsf/month"; growth: string; expenseStop: string; recoveryAmount: string; description: string }
 interface CostRow { id: number; type: CostType; occurs: string; amount: string; unit: "rsf" | "total"; description: string }
 interface CommissionPeriodRow { id: number; fromYear: string; toYear: string; amount: string }
-interface CommissionRow { id: number; repType: "tenant_rep" | "landlord"; broker: string; date: Date | null; structure: CommissionStructure; amount: string; periods: CommissionPeriodRow[]; payoutMonth: string; netOrGross: "gross" | "net"; freeRent: "amortized" | "free_rent_month" | "excluded"; description: string }
+interface CommissionRow { id: number; repType: "tenant_rep" | "landlord"; broker: string; date: Date | null; structure: CommissionStructure; amount: string; periods: CommissionPeriodRow[]; payoutMonth: string; netOrGross: "gross" | "net"; freeRent: "amortize_over_term" | "occurs_in_month" | "exclude_free_rent"; description: string }
 
 interface FormValues {
   label: string; proposalType: ProposalType; notes: string; renewalOption: string; enteredDate: Date; leaseStructure: LeaseStructure; discountRate: string; executionDate: Date | null
@@ -154,7 +153,10 @@ export interface ProposalFormPageProps {
   /** When set, the form edits this proposal instead of adding a new one. */
   round?: ProposalFormRound
   /** Opens with the Proposal AI welcome step on top, for adding from a document. */
-  startWithAi?: boolean
+  /** A document to read into the form as soon as it opens, from Proposal AI. */
+  initialFile?: File | null
+  /** For example "File 2 of 5" while a bulk upload is reviewed one file at a time. */
+  queueLabel?: string | null
   onClose: () => void
   onSave: (proposal: ProposalFormResult) => void
 }
@@ -191,10 +193,9 @@ function extractedTerms(deal: Deal) {
   return { rent: Math.round((deal.budgetNer || 50) * 1.03 * 100) / 100, ti: 60, freeRent: 4, term: deal.term ?? 60, escalation: "3.0% fixed" }
 }
 
-export function ProposalFormPage({ deal, round, startWithAi = false, onClose, onSave }: ProposalFormPageProps) {
+export function ProposalFormPage({ deal, round, initialFile = null, queueLabel = null, onClose, onSave }: ProposalFormPageProps) {
   const editing = Boolean(round)
   const [tab, setTab] = React.useState("info")
-  const [aiOpen, setAiOpen] = React.useState(startWithAi && !editing)
   const [reading, setReading] = React.useState<string | null>(null)
   // What Proposal AI filled in, by field, with the value it wrote. A field leaves the list the moment its value changes.
   const [aiFilled, setAiFilled] = React.useState<{ file: string; values: Record<string, string> } | null>(null)
@@ -252,11 +253,16 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
         },
       })
       setReading(null)
-      setAiOpen(false)
       setTab("terms")
       toast.success("Proposal AI filled in the terms it found", { description: "Review each field before you save." })
     }, 1400)
   }
+
+  const readStarted = React.useRef(false)
+  React.useEffect(() => {
+    if (initialFile && !editing && !readStarted.current) { readStarted.current = true; readDocument(initialFile) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function save() {
     if (!built || !result) return
@@ -291,6 +297,7 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
         <div className="flex-1 min-w-0">
           <p className="eyebrow text-xs text-muted-foreground">{deal.tenant}</p>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight">{editing ? `Edit ${round!.label}` : "Add proposal"}</h1>
+          {(reading || queueLabel) && <p className="text-sm text-muted-foreground">{reading ? `Reading ${reading}${queueLabel ? `. ${queueLabel}` : ""}` : queueLabel}</p>}
         </div>
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Close and go back" onClick={onClose}><X /></Button>
       </div>
@@ -432,7 +439,7 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
                   </>}
                 </Repeatable>
                 <Repeatable title="Commission" items={v.commissions} onRemove={id => remove("commissions", id)}
-                  onAdd={() => add("commissions", { id: newId(), repType: "tenant_rep", broker: "", date: null, structure: "%", amount: "", periods: [{ id: newId(), fromYear: "1", toYear: "", amount: "" }], payoutMonth: "1", netOrGross: "gross", freeRent: "amortized", description: "" })}>
+                  onAdd={() => add("commissions", { id: newId(), repType: "tenant_rep", broker: "", date: null, structure: "%", amount: "", periods: [{ id: newId(), fromYear: "1", toYear: "", amount: "" }], payoutMonth: "1", netOrGross: "gross", freeRent: "amortize_over_term", description: "" })}>
                   {r => <>
                     <Row label="Type"><Choice label="Commission type" items={COMMISSION_TYPES} value={r.repType} onChange={x => patch("commissions", r.id, { repType: x as "tenant_rep" | "landlord" })} /></Row>
                     <Row label="Broker" htmlFor={`cm-broker-${r.id}`}><Input id={`cm-broker-${r.id}`} value={r.broker} onChange={e => patch("commissions", r.id, { broker: e.target.value })} /></Row>
@@ -503,42 +510,6 @@ export function ProposalFormPage({ deal, round, startWithAi = false, onClose, on
         <Button size="lg" className="shrink-0" onClick={save} disabled={!ready}>Save</Button>
       </div>
 
-      <Dialog open={aiOpen} onOpenChange={o => { if (!o && !reading) onClose() }}>
-        <DialogContent className="sm:max-w-xl" showCloseButton={false}>
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
-                <span className="pointer-events-none absolute inset-[-5px] rounded-full bg-gradient-to-br from-primary/80 via-primary to-primary/70 opacity-40 blur-[8px]" />
-                <Sparkle className="relative z-10 h-4 w-4" />
-              </span>
-              <DialogTitle className="text-2xl font-semibold">Add a proposal with VTS AI</DialogTitle>
-            </div>
-            <DialogDescription>Upload the proposal and VTS AI fills in the terms for you.</DialogDescription>
-          </DialogHeader>
-          <ol className="flex flex-col gap-3">
-            {[
-              { title: "Upload the proposal", sub: "A PDF or Word document from the tenant or landlord." },
-              { title: "Review the terms", sub: "Check each field VTS AI filled in before you save." },
-            ].map((step, i) => (
-              <li key={step.title} className="flex gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
-                <div><p className="text-sm font-medium text-foreground">{step.title}</p><p className="text-sm text-muted-foreground">{step.sub}</p></div>
-              </li>
-            ))}
-          </ol>
-          <label className={cn("flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/30 px-6 py-8 text-center transition-colors hover:bg-muted/50", reading && "pointer-events-none opacity-70")}>
-            <Upload className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-            <span className="text-sm font-medium text-foreground">{reading ? `Reading ${reading}` : "Upload a proposal document"}</span>
-            <span className="text-xs text-muted-foreground">{reading ? "This takes a moment." : "PDF, DOC or DOCX"}</span>
-            <input type="file" accept=".pdf,.doc,.docx" className="sr-only" aria-label="Upload a proposal document" disabled={Boolean(reading)}
-              onChange={e => { const f = e.target.files?.[0]; if (f) readDocument(f); e.target.value = "" }} />
-          </label>
-          <DialogFooter className="sm:justify-between">
-            <Button variant="ghost" disabled={Boolean(reading)} onClick={onClose}>Cancel</Button>
-            <Button variant="outline" disabled={Boolean(reading)} onClick={() => setAiOpen(false)}>Enter manually</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
@@ -618,7 +589,7 @@ function buildBudget(v: FormValues, area: number, term: number, discountRate: nu
         const to = pos(p.toYear) ? Math.round(pos(p.toYear)) : Math.ceil(term / 12)
         const rate = pos(p.amount) / 100
         for (const y of pre.years.filter(r => r.year >= from && r.year <= to)) {
-          const rent = c.freeRent === "excluded" ? y.baseRent - y.freeRent : y.baseRent
+          const rent = c.freeRent === "exclude_free_rent" ? y.baseRent - y.freeRent : y.baseRent
           amount += (rent + (c.netOrGross === "gross" ? y.recoveries : 0)) * rate
         }
       }

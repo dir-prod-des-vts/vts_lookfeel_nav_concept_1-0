@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
+import { AiControlsPanel } from "@/components/ai-controls-panel"
+import { ForwardedEmailDialog } from "@/components/forwarded-email-dialog"
+import { agentIsOn, takeAgentsTabRequest, useAiControls } from "@/lib/ai-controls"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -1366,6 +1369,7 @@ function AgentListItem({
   onSelect: () => void
 }) {
   const Icon = agent.icon
+  const off = !agentIsOn(useAiControls(), agent.id)
   return (
     <button
       onClick={agent.available ? onSelect : undefined}
@@ -1390,7 +1394,8 @@ function AgentListItem({
         <p className="text-xxs text-muted-foreground leading-snug">{agent.tagline}</p>
       </div>
       <div className="shrink-0 flex items-center gap-1">
-        {agent.active && (
+        {off && agent.available && <Badge size="sm" variant="neutral">Off</Badge>}
+        {agent.active && !off && (
           <span className="h-1.5 w-1.5 rounded-full bg-success" />
         )}
         {!agent.available && (
@@ -1870,7 +1875,7 @@ function AgentModal({ agent, onClose }: { agent: AgentDef; onClose: () => void }
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export function AgentsPage({ className, defaultAgentId, defaultView, onViewChange }: { className?: string; defaultAgentId?: string; defaultView?: "list" | "grid"; onViewChange?: (v: "list" | "grid") => void }) {
-  const [tab, setTab] = React.useState("catalog")
+  const [tab, setTab] = React.useState(() => takeAgentsTabRequest() ?? "catalog")
   const [viewMode, setViewMode] = React.useState<"list" | "grid">(defaultView ?? "list")
 
   function setView(v: "list" | "grid") {
@@ -1896,7 +1901,7 @@ export function AgentsPage({ className, defaultAgentId, defaultView, onViewChang
     <div className={cn("flex flex-col gap-4", className)}>
 
       {/* Top bar */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* Mobile back button */}
         {mobileShowDetail && tab === "catalog" && viewMode === "list" && (
           <Button variant="ghost" size="sm" className="md:hidden gap-1.5 -ml-1 shrink-0"
@@ -1909,10 +1914,12 @@ export function AgentsPage({ className, defaultAgentId, defaultView, onViewChang
           <TabsList variant="line">
             <TabsTrigger value="catalog">Agents</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
         </Tabs>
+        <div className="ml-auto shrink-0"><ForwardedEmailDialog /></div>
         {tab === "catalog" && (
-          <div className="flex items-center gap-1 shrink-0 ml-auto">
+          <div className="flex items-center gap-1 shrink-0">
             <Button variant={viewMode === "list" ? "secondary" : "ghost"} size="sm" className="h-7 w-7 p-0" onClick={() => setView("list")}>
               <List className="h-3.5 w-3.5" />
             </Button>
@@ -1924,6 +1931,15 @@ export function AgentsPage({ className, defaultAgentId, defaultView, onViewChang
       </div>
 
       {tab === "activity" && <FullActivityTab />}
+
+      {tab === "settings" && (
+        <div className="overflow-y-auto min-h-0 flex-1">
+          <AiControlsPanel groups={[
+            { title: "LAM agents", agents: AGENTS },
+            { title: "PM agents", agents: PM_AGENTS },
+          ]} />
+        </div>
+      )}
 
       {tab === "catalog" && viewMode === "list" && (
         <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] grid-rows-[1fr] gap-4 flex-1 min-h-0">

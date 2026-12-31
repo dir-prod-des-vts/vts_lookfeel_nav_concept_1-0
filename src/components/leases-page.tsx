@@ -8,10 +8,12 @@ import { FilterMenu, type FilterMenuData, type FilterMenuValue, type FilterMenuR
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { Button } from "@/components/ui/button"
-import { Download, FileSpreadsheet, FilePenLine, FileText, ChevronDown, Info, MoreHorizontal, Plus, Eye, EyeOff } from "lucide-react"
+import { Download, FileSpreadsheet, FilePenLine, FileText, ChevronDown, Info, MoreHorizontal, Plus, Eye, EyeOff, Trash2 } from "lucide-react"
 import { AgentBtn } from "@/components/agent-btn"
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { ADDITIONAL_LEASES } from "@/lib/lease-data-new"
+import { openEditLease, setAddLeaseOpen, useAddedLeases, useLeaseEdits, useRemovedLeases } from "@/lib/add-lease"
+import { DeleteLeaseDialog } from "@/components/delete-lease-dialog"
 import { generateLeases } from "@/lib/portfolio-fill"
 import { BASE_SPACES } from "@/lib/spaces-data"
 import { ASSET_ATTRS, type AssetAttrs } from "@/lib/asset-attrs"
@@ -22,6 +24,9 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
+import { downloadCsv } from "@/lib/export-csv"
+import { DataSourceLabel } from "@/components/data-source-label"
+import { ExecutedLeaseReport } from "@/components/executed-lease-report"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import type { Row } from "@tanstack/react-table"
 
@@ -39,7 +44,7 @@ export interface Lease {
   additionalRentPsf: number // $/sf/yr additional (TMI/CAM)
   grossRentPsf: number      // $/sf/yr base + additional
   marketRentPsf: number     // $/sf/yr market comparable
-  renewalStatus: string     // "Renewal option" | "Negotiating" | "Not renewing" | ""
+  renewalStatus: string     // legacy renewal status: "Renewing" | "Negotiating" | "Not renewing" | "" (unknown)
   salesR12?: number         // trailing 12-mo sales (retail only)
   ocr?: number              // occupancy cost ratio % (retail only)
   lastUpdate: string        // MM/DD/YYYY
@@ -59,37 +64,39 @@ export interface Lease {
   status: "Active" | "Expiring soon" | "Expired" | "Pending"
   type: "Direct" | "Sublease"
   options: string[]
+  leaseStructure?: string   // "Full service" | "Modified gross" | "Triple net"
+  monthToMonth?: boolean
 }
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
 const BASE_LEASES: Lease[] = [
-  { id: "l01", tenant: "Blackstone Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 14", suite: "1400",      sf: 10000,  baseRent: 102.50, annualRent: 1025000,  additionalRentPsf: 28.50, grossRentPsf: 131.00, marketRentPsf: 118.00, renewalStatus: "Renewal option",  lastUpdate: "07/10/2026", lcd: "07/01/2020", lxd: "06/30/2030", executionDate: "05/15/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "07/01/2025", tenantAct: "",                 passingRentYr: 1025000,  passingRentPsf: 102.50, nextRent: 107.60, term: 120, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFO"] },
-  { id: "l02", tenant: "Blackstone Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 13", suite: "1300",      sf: 18000,  baseRent: 102.50, annualRent: 1845000,  additionalRentPsf: 28.50, grossRentPsf: 131.00, marketRentPsf: 118.00, renewalStatus: "Renewal option",  lastUpdate: "07/10/2026", lcd: "07/01/2020", lxd: "06/30/2030", executionDate: "05/15/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "07/01/2025", tenantAct: "",                 passingRentYr: 1845000,  passingRentPsf: 102.50, nextRent: 107.60, term: 120, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Expansion Option", "ROFO"] },
+  { id: "l01", tenant: "Blackstone Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 14", suite: "1400",      sf: 10000,  baseRent: 102.50, annualRent: 1025000,  additionalRentPsf: 28.50, grossRentPsf: 131.00, marketRentPsf: 118.00, renewalStatus: "Renewing",  lastUpdate: "07/10/2026", lcd: "07/01/2020", lxd: "06/30/2030", executionDate: "05/15/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "07/01/2025", tenantAct: "",                 passingRentYr: 1025000,  passingRentPsf: 102.50, nextRent: 107.60, term: 120, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFO"] },
+  { id: "l02", tenant: "Blackstone Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 13", suite: "1300",      sf: 18000,  baseRent: 102.50, annualRent: 1845000,  additionalRentPsf: 28.50, grossRentPsf: 131.00, marketRentPsf: 118.00, renewalStatus: "Renewing",  lastUpdate: "07/10/2026", lcd: "07/01/2020", lxd: "06/30/2030", executionDate: "05/15/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "07/01/2025", tenantAct: "",                 passingRentYr: 1845000,  passingRentPsf: 102.50, nextRent: 107.60, term: 120, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Expansion Option", "ROFO"] },
   { id: "l03", tenant: "Vantage Point Capital LP",  asset: "VTS Tower Headquarters", floor: "Floor 12", suite: "1200",      sf: 18000,  baseRent: 98.35,  annualRent: 1770300,  additionalRentPsf: 26.40, grossRentPsf: 124.75, marketRentPsf: 112.00, renewalStatus: "Negotiating",     lastUpdate: "06/28/2026", lcd: "01/01/2023", lxd: "12/31/2029", executionDate: "11/18/2022", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2026", tenantAct: "",                 passingRentYr: 1770300,  passingRentPsf: 98.35,  nextRent: 103.27, term: 84,  remaining: 40, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
   { id: "l04", tenant: "Amazon.com Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 11", suite: "1100",      sf: 18000,  baseRent: 89.12,  annualRent: 1604160,  additionalRentPsf: 24.80, grossRentPsf: 113.92, marketRentPsf: 108.00, renewalStatus: "Not renewing",    lastUpdate: "07/01/2026", lcd: "10/01/2022", lxd: "09/30/2029", executionDate: "08/20/2022", terminationDate: "",           terminationType: "",              rentReviewDate: "10/01/2025", tenantAct: "",                 passingRentYr: 1604160,  passingRentPsf: 89.12,  nextRent: 93.58,  term: 84,  remaining: 37, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Expansion Option"] },
   { id: "l05", tenant: "Amazon.com Inc.",           asset: "VTS Tower Headquarters", floor: "Floor 10", suite: "1000",      sf: 18000,  baseRent: 89.12,  annualRent: 1604160,  additionalRentPsf: 24.80, grossRentPsf: 113.92, marketRentPsf: 108.00, renewalStatus: "Not renewing",    lastUpdate: "07/01/2026", lcd: "10/01/2020", lxd: "09/30/2030", executionDate: "08/20/2020", terminationDate: "",           terminationType: "",              rentReviewDate: "10/01/2025", tenantAct: "",                 passingRentYr: 1604160,  passingRentPsf: 89.12,  nextRent: 93.58,  term: 120, remaining: 49, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: [] },
-  { id: "l06", tenant: "Sullivan & Cromwell LLP",   asset: "VTS Tower Headquarters", floor: "Floor 8",  suite: "0800",      sf: 20000,  baseRent: 93.14,  annualRent: 1862800,  additionalRentPsf: 27.10, grossRentPsf: 120.24, marketRentPsf: 110.00, renewalStatus: "Renewal option",  lastUpdate: "05/20/2026", lcd: "05/01/2019", lxd: "04/30/2029", executionDate: "03/12/2019", terminationDate: "04/30/2027", terminationType: "Tenant only",   rentReviewDate: "05/01/2024", tenantAct: "",                 passingRentYr: 1862800,  passingRentPsf: 93.14,  nextRent: 97.80,  term: 120, remaining: 32, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Termination Option"] },
-  { id: "l07", tenant: "Sullivan & Cromwell LLP",   asset: "VTS Tower Headquarters", floor: "Floor 7",  suite: "0700",      sf: 20000,  baseRent: 93.14,  annualRent: 1862800,  additionalRentPsf: 27.10, grossRentPsf: 120.24, marketRentPsf: 110.00, renewalStatus: "Renewal option",  lastUpdate: "05/20/2026", lcd: "05/01/2019", lxd: "04/30/2029", executionDate: "03/12/2019", terminationDate: "",           terminationType: "",              rentReviewDate: "05/01/2024", tenantAct: "",                 passingRentYr: 1862800,  passingRentPsf: 93.14,  nextRent: 97.80,  term: 120, remaining: 32, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFR"] },
+  { id: "l06", tenant: "Sullivan & Cromwell LLP",   asset: "VTS Tower Headquarters", floor: "Floor 8",  suite: "0800",      sf: 20000,  baseRent: 93.14,  annualRent: 1862800,  additionalRentPsf: 27.10, grossRentPsf: 120.24, marketRentPsf: 110.00, renewalStatus: "Renewing",  lastUpdate: "05/20/2026", lcd: "05/01/2019", lxd: "04/30/2029", executionDate: "03/12/2019", terminationDate: "04/30/2027", terminationType: "Tenant only",   rentReviewDate: "05/01/2024", tenantAct: "",                 passingRentYr: 1862800,  passingRentPsf: 93.14,  nextRent: 97.80,  term: 120, remaining: 32, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Termination Option"] },
+  { id: "l07", tenant: "Sullivan & Cromwell LLP",   asset: "VTS Tower Headquarters", floor: "Floor 7",  suite: "0700",      sf: 20000,  baseRent: 93.14,  annualRent: 1862800,  additionalRentPsf: 27.10, grossRentPsf: 120.24, marketRentPsf: 110.00, renewalStatus: "Renewing",  lastUpdate: "05/20/2026", lcd: "05/01/2019", lxd: "04/30/2029", executionDate: "03/12/2019", terminationDate: "",           terminationType: "",              rentReviewDate: "05/01/2024", tenantAct: "",                 passingRentYr: 1862800,  passingRentPsf: 93.14,  nextRent: 97.80,  term: 120, remaining: 32, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFR"] },
   { id: "l08", tenant: "Pacific Wealth Management", asset: "VTS Tower Headquarters", floor: "Floor 5",  suite: "0500",      sf: 20000,  baseRent: 89.60,  annualRent: 1792000,  additionalRentPsf: 25.50, grossRentPsf: 115.10, marketRentPsf: 106.00, renewalStatus: "Negotiating",     lastUpdate: "06/15/2026", lcd: "12/01/2021", lxd: "11/30/2028", executionDate: "10/08/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "12/01/2024", tenantAct: "",                 passingRentYr: 1792000,  passingRentPsf: 89.60,  nextRent: 94.08,  term: 84,  remaining: 27, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFO"] },
-  { id: "l09", tenant: "Arthur & Brennan LLP",      asset: "VTS Tower Headquarters", floor: "Floor 4",  suite: "0400",      sf: 20000,  baseRent: 87.00,  annualRent: 1740000,  additionalRentPsf: 24.00, grossRentPsf: 111.00, marketRentPsf: 104.00, renewalStatus: "Renewal option",  lastUpdate: "04/30/2026", lcd: "01/01/2020", lxd: "12/31/2029", executionDate: "11/22/2019", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2025", tenantAct: "",                 passingRentYr: 1740000,  passingRentPsf: 87.00,  nextRent: 91.35,  term: 120, remaining: 40, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFO"] },
+  { id: "l09", tenant: "Arthur & Brennan LLP",      asset: "VTS Tower Headquarters", floor: "Floor 4",  suite: "0400",      sf: 20000,  baseRent: 87.00,  annualRent: 1740000,  additionalRentPsf: 24.00, grossRentPsf: 111.00, marketRentPsf: 104.00, renewalStatus: "Renewing",  lastUpdate: "04/30/2026", lcd: "01/01/2020", lxd: "12/31/2029", executionDate: "11/22/2019", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2025", tenantAct: "",                 passingRentYr: 1740000,  passingRentPsf: 87.00,  nextRent: 91.35,  term: 120, remaining: 40, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "ROFO"] },
   { id: "l10", tenant: "Meridian Health Partners",  asset: "VTS Tower Headquarters", floor: "Floor 3",  suite: "0300",      sf: 12000,  baseRent: 85.50,  annualRent: 1026000,  additionalRentPsf: 23.20, grossRentPsf: 108.70, marketRentPsf: 102.00, renewalStatus: "Negotiating",     lastUpdate: "07/05/2026", lcd: "04/01/2018", lxd: "03/31/2028", executionDate: "02/14/2018", terminationDate: "",           terminationType: "",              rentReviewDate: "04/01/2023", tenantAct: "",                 passingRentYr: 1026000,  passingRentPsf: 85.50,  nextRent: 89.78,  term: 120, remaining: 19, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option", "Expansion Option"] },
   { id: "l11", tenant: "The Carlyle Group Inc.",    asset: "VTS Tower Headquarters", floor: "Floor 2",  suite: "0200",      sf: 20000,  baseRent: 91.00,  annualRent: 1820000,  additionalRentPsf: 26.00, grossRentPsf: 117.00, marketRentPsf: 108.00, renewalStatus: "Not renewing",    lastUpdate: "06/01/2026", lcd: "07/01/2018", lxd: "06/30/2028", executionDate: "05/10/2018", terminationDate: "06/30/2026", terminationType: "Mutual",        rentReviewDate: "07/01/2023", tenantAct: "",                 passingRentYr: 1820000,  passingRentPsf: 91.00,  nextRent: 0,      term: 120, remaining: 22, leaseStatus: "Subleased",  status: "Active",        type: "Sublease", options: ["Renewal Option", "Termination Option", "ROFR"] },
-  { id: "l12", tenant: "CVS Health Corporation",    asset: "VTS Tower Headquarters", floor: "Floor 1",  suite: "0100",      sf: 5000,   baseRent: 72.00,  annualRent: 360000,   additionalRentPsf: 18.00, grossRentPsf: 90.00,  marketRentPsf: 85.00,  renewalStatus: "Renewal option",  salesR12: 2800000, ocr: 12.9, lastUpdate: "07/08/2026", lcd: "01/01/2018", lxd: "12/31/2027", executionDate: "11/15/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2023", tenantAct: "Retail Leases Act", passingRentYr: 360000,   passingRentPsf: 72.00,  nextRent: 75.60,  term: 120, remaining: 16, leaseStatus: "In Place",   status: "Expiring soon", type: "Direct",   options: ["Renewal Option"] },
+  { id: "l12", tenant: "CVS Health Corporation",    asset: "VTS Tower Headquarters", floor: "Floor 1",  suite: "0100",      sf: 5000,   baseRent: 72.00,  annualRent: 360000,   additionalRentPsf: 18.00, grossRentPsf: 90.00,  marketRentPsf: 85.00,  renewalStatus: "Renewing",  salesR12: 2800000, ocr: 12.9, lastUpdate: "07/08/2026", lcd: "01/01/2018", lxd: "12/31/2027", executionDate: "11/15/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2023", tenantAct: "Retail Leases Act", passingRentYr: 360000,   passingRentPsf: 72.00,  nextRent: 75.60,  term: 120, remaining: 16, leaseStatus: "In Place",   status: "Expiring soon", type: "Direct",   options: ["Renewal Option"] },
   { id: "l13", tenant: "Pfizer",                    asset: "VTS Tower Headquarters", floor: "Floor 12", suite: "1200",      sf: 117000, baseRent: 78.00,  annualRent: 9126000,  additionalRentPsf: 22.00, grossRentPsf: 100.00, marketRentPsf: 112.00, renewalStatus: "Negotiating",     lastUpdate: "07/12/2026", lcd: "09/15/2016", lxd: "09/15/2026", executionDate: "07/20/2016", terminationDate: "",           terminationType: "",              rentReviewDate: "",           tenantAct: "",                 passingRentYr: 9126000,  passingRentPsf: 78.00,  nextRent: 0,      term: 120, remaining: 1,  leaseStatus: "In Place",   status: "Expiring soon", type: "Direct",   options: ["Renewal Option"] },
   { id: "l14", tenant: "Morgan Stanley",            asset: "VTS Tower Headquarters", floor: "Floors 8-11", suite: "0800-1100", sf: 116000, baseRent: 95.00, annualRent: 11020000, additionalRentPsf: 27.50, grossRentPsf: 122.50, marketRentPsf: 115.00, renewalStatus: "Negotiating",  lastUpdate: "07/14/2026", lcd: "11/01/2016", lxd: "11/01/2026", executionDate: "09/08/2016", terminationDate: "",           terminationType: "",              rentReviewDate: "",           tenantAct: "",                 passingRentYr: 11020000, passingRentPsf: 95.00,  nextRent: 0,      term: 120, remaining: 2,  leaseStatus: "In Place",   status: "Expiring soon", type: "Direct",   options: ["Renewal Option"] },
   { id: "l15", tenant: "Deloitte LLP",              asset: "VTS Tower Headquarters", floor: "Floor 5",  suite: "0500",      sf: 43000,  baseRent: 88.00,  annualRent: 3784000,  additionalRentPsf: 25.00, grossRentPsf: 113.00, marketRentPsf: 106.00, renewalStatus: "",                lastUpdate: "06/30/2026", lcd: "12/01/2026", lxd: "11/30/2036", executionDate: "04/22/2026", terminationDate: "",           terminationType: "",              rentReviewDate: "12/01/2031", tenantAct: "",                 passingRentYr: 3784000,  passingRentPsf: 88.00,  nextRent: 92.40,  term: 120, remaining: 123, leaseStatus: "Committed",  status: "Pending",      type: "Direct",   options: [] },
   { id: "l16", tenant: "KPMG",                      asset: "VTS Tower Headquarters", floor: "Floor 34", suite: "3400",      sf: 117000, baseRent: 92.00,  annualRent: 10764000, additionalRentPsf: 26.50, grossRentPsf: 118.50, marketRentPsf: 113.00, renewalStatus: "Not renewing",    lastUpdate: "07/02/2026", lcd: "01/31/2017", lxd: "01/31/2027", executionDate: "11/30/2016", terminationDate: "",           terminationType: "",              rentReviewDate: "01/31/2022", tenantAct: "",                 passingRentYr: 10764000, passingRentPsf: 92.00,  nextRent: 0,      term: 120, remaining: 5,  leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
-  { id: "l17", tenant: "Ernst & Young",             asset: "VTS Tower Headquarters", floor: "Floor 22", suite: "2200",      sf: 80100,  baseRent: 94.00,  annualRent: 7529400,  additionalRentPsf: 27.00, grossRentPsf: 121.00, marketRentPsf: 114.00, renewalStatus: "Renewal option",  lastUpdate: "06/20/2026", lcd: "03/01/2017", lxd: "03/01/2027", executionDate: "01/10/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "03/01/2022", tenantAct: "",                 passingRentYr: 7529400,  passingRentPsf: 94.00,  nextRent: 98.70,  term: 120, remaining: 7,  leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Contraction Option"] },
-  { id: "l18", tenant: "HSBC Holdings",             asset: "VTS Tower Headquarters", floor: "Floor 9",  suite: "0900",      sf: 69300,  baseRent: 85.00,  annualRent: 5890500,  additionalRentPsf: 24.00, grossRentPsf: 109.00, marketRentPsf: 108.00, renewalStatus: "Renewal option",  lastUpdate: "05/15/2026", lcd: "04/15/2017", lxd: "04/15/2030", executionDate: "02/28/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "04/15/2022", tenantAct: "",                 passingRentYr: 5890500,  passingRentPsf: 85.00,  nextRent: 89.25,  term: 156, remaining: 44, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["ROFO"] },
-  { id: "l19", tenant: "Latham & Watkins",          asset: "VTS Tower Headquarters", floor: "Floors 14-15", suite: "1400-1500", sf: 119000, baseRent: 98.00, annualRent: 11662000, additionalRentPsf: 28.00, grossRentPsf: 126.00, marketRentPsf: 116.00, renewalStatus: "Renewal option", lastUpdate: "06/10/2026", lcd: "05/01/2017", lxd: "05/01/2027", executionDate: "03/15/2017", terminationDate: "",          terminationType: "",              rentReviewDate: "05/01/2022", tenantAct: "",                 passingRentYr: 11662000, passingRentPsf: 98.00,  nextRent: 102.90, term: 120, remaining: 8,  leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
-  { id: "l20", tenant: "JPMorgan Chase",            asset: "VTS Tower Headquarters", floor: "Floor 6",  suite: "0600",      sf: 55800,  baseRent: 82.00,  annualRent: 4575600,  additionalRentPsf: 23.50, grossRentPsf: 105.50, marketRentPsf: 108.00, renewalStatus: "Renewal option",  lastUpdate: "07/09/2026", lcd: "06/30/2017", lxd: "06/30/2030", executionDate: "04/25/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "06/30/2022", tenantAct: "",                 passingRentYr: 4575600,  passingRentPsf: 82.00,  nextRent: 86.10,  term: 156, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Expansion Option"] },
-  { id: "l21", tenant: "Skadden Arps",              asset: "VTS Tower Headquarters", floor: "Floor 18", suite: "1800",      sf: 91200,  baseRent: 96.00,  annualRent: 8755200,  additionalRentPsf: 27.50, grossRentPsf: 123.50, marketRentPsf: 116.00, renewalStatus: "Renewal option",  lastUpdate: "04/22/2026", lcd: "10/01/2021", lxd: "09/30/2031", executionDate: "08/05/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "10/01/2026", tenantAct: "",                 passingRentYr: 8755200,  passingRentPsf: 96.00,  nextRent: 100.80, term: 120, remaining: 61, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: [] },
-  { id: "l22", tenant: "Citigroup",                 asset: "VTS Tower Headquarters", floor: "Floors 20-22", suite: "2000-2200", sf: 134000, baseRent: 91.00, annualRent: 12194000, additionalRentPsf: 26.00, grossRentPsf: 117.00, marketRentPsf: 112.00, renewalStatus: "Renewal option", lastUpdate: "07/06/2026", lcd: "03/31/2018", lxd: "03/31/2028", executionDate: "01/30/2018", terminationDate: "",          terminationType: "",              rentReviewDate: "03/31/2023", tenantAct: "",                 passingRentYr: 12194000, passingRentPsf: 91.00,  nextRent: 95.55,  term: 120, remaining: 19, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
-  { id: "l23", tenant: "McKinsey & Co.",            asset: "VTS Tower Headquarters", floor: "Floor 29", suite: "2900",      sf: 48600,  baseRent: 99.00,  annualRent: 4811400,  additionalRentPsf: 28.50, grossRentPsf: 127.50, marketRentPsf: 118.00, renewalStatus: "Renewal option",  lastUpdate: "03/18/2026", lcd: "11/15/2021", lxd: "11/15/2031", executionDate: "09/20/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "11/15/2026", tenantAct: "",                 passingRentYr: 4811400,  passingRentPsf: 99.00,  nextRent: 103.95, term: 120, remaining: 63, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: [] },
-  { id: "l24", tenant: "Blackrock",                 asset: "VTS Tower Headquarters", floor: "Floor 30", suite: "3000",      sf: 52000,  baseRent: 97.00,  annualRent: 5044000,  additionalRentPsf: 28.00, grossRentPsf: 125.00, marketRentPsf: 118.00, renewalStatus: "Renewal option",  lastUpdate: "06/25/2026", lcd: "01/01/2022", lxd: "12/31/2031", executionDate: "10/28/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2027", tenantAct: "",                 passingRentYr: 5044000,  passingRentPsf: 97.00,  nextRent: 101.85, term: 120, remaining: 65, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
+  { id: "l17", tenant: "Ernst & Young",             asset: "VTS Tower Headquarters", floor: "Floor 22", suite: "2200",      sf: 80100,  baseRent: 94.00,  annualRent: 7529400,  additionalRentPsf: 27.00, grossRentPsf: 121.00, marketRentPsf: 114.00, renewalStatus: "Renewing",  lastUpdate: "06/20/2026", lcd: "03/01/2017", lxd: "03/01/2027", executionDate: "01/10/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "03/01/2022", tenantAct: "",                 passingRentYr: 7529400,  passingRentPsf: 94.00,  nextRent: 98.70,  term: 120, remaining: 7,  leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Contraction Option"] },
+  { id: "l18", tenant: "HSBC Holdings",             asset: "VTS Tower Headquarters", floor: "Floor 9",  suite: "0900",      sf: 69300,  baseRent: 85.00,  annualRent: 5890500,  additionalRentPsf: 24.00, grossRentPsf: 109.00, marketRentPsf: 108.00, renewalStatus: "Renewing",  lastUpdate: "05/15/2026", lcd: "04/15/2017", lxd: "04/15/2030", executionDate: "02/28/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "04/15/2022", tenantAct: "",                 passingRentYr: 5890500,  passingRentPsf: 85.00,  nextRent: 89.25,  term: 156, remaining: 44, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["ROFO"] },
+  { id: "l19", tenant: "Latham & Watkins",          asset: "VTS Tower Headquarters", floor: "Floors 14-15", suite: "1400-1500", sf: 119000, baseRent: 98.00, annualRent: 11662000, additionalRentPsf: 28.00, grossRentPsf: 126.00, marketRentPsf: 116.00, renewalStatus: "Renewing", lastUpdate: "06/10/2026", lcd: "05/01/2017", lxd: "05/01/2027", executionDate: "03/15/2017", terminationDate: "",          terminationType: "",              rentReviewDate: "05/01/2022", tenantAct: "",                 passingRentYr: 11662000, passingRentPsf: 98.00,  nextRent: 102.90, term: 120, remaining: 8,  leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
+  { id: "l20", tenant: "JPMorgan Chase",            asset: "VTS Tower Headquarters", floor: "Floor 6",  suite: "0600",      sf: 55800,  baseRent: 82.00,  annualRent: 4575600,  additionalRentPsf: 23.50, grossRentPsf: 105.50, marketRentPsf: 108.00, renewalStatus: "Renewing",  lastUpdate: "07/09/2026", lcd: "06/30/2017", lxd: "06/30/2030", executionDate: "04/25/2017", terminationDate: "",           terminationType: "",              rentReviewDate: "06/30/2022", tenantAct: "",                 passingRentYr: 4575600,  passingRentPsf: 82.00,  nextRent: 86.10,  term: 156, remaining: 46, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Expansion Option"] },
+  { id: "l21", tenant: "Skadden Arps",              asset: "VTS Tower Headquarters", floor: "Floor 18", suite: "1800",      sf: 91200,  baseRent: 96.00,  annualRent: 8755200,  additionalRentPsf: 27.50, grossRentPsf: 123.50, marketRentPsf: 116.00, renewalStatus: "Renewing",  lastUpdate: "04/22/2026", lcd: "10/01/2021", lxd: "09/30/2031", executionDate: "08/05/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "10/01/2026", tenantAct: "",                 passingRentYr: 8755200,  passingRentPsf: 96.00,  nextRent: 100.80, term: 120, remaining: 61, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: [] },
+  { id: "l22", tenant: "Citigroup",                 asset: "VTS Tower Headquarters", floor: "Floors 20-22", suite: "2000-2200", sf: 134000, baseRent: 91.00, annualRent: 12194000, additionalRentPsf: 26.00, grossRentPsf: 117.00, marketRentPsf: 112.00, renewalStatus: "Renewing", lastUpdate: "07/06/2026", lcd: "03/31/2018", lxd: "03/31/2028", executionDate: "01/30/2018", terminationDate: "",          terminationType: "",              rentReviewDate: "03/31/2023", tenantAct: "",                 passingRentYr: 12194000, passingRentPsf: 91.00,  nextRent: 95.55,  term: 120, remaining: 19, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
+  { id: "l23", tenant: "McKinsey & Co.",            asset: "VTS Tower Headquarters", floor: "Floor 29", suite: "2900",      sf: 48600,  baseRent: 99.00,  annualRent: 4811400,  additionalRentPsf: 28.50, grossRentPsf: 127.50, marketRentPsf: 118.00, renewalStatus: "Renewing",  lastUpdate: "03/18/2026", lcd: "11/15/2021", lxd: "11/15/2031", executionDate: "09/20/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "11/15/2026", tenantAct: "",                 passingRentYr: 4811400,  passingRentPsf: 99.00,  nextRent: 103.95, term: 120, remaining: 63, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: [] },
+  { id: "l24", tenant: "Blackrock",                 asset: "VTS Tower Headquarters", floor: "Floor 30", suite: "3000",      sf: 52000,  baseRent: 97.00,  annualRent: 5044000,  additionalRentPsf: 28.00, grossRentPsf: 125.00, marketRentPsf: 118.00, renewalStatus: "Renewing",  lastUpdate: "06/25/2026", lcd: "01/01/2022", lxd: "12/31/2031", executionDate: "10/28/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "01/01/2027", tenantAct: "",                 passingRentYr: 5044000,  passingRentPsf: 97.00,  nextRent: 101.85, term: 120, remaining: 65, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["Renewal Option"] },
   { id: "l25", tenant: "Verizon Media",             asset: "VTS Tower Headquarters", floor: "Floor 25", suite: "2500",      sf: 44000,  baseRent: 88.00,  annualRent: 3872000,  additionalRentPsf: 25.00, grossRentPsf: 113.00, marketRentPsf: 106.00, renewalStatus: "Not renewing",    lastUpdate: "07/03/2026", lcd: "06/01/2019", lxd: "05/31/2027", executionDate: "04/10/2019", terminationDate: "",           terminationType: "",              rentReviewDate: "06/01/2024", tenantAct: "",                 passingRentYr: 3872000,  passingRentPsf: 88.00,  nextRent: 0,      term: 96,  remaining: 9,  leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: [] },
-  { id: "l26", tenant: "Goldman Sachs",             asset: "One Financial Plaza",    floor: "Floor 11", suite: "1100",      sf: 28000,  baseRent: 90.00,  annualRent: 2520000,  additionalRentPsf: 25.50, grossRentPsf: 115.50, marketRentPsf: 108.00, renewalStatus: "Renewal option",  lastUpdate: "05/30/2026", lcd: "03/01/2021", lxd: "02/28/2031", executionDate: "01/12/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "03/01/2026", tenantAct: "",                 passingRentYr: 2520000,  passingRentPsf: 90.00,  nextRent: 94.50,  term: 120, remaining: 54, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["ROFO"] },
+  { id: "l26", tenant: "Goldman Sachs",             asset: "One Financial Plaza",    floor: "Floor 11", suite: "1100",      sf: 28000,  baseRent: 90.00,  annualRent: 2520000,  additionalRentPsf: 25.50, grossRentPsf: 115.50, marketRentPsf: 108.00, renewalStatus: "Renewing",  lastUpdate: "05/30/2026", lcd: "03/01/2021", lxd: "02/28/2031", executionDate: "01/12/2021", terminationDate: "",           terminationType: "",              rentReviewDate: "03/01/2026", tenantAct: "",                 passingRentYr: 2520000,  passingRentPsf: 90.00,  nextRent: 94.50,  term: 120, remaining: 54, leaseStatus: "In Place",   status: "Active",        type: "Direct",   options: ["ROFO"] },
   { id: "l27", tenant: "Uber Technologies",         asset: "Salesforce Tower",       floor: "Floor 18", suite: "1800A",     sf: 28000,  baseRent: 98.00,  annualRent: 2744000,  additionalRentPsf: 28.00, grossRentPsf: 126.00, marketRentPsf: 116.00, renewalStatus: "Not renewing",    lastUpdate: "07/11/2026", lcd: "09/01/2022", lxd: "08/31/2027", executionDate: "07/15/2022", terminationDate: "",           terminationType: "",              rentReviewDate: "",           tenantAct: "",                 passingRentYr: 2744000,  passingRentPsf: 98.00,  nextRent: 0,      term: 60,  remaining: 12, leaseStatus: "In Place",   status: "Expiring soon", type: "Direct",   options: [] },
   ...(ADDITIONAL_LEASES as unknown as Lease[]),
 ]
@@ -106,13 +113,15 @@ const formatDate = (d: Date) => `${String(d.getMonth() + 1).padStart(2, "0")}/${
 /** MM/DD/YYYY to a sortable YYYYMMDD string. Empty dates sort first. */
 const dateKey = (s: string) => (s ? `${s.slice(6, 10)}${s.slice(0, 2)}${s.slice(3, 5)}` : "")
 /** The data's own "today": the newest update on any lease. Activity and the chart count from here. */
+/** Most recent lastUpdate across the lease list, as MM/DD/YYYY. */
+const LATEST_LEASE_UPDATE = LEASES.reduce((latest, l) => (parseDate(l.lastUpdate) > parseDate(latest) ? l.lastUpdate : latest), LEASES[0]?.lastUpdate ?? "")
 const DATA_NOW = LEASES.reduce((latest, l) => { const d = parseDate(l.lastUpdate); return d > latest ? d : latest }, new Date(2000, 0, 1))
 const daysSince = (s: string) => Math.floor((DATA_NOW.getTime() - parseDate(s).getTime()) / 86_400_000)
 
 const OWNERS = Array.from(new Set(Object.values(ASSET_ATTRS).map(a => a.assetManager))).sort()
 const SENTIMENTS = ["Positive", "Neutral", "Negative"]
 const RETAIL_LEASE_TYPES = ["Triple net", "Modified gross", "Percentage rent"]
-const RENEWAL_STATUSES = ["Renewal option", "Negotiating", "Not renewing"]
+const RENEWAL_STATUSES = ["Renewing", "Negotiating", "Not renewing"]
 const TERM_LABELS = { term: "Term lease", monthToMonth: "Month to month lease" }
 
 const isRetail = (l: Lease) => l.salesR12 != null || l.tenantAct.includes("Retail") || ASSET_ATTRS[l.asset]?.assetType === "Retail"
@@ -143,7 +152,7 @@ const FILTER_VALUE: Record<string, (l: Lease) => string> = {
 
 // ── Subleases ─────────────────────────────────────────────────────────────────
 
-interface Sublease { id: string; subtenant: string; status: string; suite: string; sf: number; baseRent: number; lcd: string; lxd: string }
+export interface Sublease { id: string; subtenant: string; status: string; suite: string; sf: number; baseRent: number; lcd: string; lxd: string }
 
 const SUBTENANTS = ["Northbeam Analytics", "Cobalt Legal Group", "Finch and Dray LLP", "Orchid Health Labs", "Summit Ridge Advisors"]
 const subleaseCache = new Map<string, Sublease[]>()
@@ -152,7 +161,7 @@ const subleaseCache = new Map<string, Sublease[]>()
 const hasSubtenants = (l: Lease) => l.leaseStatus === "Subleased" || (l.leaseStatus === "In Place" && l.sf >= 10000 && hash(l.id) % 6 === 0)
 
 /** A lease with subtenants has one or two, each in part of the space, starting a year after the head lease. */
-function subleasesOf(l: Lease): Sublease[] {
+export function subleasesOf(l: Lease): Sublease[] {
   if (!hasSubtenants(l)) return []
   const cached = subleaseCache.get(l.id)
   if (cached) return cached
@@ -222,7 +231,7 @@ const COLUMN_WIDTHS: Record<string, number> = {
 
 /** Renewal status is edited in place, as in VTS. */
 function RenewalCell({ lease, value, onChange }: { lease: Lease; value: string; onChange: (id: string, v: string) => void }) {
-  const items = [{ value: "none", label: "Not set" }, ...RENEWAL_STATUSES.map(v => ({ value: v, label: v }))]
+  const items = [{ value: "none", label: "Unknown" }, ...RENEWAL_STATUSES.map(v => ({ value: v, label: v }))]
   return (
     <div onClick={e => e.stopPropagation()}>
       <Select items={items} value={value || "none"} onValueChange={v => { if (v) onChange(lease.id, v === "none" ? "" : String(v)) }}>
@@ -234,7 +243,7 @@ function RenewalCell({ lease, value, onChange }: { lease: Lease; value: string; 
 }
 
 /** Quick actions beside the agent button: add deal, documents and edit lease. */
-function RowActions({ lease }: { lease: Lease }) {
+function RowActions({ lease, onDelete }: { lease: Lease; onDelete: (l: Lease) => void }) {
   return (
     <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
       <AgentBtn entity="Lease" label={`${lease.tenant} · ${lease.suite} · ${fmtSf(lease.sf)} · $${lease.baseRent}/sf · expires ${lease.lxd} · ${lease.leaseStatus}`} />
@@ -245,14 +254,15 @@ function RowActions({ lease }: { lease: Lease }) {
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem className="gap-2"><Plus className="h-3.5 w-3.5" />Add deal</DropdownMenuItem>
           <DropdownMenuItem className="gap-2"><FileText className="h-3.5 w-3.5" />Documents</DropdownMenuItem>
-          <DropdownMenuItem className="gap-2"><FilePenLine className="h-3.5 w-3.5" />Edit lease</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2" onClick={() => openEditLease(lease)}><FilePenLine className="h-3.5 w-3.5" />Edit lease</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2" onClick={() => onDelete(lease)}><Trash2 className="h-3.5 w-3.5" />Delete lease</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
   )
 }
 
-function buildColumns(renewals: Record<string, string>, onRenewal: (id: string, v: string) => void): ColumnDef<Lease>[] {
+function buildColumns(renewals: Record<string, string>, onRenewal: (id: string, v: string) => void, onDelete: (l: Lease) => void): ColumnDef<Lease>[] {
   const withWidth = (c: ColumnDef<Lease>): ColumnDef<Lease> => ({ ...c, size: COLUMN_WIDTHS[c.id as string] })
   const wide: ColumnDef<Lease>[] = [
     {
@@ -339,7 +349,7 @@ function buildColumns(renewals: Record<string, string>, onRenewal: (id: string, 
       header: () => null,
       enableSorting: false,
       enableHiding: false,
-      cell: ({ row }) => <RowActions lease={row.original} />,
+      cell: ({ row }) => <RowActions lease={row.original} onDelete={onDelete} />,
     },
   ]
   return wide.map(withWidth)
@@ -555,6 +565,11 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
   const [chartVisible, setChartVisible] = React.useState(true)
   const [renewals, setRenewals] = React.useState<Record<string, string>>({})
   const [filterValue, setFilterValue] = React.useState<FilterMenuValue>(initialFilters ?? { leaseStatus: ["In Place"] })
+  const addedLeases = useAddedLeases()
+  const leaseEdits = useLeaseEdits()
+  const removedLeases = useRemovedLeases()
+  const [leaseToDelete, setLeaseToDelete] = React.useState<Lease | null>(null)
+  const [reportOpen, setReportOpen] = React.useState(false)
   const search = typeof filterValue[SEARCH_ID] === "string" ? (filterValue[SEARCH_ID] as string) : ""
 
   const data = React.useMemo(() => filterData(), [])
@@ -563,10 +578,11 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
     [data],
   )
   const setRenewal = React.useCallback((id: string, v: string) => setRenewals(prev => ({ ...prev, [id]: v })), [])
-  const columns = React.useMemo(() => buildColumns(renewals, setRenewal), [renewals, setRenewal])
+  const columns = React.useMemo(() => buildColumns(renewals, setRenewal, setLeaseToDelete), [renewals, setRenewal])
 
   const filtered = React.useMemo(() => {
-    let r = assetContext ? LEASES.filter(l => l.asset === assetContext) : allowedAssets ? LEASES.filter(l => allowedAssets.includes(l.asset)) : [...LEASES]
+    const all = [...addedLeases, ...LEASES].filter(l => !removedLeases.includes(l.id)).map(l => leaseEdits[l.id] ?? l)
+    let r = assetContext ? all.filter(l => l.asset === assetContext) : allowedAssets ? all.filter(l => allowedAssets.includes(l.asset)) : all
     for (const [key, v] of Object.entries(filterValue)) {
       if (key === SEARCH_ID) continue
       if (key === "size") {
@@ -584,7 +600,35 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [assetContext, allowedAssets, filterValue, search, renewals])
+  }, [assetContext, allowedAssets, filterValue, search, renewals, addedLeases, leaseEdits, removedLeases])
+
+  const reportLeases = React.useMemo(() => {
+    const all = [...addedLeases, ...LEASES].filter(l => !removedLeases.includes(l.id)).map(l => leaseEdits[l.id] ?? l)
+    return assetContext ? all.filter(l => l.asset === assetContext) : allowedAssets ? all.filter(l => allowedAssets.includes(l.asset)) : all
+  }, [assetContext, allowedAssets, addedLeases, leaseEdits, removedLeases])
+
+  function exportLeases() {
+    downloadCsv("leases.csv",
+      ["Lease id", "Tenant", "Asset", "Floor", "Suite", "SF", "Base rent/sf/yr", "Annual rent", "Renewal status", "Commencement", "Expiration", "Term (mo)", "Remaining (mo)", "Lease status", "Type"],
+      filtered.map(l => [l.id, l.tenant, l.asset, l.floor, l.suite, l.sf, l.baseRent, l.annualRent, l.renewalStatus || "Unknown", l.lcd, l.lxd, l.term, l.remaining, l.leaseStatus, l.type]))
+  }
+
+  // Deals on the assets this list covers. Loaded on click so this page does not depend on the deals page at load time.
+  const scopeDeals = async () => {
+    const [{ DEALS }, { dealMeta }] = await Promise.all([import("@/components/deals-page"), import("@/lib/deals-meta")])
+    const assets = new Set(filtered.map(l => l.asset))
+    return { deals: DEALS.filter(d => assets.has(d.asset)), dealMeta }
+  }
+  async function exportActivity() {
+    const { deals } = await scopeDeals()
+    downloadCsv("leasing-activity.csv", ["Deal id", "Tenant", "Asset", "Type", "Stage", "Status", "Size (sf)", "NER", "Budget NER", "Last updated"],
+      deals.map(d => [d.id, d.tenant, d.asset, d.dealType, d.stage, d.status, d.sf, d.ner, d.budgetNer, d.lastUpdated]))
+  }
+  async function exportAudit() {
+    const { deals, dealMeta } = await scopeDeals()
+    downloadCsv("approval-and-deal-task-audit.csv", ["Deal id", "Tenant", "Asset", "Stage", "Approval", "Last updated"],
+      deals.map(d => [d.id, d.tenant, d.asset, d.stage, dealMeta(d).approval, d.lastUpdated]))
+  }
 
   return (
     <div className="space-y-4">
@@ -592,7 +636,7 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
         <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
           <FilterMenu data={data} value={filterValue} onValueChange={setFilterValue} pinnedFields={pinnedFields} />
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => setChartVisible(v => !v)}>
             {chartVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {chartVisible ? "Hide chart" : "Show chart"}
@@ -604,19 +648,22 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
               <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Leasing activity Excel</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Portfolio data</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tenancy schedule</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tour activity</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Approval and deal task audit</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Retail sales</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={() => setReportOpen(true)}><FileText className="h-3.5 w-3.5" />Report: executed lease report</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportActivity}><FileSpreadsheet className="h-3.5 w-3.5" />Leasing activity Excel</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportLeases}><FileSpreadsheet className="h-3.5 w-3.5" />Portfolio data</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportLeases}><FileSpreadsheet className="h-3.5 w-3.5" />Tenancy schedule</DropdownMenuItem>
+              <DropdownMenuItem disabled className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Tour activity (no sample data)</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-sm" onClick={exportAudit}><FileSpreadsheet className="h-3.5 w-3.5" />Approval and deal task audit</DropdownMenuItem>
+              <DropdownMenuItem disabled className="gap-2 text-sm"><FileSpreadsheet className="h-3.5 w-3.5" />Retail sales (no sample data)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button>
+          <Button onClick={() => setAddLeaseOpen(true, { asset: assetContext })}>
             <Plus className="h-3.5 w-3.5" />Add lease
           </Button>
         </div>
       </div>
+
+      <DataSourceLabel source="VTS entry" updated={LATEST_LEASE_UPDATE || null} />
 
       <Collapsible open={chartVisible}>
         <CollapsibleContent>
@@ -645,6 +692,8 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
           getRowLabel={l => `Open lease for ${l.tenant}, ${l.suite}`}
         />
       </div>
+      <ExecutedLeaseReport open={reportOpen} onOpenChange={setReportOpen} leases={reportLeases} />
+      <DeleteLeaseDialog lease={leaseToDelete} onClose={() => setLeaseToDelete(null)} />
     </div>
   )
 }

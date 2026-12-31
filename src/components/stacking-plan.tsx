@@ -1,16 +1,25 @@
-import React, { useState, forwardRef, useImperativeHandle } from "react"
+import React, { useState, useEffect, forwardRef, useImperativeHandle } from "react"
 import { Slider } from "@/components/ui/slider"
 import { FLOORS_BY_ASSET as _FLOORS_BY_ASSET_EXT } from "@/lib/floors-by-asset"
+import { DEALS } from "@/components/deals-page"
 import { Settings2Icon, DownloadIcon, ChevronDownIcon, ConstructionIcon, HandshakeIcon, FileCheckIcon, CheckIcon } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
+import { KpiBar } from "@/components/kpi-bar"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { downloadCsv } from "@/lib/export-csv"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { cn } from "@/lib/utils"
 import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { AgentBtn } from "@/components/agent-btn"
 import { SpaceFlyout } from "@/components/space-flyout"
 import { ClearingPanel, clearablesFor, openItems, spaceScope, useClearing } from "@/components/encumbrance-clearing"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
+import { SpaceHoverBody } from "@/components/space-hover"
+import { TenantMark } from "@/components/tenant-mark"
+import { rentStepFor, rentStepLabel } from "@/lib/rent-steps"
+import { ASSETS } from "@/App"
 
 // Expiration bucket colors — semantic, intentionally not theme tokens
 // vacant/available use theme-aware values; year buckets are fixed semantic colors
@@ -286,20 +295,28 @@ export const FILTER_DEFS: FilterDef[] = [
 
 export const VIEW_OPTIONS = [
   "Tenant Name", "DBA", "Standardized Tenant (ST)", "Industry", "Space", "Total Size",
-  "LCD", "LXD", "In-place rent ($/sf/yr)", "Base rent ($/sf/yr)", "Gross rent ($/sf/yr)",
-  "Days Listed", "Days Vacant", "Deals", "Executed Deal", "Committed Lease",
+  "LCD", "LXD", "In-place rent ($/sf/yr)", "Base rent ($/sf/yr)", "Gross rent ($/sf/yr)", "Occupancy cost ($/sf/yr)",
+  "Rent steps", "Tenant logos", "Days Listed", "Days Vacant", "Deals", "Furthest Deal Stage", "Executed Deal", "Committed Lease",
   "Total Encumbrances", "List Encumbrances", "Internal Space Note", "0sf spaces",
 ]
+
+// Short explanations shown under an option in the view menu.
+export const VIEW_OPTION_HINTS: Record<string, string> = {
+  "Rent steps": "Next step rent and date from the lease record",
+  "Tenant logos": "Placeholder marks until logo uploads exist. Upload a logo from a space's lease section",
+}
 
 export const DEFAULT_VIEW_OPTIONS = new Set([
   "Tenant Name", "Space", "Total Size", "LCD", "LXD", "Base rent ($/sf/yr)", "Deals", "Total Encumbrances",
 ])
 
-export type ViewType = "Condensed" | "Standard" | "Expanded"
+export type ViewType = "Condensed" | "Standard" | "Dynamic" | "Expanded" | "Outlined"
 
 export const VIEW_CONFIG: Record<ViewType, { minHeight: number; padding: string; nameCls: string; metaCls: string }> = {
   Condensed: { minHeight: 48,  padding: "4px 8px",   nameCls: "text-xs",   metaCls: "text-xxs" },
   Standard:  { minHeight: 84,  padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
+  Dynamic:   { minHeight: 120, padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
+  Outlined:  { minHeight: 84,  padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
   Expanded:  { minHeight: 120, padding: "14px 16px", nameCls: "text-base", metaCls: "text-sm" },
 }
 
@@ -467,7 +484,7 @@ export function ViewSettingsPopover({ viewType, onViewTypeChange, enabledOptions
         <span className="hidden sm:inline">View</span>
         <ChevronDownIcon data-icon="inline-end" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-0 overflow-hidden">
+      <PopoverContent align="end" className="w-[28rem] max-w-[calc(100vw-2rem)] p-0 overflow-hidden">
         <div className="px-3 py-2.5 border-b border-border bg-muted/40">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">View Type</p>
         </div>
@@ -475,7 +492,7 @@ export function ViewSettingsPopover({ viewType, onViewTypeChange, enabledOptions
           <ToggleGroup type="single" value={viewType}
             onValueChange={(v) => { if (v && v !== viewType) onViewTypeChange(v as ViewType) }}
             className={cn(FILTER_TAB_GROUP_CLS, "w-full")}>
-            {(["Condensed", "Standard", "Expanded"] as ViewType[]).map((vt) => (
+            {(["Condensed", "Standard", "Dynamic", "Expanded", "Outlined"] as ViewType[]).map((vt) => (
               <ToggleGroupItem key={vt} value={vt} size="sm" className={cn(FILTER_TAB_ITEM_CLS, "flex-1")}>{vt}</ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -502,7 +519,10 @@ export function ViewSettingsPopover({ viewType, onViewTypeChange, enabledOptions
           {options.map((opt) => (
             <label key={opt} className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-muted cursor-pointer">
               <Checkbox checked={enabledOptions.has(opt)} onCheckedChange={() => onToggleOption(opt)} className="size-3.5" />
-              <span className="text-sm">{opt}</span>
+              <span className="flex flex-col">
+                <span className="text-sm">{opt}</span>
+                {VIEW_OPTION_HINTS[opt] && <span className="text-xs text-muted-foreground">{VIEW_OPTION_HINTS[opt]}</span>}
+              </span>
             </label>
           ))}
         </div>
@@ -526,21 +546,40 @@ export interface StackingPlanSpaceRef { suite: string; floor: string; sf: number
 // Per-asset floor data — VTS Tower uses the module-level `floors` as default; others loaded from floors-by-asset
 export const FLOORS_BY_ASSET: Record<string, Floor[]> = { ..._FLOORS_BY_ASSET_EXT }
 
+// Per-user view choices are kept for the session so they survive leaving and returning to the plan.
+const VIEW_KEY = "vts-stacking-view"
+const savedView: { viewType: ViewType; options: string[] | null; colorMode: "expiration" | "tenant" } = (() => {
+  const base = { viewType: "Standard" as ViewType, options: null as string[] | null, colorMode: "expiration" as "expiration" | "tenant" }
+  try { return { ...base, ...JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}") } } catch { return base }
+})()
+
+// Furthest stage among the deals recorded for a suite, from the deals list.
+const STAGE_ORDER = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out", "Executed"]
+const SUITE_KEY = (s: string) => s.replace(/^suite\s*/i, "").replace(/^0+/, "")
+function furthestDealStage(suite: string): string | null {
+  const hits = DEALS.filter(d => d.asset === "VTS Tower Headquarters" && d.space && SUITE_KEY(d.space) === SUITE_KEY(suite))
+  if (!hits.length) return null
+  return hits.map(d => d.stage as string).sort((a, b) => STAGE_ORDER.indexOf(b) - STAGE_ORDER.indexOf(a))[0]
+}
+
 // --- Main Component ---
 export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; onSpaceClick?: (s: StackingPlanSpaceRef) => void; onLeaseClick?: (tenant: string) => void; onDealsClick?: (tenant?: string) => void }>(function StackingPlan({ assetId, onSpaceClick, onLeaseClick, onDealsClick }, ref) {
   const activeFloors = assetId ? (FLOORS_BY_ASSET[assetId] ?? floors) : floors
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
-  const [viewType, setViewType] = useState<ViewType>("Standard")
-  const [enabledOptions, setEnabledOptions] = useState<Set<string>>(new Set(DEFAULT_VIEW_OPTIONS))
+  const [viewType, setViewType] = useState<ViewType>(savedView.viewType)
+  const [enabledOptions, setEnabledOptions] = useState<Set<string>>(new Set(savedView.options ?? DEFAULT_VIEW_OPTIONS))
   const [expirationMode, setExpirationMode] = useState<ExpirationMode>("lease-abstract-in-place")
   const [sliderMonths, setSliderMonths] = useState(0)
   const [showSlider, setShowSlider] = useState(false)
-  const [colorMode, setColorMode] = useState<"expiration" | "tenant">("expiration")
+  const [colorMode, setColorMode] = useState<"expiration" | "tenant">(savedView.colorMode)
+  useEffect(() => { savedView.viewType = viewType; savedView.options = [...enabledOptions]; savedView.colorMode = colorMode; try { localStorage.setItem(VIEW_KEY, JSON.stringify(savedView)) } catch { /* storage unavailable */ } }, [viewType, enabledOptions, colorMode])
 
   type CircleInfo = { color: "blue" | "orange"; n: number }
   type HighlightState = { active: string; type: "encumbrances"; circles: Record<string, CircleInfo[]> }
   const [activeHighlight, setActiveHighlight] = useState<HighlightState | null>(null)
   const [openSpace, setOpenSpace] = useState<{ space: Space; floor: number } | null>(null)
+  const currentAssetId = assetId ?? "vts-tower"
+  const currentAssetName = ASSETS.find(a => a.id === currentAssetId)?.name
   const clearing = useClearing()
 
   function buildHighlight(space: Space): HighlightState {
@@ -619,6 +658,8 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
     .filter((floor) => !hasActiveFilters || floor.spaces.some((s) => s._visible))
 
   const filteredFloors = displayFloors
+  // The dynamic view sizes each floor row by its share of the largest floor.
+  const maxFloorSf = Math.max(1, ...resolvedFloors.map((f) => f.totalSf))
 
   const allTenants = [...new Set(
     resolvedFloors.flatMap((f) => f.spaces).map((s) => s.tenant).filter(Boolean) as string[]
@@ -631,8 +672,48 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
     return { label, key, sf, pct }
   })
 
+  // Property summary metrics, as in the legacy stacking plan header: rentable area, occupancy, vacancy, base rent and WALT.
+  const allSpaces = resolvedFloors.flatMap((f) => f.spaces)
+  const occupiedSpaces = allSpaces.filter((sp) => !!sp.tenant && sp.expBucket !== "vacant" && sp.expBucket !== "available")
+  const occupiedSf = occupiedSpaces.reduce((a, sp) => a + sp.sf, 0)
+  const vacantSf = allSpaces.filter((sp) => sp.expBucket === "vacant" || sp.expBucket === "available").reduce((a, sp) => a + sp.sf, 0)
+  const rentedSpaces = occupiedSpaces.filter((sp) => (sp.baseRent ?? 0) > 0)
+  const rentedSf = rentedSpaces.reduce((a, sp) => a + sp.sf, 0)
+  const avgBaseRent = rentedSf > 0 ? rentedSpaces.reduce((a, sp) => a + (sp.baseRent ?? 0) * sp.sf, 0) / rentedSf : 0
+  const yearsLeft = (lxd?: string) => {
+    if (!lxd) return null
+    let d: Date
+    if (/^\d{4}-\d{2}-\d{2}$/.test(lxd)) d = new Date(lxd)
+    else {
+      const [m, day, y] = lxd.split("/")
+      d = y ? new Date(Number(y.length === 2 ? `20${y}` : y), Number(m) - 1, Number(day)) : new Date(NaN)
+    }
+    const ms = d.getTime() - Date.now()
+    return Number.isNaN(ms) ? null : Math.max(0, ms / (365.25 * 24 * 3600 * 1000))
+  }
+  const waltParts = occupiedSpaces.map((sp) => ({ sf: sp.sf, yrs: yearsLeft(sp.lxd) })).filter((x): x is { sf: number; yrs: number } => x.yrs !== null)
+  const waltSf = waltParts.reduce((a, x) => a + x.sf, 0)
+  const walt = waltSf > 0 ? waltParts.reduce((a, x) => a + x.yrs * x.sf, 0) / waltSf : 0
+  const pctOf = (n: number) => (totalSf > 0 ? `${((n / totalSf) * 100).toFixed(1)}%` : "0.0%")
+
+  function exportSpaces() {
+    downloadCsv("stacking-plan.csv",
+      ["Floor", "Suite", "SF", "Tenant", "Industry", "Base rent/sf/yr", "Commencement", "Expiration", "Expiration bucket", "Listed", "Active deals"],
+      resolvedFloors.flatMap((f) => f.spaces.map((sp) => [f.number, sp.suite, sp.sf, sp.tenant ?? "", sp.industry ?? "", sp.baseRent ?? "", sp.lcd ?? "", sp.lxd ?? "", sp.expBucket, sp.listed ? "Yes" : "No", sp.deals ?? 0])))
+  }
+
   return (
     <div className="flex flex-col flex-1 bg-card/70 dark:bg-card/80 backdrop-blur-md border border-border/70 rounded-xl overflow-hidden mt-4">
+
+      <div className="border-b border-border p-3">
+        <KpiBar kpis={[
+          { label: "Rentable area", value: `${Math.round(totalSf).toLocaleString()} sf` },
+          { label: "Occupancy", value: pctOf(occupiedSf) },
+          { label: "Vacancy", value: pctOf(vacantSf) },
+          { label: "Avg in-place base rent", value: avgBaseRent > 0 ? `$${avgBaseRent.toFixed(2)}/sf` : "Not set" },
+          { label: "WALT", value: walt > 0 ? `${walt.toFixed(1)} years` : "Not set" },
+        ]} />
+      </div>
 
       {/* Filter bar */}
       <div className="px-3 py-3 border-b border-border">
@@ -677,10 +758,17 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
           </div>
           <div className="ml-auto shrink-0 flex items-center gap-1.5 px-3 border-l border-border">
             <ViewSettingsPopover viewType={viewType} onViewTypeChange={setViewType} enabledOptions={enabledOptions} onToggleOption={toggleOption} showSlider={showSlider} onToggleSlider={() => setShowSlider((v) => !v)} colorMode={colorMode} onColorModeChange={setColorMode} />
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <DownloadIcon className="size-4 shrink-0" />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button size="sm" variant="outline" className="gap-1.5" />}>
+                <DownloadIcon className="size-4 shrink-0" />
+                <span className="hidden sm:inline">Export</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem className="text-sm" onClick={() => window.print()}>Download as PDF</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-sm" onClick={exportSpaces}>Download as Excel</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
         {/* Legend row — mobile only, second row */}
@@ -729,7 +817,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
         ) : filteredFloors.map((floor) => {
           const vacantSf = floor.spaces.filter((s) => s.expBucket === "vacant" || s.expBucket === "available").reduce((s, sp) => s + sp.sf, 0)
           return (
-            <div key={floor.number} className="flex border-b border-border last:border-b-0" style={{ minHeight: cfg.minHeight }}>
+            <div key={floor.number} className="flex border-b border-border last:border-b-0" style={{ minHeight: viewType === "Dynamic" ? Math.max(48, Math.round(cfg.minHeight * (floor.totalSf / maxFloorSf))) : cfg.minHeight }}>
               {/* Floor label */}
               <div className="w-20 sm:w-28 shrink-0 flex flex-col justify-center px-2 sm:px-3 py-2 border-r border-border bg-muted/20">
                 <span className={cn("font-semibold text-foreground tabular-nums", cfg.nameCls)}>Fl. {floor.number}</span>
@@ -755,15 +843,16 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
 
                   const spaceLabel = buildSpaceLabel(space, floor.number)
                   return (
-                    <div key={space.suite}
+                    <HoverCard key={space.suite}>
+                    <HoverCardTrigger delay={300} render={<div
                       className={cn("group/space relative flex flex-col justify-between border-r border-foreground/10 dark:border-foreground/5 last:border-r-0 overflow-hidden", "cursor-pointer")}
                       onClick={isVisible ? () => setOpenSpace({ space, floor: floor.number }) : undefined}
                       style={{
                         width: isVisible ? `${widthPct}%` : "0%",
                         flexShrink: 0,
-                        background: c.bg,
-                        color: c.text,
-                        border: (c as { dashed?: boolean }).dashed ? "2px dashed var(--color-border)" : undefined,
+                        background: viewType === "Outlined" ? "transparent" : c.bg,
+                        color: viewType === "Outlined" ? "var(--color-foreground)" : c.text,
+                        border: (c as { dashed?: boolean }).dashed ? "2px dashed var(--color-border)" : viewType === "Outlined" ? `2px solid ${c.bg}` : undefined,
                         padding: isVisible ? cfg.padding : "0",
                         boxShadow: isActive
                           ? `inset 0 0 0 2.5px var(--color-chart-1)`
@@ -772,7 +861,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                             : undefined,
                         opacity: isDimmed ? 0.45 : isVisible ? 1 : 0,
                         transition: "width 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.25s ease, padding 0.35s ease, box-shadow 0.15s ease",
-                      }}>
+                      }} />}>
 
                       {/* hover overlay — avoids CSS filter which breaks popover z-index */}
                       <div className="absolute inset-0 pointer-events-none opacity-0 group-hover/space:opacity-100 transition-opacity duration-150 bg-foreground/10" />
@@ -803,6 +892,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                             <>
                               {show("Tenant Name") && (
                                 <div className="flex items-center gap-1 min-w-0">
+                                  {show("Tenant logos") && space.tenant && <TenantMark name={space.tenant} />}
                                   <p className={cn("font-semibold leading-tight truncate", cfg.nameCls)}>{space.tenant}</p>
                                   {spaceCircles.map((ci, i) => (
                                     <span key={i} className={cn("size-4 rounded-full flex items-center justify-center text-xxs font-bold shrink-0 text-primary-foreground", ci.color === "blue" ? "bg-primary" : "bg-chart-1")}>{ci.n}</span>
@@ -825,15 +915,20 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                                   {[show("LCD") && space.lcd && `LCD ${space.lcd}`, show("LXD") && space.lxd && `LXD ${space.lxd}`].filter(Boolean).join(" · ")}
                                 </p>
                               )}
-                              {(show("In-place rent ($/sf/yr)") || show("Base rent ($/sf/yr)") || show("Gross rent ($/sf/yr)")) && (
+                              {(show("In-place rent ($/sf/yr)") || show("Base rent ($/sf/yr)") || show("Gross rent ($/sf/yr)") || show("Occupancy cost ($/sf/yr)")) && (
                                 <p className={cn("opacity-60 truncate", cfg.metaCls)}>
                                   {[
                                     show("In-place rent ($/sf/yr)") && space.inPlaceRent != null && `IP $${space.inPlaceRent.toFixed(2)}`,
                                     show("Base rent ($/sf/yr)") && space.baseRent != null && `Base $${space.baseRent.toFixed(2)}`,
                                     show("Gross rent ($/sf/yr)") && space.grossRent != null && `Gross $${space.grossRent.toFixed(2)}`,
+                                    show("Occupancy cost ($/sf/yr)") && space.grossRent != null && `Occ. cost $${space.grossRent.toFixed(2)}`,
                                   ].filter(Boolean).join(" · ")}
                                 </p>
                               )}
+                              {show("Rent steps") && (() => {
+                                const step = rentStepFor(currentAssetName, space)
+                                return step ? <p className={cn("opacity-60 truncate", cfg.metaCls)}>{rentStepLabel(step)}</p> : null
+                              })()}
                               {show("Days Listed") && space.daysListed != null && <p className={cn("opacity-60", cfg.metaCls)}>{space.daysListed}d listed</p>}
                               {show("Internal Space Note") && space.internalNote && <p className={cn("opacity-55 italic truncate", cfg.metaCls)}>{space.internalNote}</p>}
                             </>
@@ -845,6 +940,11 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                           {show("Deals") && space.deals != null && (
                             <span className={cn("font-medium px-1.5 py-0.5 rounded whitespace-nowrap bg-muted border border-border text-muted-foreground", cfg.metaCls)}>
                               {space.deals} {space.deals === 1 ? "Deal" : "Deals"}
+                            </span>
+                          )}
+                          {show("Furthest Deal Stage") && !assetId && furthestDealStage(space.suite) && (
+                            <span className={cn("font-medium px-1.5 py-0.5 rounded whitespace-nowrap bg-muted border border-border text-muted-foreground", cfg.metaCls)}>
+                              {furthestDealStage(space.suite)}
                             </span>
                           )}
                           {show("Executed Deal") && space.executedDeal && (
@@ -906,7 +1006,13 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                       </div>
 
 
-                    </div>
+                    </HoverCardTrigger>
+                    {isVisible && (
+                      <HoverCardContent side="right" align="start" className="w-72">
+                        <SpaceHoverBody space={space} location={`Floor ${floor.number}`} />
+                      </HoverCardContent>
+                    )}
+                    </HoverCard>
                   )
                 })}
               </div>

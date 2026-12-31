@@ -9,13 +9,18 @@ import type { CriticalDate } from "@/components/critical-dates"
 import { FinancialPerformance } from "@/components/financial-performance"
 import { ActionLevers } from "@/components/action-levers"
 import { DealActions } from "@/components/deal-actions"
-import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
+import { FilterBar, FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS, toggleFilterValue, clearFilterKey, type FilterDef } from "@/components/filter-chip"
+import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { matchesSearch } from "@/lib/search"
+import { CardMetricsMenu } from "@/components/card-metrics-menu"
 import { PortfolioGrid, SORT_OPTIONS, type SortKey as PortfolioSortKey } from "@/components/portfolio-grid"
 import { PortfolioMap } from "@/components/portfolio-map"
 import { KpiBar } from "@/components/kpi-bar"
+import { getLanding } from "@/lib/landing"
 import { AgentsPage } from "@/components/agents-page"
 import { GlobalDealForm } from "@/components/global-deal-form"
+import { GlobalLeaseForm } from "@/components/lease-form-dialog"
+import { GlobalTenantForm } from "@/components/tenant-form-dialog"
 import { DealsPage, DEALS, CardManager } from "@/components/deals-page"
 import type { Deal as DealsPageDeal } from "@/components/deals-page"
 import { DealProfile, TenantLogoImage, type DealStatus } from "@/components/deal-profile"
@@ -36,6 +41,7 @@ import { AskVTSPage } from "@/components/ask-vts"
 import { DocumentAgentPage } from "@/components/document-agent-page"
 import { ProposalBuilderPage } from "@/components/proposal-builder-page"
 import { DealStewardPage } from "@/components/deal-steward-page"
+import { TenantDigestEmailPage } from "@/components/tenant-digest-email"
 import { AmPipelineEmailPage, BrokerActionEmailPage, TenantFollowupEmailPage, LawyerLeaseEmailPage, OwnerUpdateEmailPage } from "@/components/deal-steward-emails"
 import { OptionsRightsPage } from "@/components/options-rights-page"
 import { CriticalDatesPage } from "@/components/critical-dates-page"
@@ -53,6 +59,9 @@ const BUDGET_SPACES: Record<string, string[]> = BUDGETS.reduce<Record<string, st
   acc[key] = acc[key]?.includes(label) ? acc[key] : [...(acc[key] ?? []), label]
   return acc
 }, {})
+import { ActivityPage } from "@/components/activity-page"
+import { TenantCoordinationPage } from "@/components/tenant-coordination-page"
+import { RemindersPage } from "@/components/reminders-page"
 import { AppraisalsPage } from "@/components/appraisals-page"
 import { CompsPage } from "@/components/comps-page"
 import { InsightsPortfolioDashboardsPage } from "@/components/insights-portfolio-dashboards-page"
@@ -73,6 +82,7 @@ import { TenantProfile, entityLabel, type TenantProfileHandle } from "@/componen
 import { tenantMeta } from "@/lib/tenants-data"
 import { AGGREGATE_PREFIX, entityTenants, isParentTenant, tenantFamily } from "@/lib/tenant-profile-data"
 import { PlanningPage } from "@/components/planning-page"
+import { TwoBuildingView } from "@/components/two-building-view"
 import { DealTasksPage } from "@/components/deal-tasks-page"
 import { DocVaultPage } from "@/components/doc-vault-page"
 import { AbstractionPage } from "@/components/abstraction-page"
@@ -82,7 +92,7 @@ import { AbstractByIdRoute } from "@/components/abstract-route"
 import { isLive } from "@/api/client"
 import { leaseForTenant, leaseForVaultTenant } from "@/lib/abstract-data"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
-import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, MoveInsOutsCard, TenantCoordinationCard, type PersonaNav } from "@/components/persona-cards"
+import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, MoveInsOutsCard, TenantCoordinationCard, TopTenantsCard, PipelineByStageCard, MyActionsCard, type PersonaNav } from "@/components/persona-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
 import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
@@ -142,7 +152,10 @@ function SidePushMain({ children, fullPage }: { children: React.ReactNode; fullP
   )
 }
 import { cn } from "@/lib/utils"
-import { type LucideIcon, UserCircle, BellRing, Activity, Pencil, Download, Share2, FileType2, FileSpreadsheet, ChevronDown, LayoutGrid, Table2, Map } from "lucide-react"
+import { AiAddDialog, useFileQueue } from "@/components/ai-add-dialog"
+import { BUDGET_IMPORT_ACCEPT, BUDGET_IMPORT_TYPES_LABEL } from "@/lib/budget-import"
+import type { BudgetVersionKind } from "@/lib/budget-versions"
+import { type LucideIcon, Activity, BellRing, UserCircle, Pencil, Download, Share2, FileType2, FileSpreadsheet, ChevronDown, LayoutGrid, Table2, Map } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
@@ -151,7 +164,7 @@ import buildingImg from "@/assets/building.jpg"
 // ── Overview view switcher ─────────────────────────────────────────────────────
 
 type OverviewCardId = "kpis" | "availability" | "financial" | "leasing" | "deal-actions" | "critical-dates" | "action-levers" | "deal-monitor" | "deal-hygiene"
-  | "approvals" | "idle-deals" | "rolling-leases" | "largest-vacancies" | "encumbrances" | "deals-vs-budget" | "reconciliation" | "deals-in-legal" | "broker-activity" | "monitor-agent" | "hygiene-agent" | "tenants-in-market" | "move-ins-outs" | "tenant-coordination"
+  | "approvals" | "idle-deals" | "rolling-leases" | "largest-vacancies" | "encumbrances" | "deals-vs-budget" | "reconciliation" | "deals-in-legal" | "broker-activity" | "monitor-agent" | "hygiene-agent" | "tenants-in-market" | "move-ins-outs" | "tenant-coordination" | "top-tenants" | "pipeline-stage" | "my-actions"
 
 interface OverviewView {
   id: string
@@ -181,6 +194,9 @@ const OVERVIEW_CARD_DEFS: { id: OverviewCardId; label: string; span: 1 | 1.5 | 2
   { id: "largest-vacancies", label: "Vacancy",              span: 1.5 },
   { id: "encumbrances",      label: "Encumbrances to clear", span: 1.5 },
   { id: "tenant-coordination", label: "Tenant coordination", span: 1.5 },
+  { id: "top-tenants",       label: "Top tenants",          span: 1.5 },
+  { id: "pipeline-stage",    label: "Pipeline by stage",    span: 1.5 },
+  { id: "my-actions",        label: "My actions",           span: 1.5 },
   { id: "deals-vs-budget",   label: "NER vs budget",        span: 1.5 },
   { id: "reconciliation",    label: "Deals and leases",     span: 1.5 },
   { id: "deals-in-legal",    label: "Deals in legal",       span: 1.5 },
@@ -198,7 +214,7 @@ const spanClass = (span: number) => SPAN_CLASS[Math.round(span * 2)] ?? ""
 const PERSONA_VIEWS: { id: string; name: string; cards: OverviewCardId[] }[] = [
   { id: "full", name: "Full overview", cards: ["availability", "financial", "leasing", "deal-actions", "critical-dates", "action-levers"] },
   { id: "portfolio", name: "Portfolio management", cards: ["rolling-leases", "largest-vacancies", "approvals", "deals-vs-budget", "critical-dates", "availability"] },
-  { id: "asset", name: "Asset management", cards: ["approvals", "rolling-leases", "idle-deals", "monitor-agent", "deals-vs-budget", "encumbrances", "critical-dates", "action-levers"] },
+  { id: "asset", name: "Asset management", cards: ["my-actions", "approvals", "pipeline-stage", "rolling-leases", "top-tenants", "idle-deals", "monitor-agent", "deals-vs-budget", "encumbrances", "critical-dates", "action-levers"] },
   { id: "leasing", name: "Leasing", cards: ["tenants-in-market", "largest-vacancies", "idle-deals", "monitor-agent", "leasing", "deal-actions"] },
   { id: "finance", name: "Finance", cards: ["deals-vs-budget", "reconciliation", "rolling-leases", "approvals", "financial", "action-levers"] },
   { id: "legal", name: "Legal", cards: ["encumbrances", "deals-in-legal", "reconciliation", "hygiene-agent", "critical-dates"] },
@@ -315,6 +331,7 @@ const portfolioFilterDefs = (): FilterDef[] => [
   { key: "_occupancy", label: "Occupancy", options: ["90% or more", "75 to 90%", "Under 75%"].map(v => ({ label: v, value: v })) },
   { key: "_vsBudget", label: "In-place rent vs budget", options: ["Above budget", "Below budget"].map(v => ({ label: v, value: v })) },
   { key: "_rollover", label: "Rollover, 12 mo", options: ["None", "Under 100K sf", "100K sf or more"].map(v => ({ label: v, value: v })) },
+  { key: "_size", label: "Building size", options: ["Under 500K sf", "500K to 1M sf", "1M sf or more"].map(v => ({ label: v, value: v })) },
   { key: "_walt", label: "WALT", options: ["Under 3 years", "3 to 5 years", "5+ years"].map(v => ({ label: v, value: v })) },
   { key: "_deals", label: "Active deals", options: ["None", "1 to 3", "4 or more"].map(v => ({ label: v, value: v })) },
 ]
@@ -327,6 +344,7 @@ function assetBuckets(id: string): Record<string, string> {
     _occupancy: k.occupancy >= 90 ? "90% or more" : k.occupancy >= 75 ? "75 to 90%" : "Under 75%",
     _vsBudget: k.uwDelta >= 0 ? "Above budget" : "Below budget",
     _rollover: k.rolloverSf === 0 ? "None" : k.rolloverSf < 100000 ? "Under 100K sf" : "100K sf or more",
+    _size: k.rsfSf < 500000 ? "Under 500K sf" : k.rsfSf < 1000000 ? "500K to 1M sf" : "1M sf or more",
     _walt: walt < 3 ? "Under 3 years" : walt < 5 ? "3 to 5 years" : "5+ years",
     _deals: k.activeDeals === 0 ? "None" : k.activeDeals <= 3 ? "1 to 3" : "4 or more",
   }
@@ -550,6 +568,7 @@ export const ASSET_DETAILS: Record<string, { city: string; image: string }> = {
   "200-berkeley":  { city: "Built 1947 · 28 floors · Office",   image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop&auto=format" },
 }
 
+import { downloadCsv } from "@/lib/export-csv"
 import { ASSET_KPIS, rollupKpis, type KpiTarget } from "@/lib/asset-kpis"
 import { STAGES } from "@/components/deals-table"
 export { ASSET_KPIS }
@@ -618,6 +637,33 @@ function enterPage(key: string): boolean {
   return false
 }
 
+function exportOverviewCsv(assets: { id: string; name: string }[]) {
+  downloadCsv("overview.csv", ["Asset", "Rentable area (sf)", "Vacant (sf)", "Occupancy"],
+    assets.map(a => {
+      const k = ASSET_KPIS[a.id]
+      return [a.name, k ? Math.round(k.rsfSf) : "", k ? Math.round(k.vacantSf) : "", k && k.rsfSf ? `${(((k.rsfSf - k.vacantSf) / k.rsfSf) * 100).toFixed(1)}%` : ""]
+    }))
+}
+
+function shareCurrentView() {
+  const url = window.location.href
+  const done = () => toast.success("Link copied", { description: "Anyone with access to the prototype can open this view." })
+  // Older browsers and embedded views block the clipboard API, so fall back to copying from a hidden field.
+  const fallback = () => {
+    const field = document.createElement("textarea")
+    field.value = url
+    field.className = "fixed -top-96 opacity-0"
+    document.body.appendChild(field)
+    field.select()
+    const ok = document.execCommand("copy")
+    field.remove()
+    if (ok) done()
+    else toast.error("Could not copy the link", { description: url })
+  }
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, fallback)
+  else fallback()
+}
+
 export default function App() {
   const [navCollapsed, setNavCollapsed] = React.useState(_initNavClosed)
   function parseHash() {
@@ -625,7 +671,7 @@ export default function App() {
     const [pathPart, queryPart] = raw.split("?")
     const parts = pathPart.split("/")
     const page = parts[0] || "dashboard"
-    const asset = parts[1] || "vts-tower"
+    const asset = parts[1] || getLanding() || "vts-tower"
     const params = new URLSearchParams(queryPart ?? "")
     return { page, asset, form: params.get("form"), dealId: params.get("deal"), tenant: params.get("tenant"), budget: params.get("budget"), edit: params.get("edit"), agentId: params.get("agent"), view: params.get("view"), comp: params.get("comp"), nav: params.get("nav"), pvView: params.get("pvView"), pvSort: params.get("pvSort"), pvDisplay: params.get("pvDisplay"), ovView: params.get("ovView"), tab: params.get("tab"), pane: params.get("pane") }
   }
@@ -687,10 +733,15 @@ export default function App() {
   const [selectedAbstractId, setSelectedAbstractId] = React.useState<string | null>(() => new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("abstractId"))
   const [selectedTenant, setSelectedTenant] = React.useState<string | null>(() => parseHash().tenant)
   const [selectedBudget, setSelectedBudget] = React.useState<Budget | null>(() => BUDGETS.find(b => b.id === parseHash().budget) ?? null)
-  const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new" || parseHash().budget === "new-ai")
+  const [addingBudget, setAddingBudget] = React.useState(() => parseHash().budget === "new")
   const [budgetAi, setBudgetAi] = React.useState(() => parseHash().budget === "new-ai")
+  const budgetFiles = useFileQueue()
+  const [budgetVersionKind, setBudgetVersionKind] = React.useState<BudgetVersionKind>("Original")
   const [editingBudget, setEditingBudget] = React.useState(() => Boolean(parseHash().budget) && parseHash().edit === "1")
   const [addingRequirement, setAddingRequirement] = React.useState(false)
+  const [requirementAi, setRequirementAi] = React.useState(false)
+  const requirementFiles = useFileQueue()
+  const keepRequirementOpen = React.useRef(false)
   // A Market profile (listing or building) opens over its list page; leaving that page closes it.
   const [marketDetail, setMarketDetail] = React.useState<{ kind: "listing" | "building"; id: string } | null>(null)
   React.useEffect(() => {
@@ -698,6 +749,7 @@ export default function App() {
   }, [currentPage])
   const [editingRequirement, setEditingRequirement] = React.useState<Requirement | null>(null)
   const [sessionRequirements, setSessionRequirements] = React.useState<Requirement[]>([])
+  const [removedRequirementIds, setRemovedRequirementIds] = React.useState<string[]>([])
   const [requirementOverrides, setRequirementOverrides] = React.useState<Record<string, Requirement>>({})
   const [sessionBudgets, setSessionBudgets] = React.useState<Budget[]>([])
   const [budgetOverrides, setBudgetOverrides] = React.useState<Record<string, Budget>>({})
@@ -714,7 +766,7 @@ export default function App() {
   const [isDark, setIsDark] = React.useState(() => document.documentElement.classList.contains("dark"))
 
   React.useEffect(() => {
-    const globalPages = ["ai", "theme", "principles", "activity", "reminders", "avatar", "inquiry-email", "inquiry-email-forward", "inquiry-email-confirm", "comp-email", "comp-email-forward", "comp-email-confirm", "ask-vts", "document-agent", "proposal-builder", "deal-monitor", "deal-monitor-email-am", "deal-monitor-email-broker", "deal-monitor-email-tenant", "deal-monitor-email-lawyer", "deal-monitor-email-owner", "filter-menu"]
+    const globalPages = ["ai", "theme", "principles", "activity", "reminders", "avatar", "inquiry-email", "inquiry-email-forward", "inquiry-email-confirm", "comp-email", "comp-email-forward", "comp-email-confirm", "ask-vts", "document-agent", "proposal-builder", "deal-monitor", "deal-monitor-email-am", "deal-monitor-email-broker", "deal-monitor-email-tenant", "deal-monitor-email-lawyer", "deal-monitor-email-owner", "tenant-digest-email", "filter-menu"]
     let base = globalPages.includes(currentPage)
       ? `/${currentPage}`
       : `/${currentPage}/${selectedAssetId}`
@@ -724,7 +776,8 @@ export default function App() {
     if (selectedDeal && dealPane && dealPane !== "updates") params.push(`pane=${dealPane}`)
     if (selectedDeal && dealForm) params.push(`form=${encodeURIComponent(dealForm)}`)
     if (currentPage === "tenants" && selectedTenant) params.push(`tenant=${encodeURIComponent(selectedTenant)}`)
-    if (currentPage === "budgets" && addingBudget) params.push(budgetAi ? "budget=new-ai" : "budget=new")
+    if (currentPage === "budgets" && addingBudget) params.push("budget=new")
+    else if (currentPage === "budgets" && budgetAi) params.push("budget=new-ai")
     else if (currentPage === "budgets" && selectedBudget) params.push(`budget=${selectedBudget.id}`, ...(editingBudget ? ["edit=1"] : []))
     if (currentPage === "ai" && agentView === "grid") params.push("view=grid")
     params.push(navCollapsed ? "nav=collapsed" : "nav=expanded")
@@ -784,7 +837,7 @@ export default function App() {
       }
       setSelectedTenant(page === "tenants" ? tenant : null)
       setSelectedBudget(page === "budgets" ? findBudgetRef.current(budget) : null)
-      setAddingBudget(page === "budgets" && (budget === "new" || budget === "new-ai"))
+      setAddingBudget(page === "budgets" && budget === "new")
       setBudgetAi(page === "budgets" && budget === "new-ai")
       setEditingBudget(page === "budgets" && Boolean(budget) && budget !== "new" && edit === "1")
       setSelectedAssetId(asset)
@@ -832,7 +885,7 @@ export default function App() {
 
   const PAGE_LABELS: Record<string, string> = {
     "dashboard": "Overview",
-    "stacking": hasSitePlan(selectedAssetId) ? "Site plan" : "Stacking plan", "spaces": "Spaces",
+    "stacking": hasSitePlan(selectedAssetId) ? "Site plan" : "Stacking plan", "spaces": "Spaces", "compare-buildings": "Compare buildings",
     "leases": "Leases", "critical-dates": "Critical dates", "options-rights": "Options", "tenants": "Tenants",
     "deals": "Deals", "deal-tasks": "Deal tasks", "tenant-coord": "Tenant coordination", "requirements": "Requirements",
     "planning": "Planning", "budgets": "Budgets", "appraisals": "Appraisals", "comps": "Comps", "doc-vault": "Doc vault",
@@ -954,8 +1007,6 @@ export default function App() {
     }
 
     if (page === "avatar")    return <GlobalPlaceholderPage icon={UserCircle} title="Profile" />
-    if (page === "reminders") return <GlobalPlaceholderPage icon={BellRing}    title="Reminders" />
-    if (page === "activity")  return <GlobalPlaceholderPage icon={Activity}    title="Activity Feed" />
 
     if (page === "ask-vts") return <AskVTSPage className="h-[calc(100vh-2rem)] flex-1" newChatKey={askVtsKey} />
     if (page === "inquiry-email") return <EmailFlow step="inbox" />
@@ -1010,6 +1061,15 @@ export default function App() {
     const pagedHeaderProps = pageLabel
       ? { ...headerProps, pageName: pageLabel }
       : headerProps
+
+    if (page === "reminders" || page === "activity") {
+      return (
+        <div className="space-y-4">
+          <BuildingHeader {...headerProps} image={<div className="flex shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 self-start" aria-hidden="true">{page === "reminders" ? <BellRing className="h-6 w-6 sm:h-7 sm:w-7" /> : <Activity className="h-6 w-6 sm:h-7 sm:w-7" />}</div>} name={<span>{page === "reminders" ? "Reminders" : "Activity feed"}</span>} pageName={undefined} address={page === "reminders" ? "Schedule email reminders about deals and set when idle deals nudge their owners." : "Updates, comments and emails across your deals."} city={undefined} badges={undefined} />
+          {page === "reminders" ? <RemindersPage /> : <ActivityPage />}
+        </div>
+      )
+    }
 
     if (page === "ai") {
       const agentsHeaderProps = {
@@ -1114,6 +1174,9 @@ export default function App() {
           case "approvals":         return <ApprovalsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "idle-deals":        return <IdleDealsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "rolling-leases":    return <RollingLeasesCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "top-tenants":       return <TopTenantsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "pipeline-stage":    return <PipelineByStageCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
+          case "my-actions":        return <MyActionsCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "largest-vacancies": return <LargestVacanciesCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "encumbrances":      return <EncumbrancesCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
           case "tenant-coordination": return <TenantCoordinationCard key={id} {...pcard(portfolioDeals,visibleAssetNames)} className={cls} />
@@ -1152,6 +1215,7 @@ export default function App() {
           {/* Filters, search, saved views and sort — above KPIs */}
           <div className="flex flex-wrap items-center gap-2">
             <FilterBar
+              className="md:min-w-76"
               filters={portfolioFilterDefs()}
               active={portfolioFilters}
               onToggle={(k, v) => setPortfolioFilters(prev => toggleFilterValue(prev, k, v))}
@@ -1174,7 +1238,7 @@ export default function App() {
                 onChange: v => setPortfolioCardSort(v ? (`${v.id}_${v.dir}` as PortfolioSortKey) : "name_asc"),
               } : undefined}
             />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center gap-2">
               {activePortfolioViewId === "pv-assets" && (
                 <div className="flex items-center gap-1">
                   <Button variant="outline" size="icon" onClick={() => { setPortfolioView("cards"); if (portfolioMapView) setPortfolioMapView(false) }}
@@ -1191,6 +1255,12 @@ export default function App() {
                   </Button>
                 </div>
               )}
+              {activePortfolioViewId === "pv-assets" && (portfolioMapView || portfolioView === "cards") && (
+                <>
+                  <Separator orientation="vertical" className="mx-1 bg-foreground/35 !h-5 !self-center" />
+                  <CardMetricsMenu />
+                </>
+              )}
               {activePortfolioViewId !== "pv-assets" && (
                 <CardManager
                   defs={PORTFOLIO_CARD_DEFS}
@@ -1206,17 +1276,17 @@ export default function App() {
                   <Download className="h-3.5 w-3.5" />Export<ChevronDown />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-40">
-                  <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => window.print()}><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => exportOverviewCsv(filteredVisibleAssets)}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button variant="outline"><Share2 className="h-3.5 w-3.5" />Share</Button>
+              <Button variant="outline" onClick={shareCurrentView}><Share2 className="h-3.5 w-3.5" />Share</Button>
             </div>
           </div>
 
           {activePortfolioViewId !== "pv-pipeline" && (
-            <KpiBar kpis={portfolioKpis} />
+            <KpiBar customizable kpis={portfolioKpis} />
           )}
 
           {/* View content */}
@@ -1288,6 +1358,27 @@ export default function App() {
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
           <SpacesPage key={selectedAssetId} initialFilters={kpiView?.page === "spaces" ? kpiView.filters : undefined} assets={spacesAssets} onSpaceClick={handleSpacesPageClick} />
+        </div>
+      )
+    }
+    if (page === "compare-buildings") {
+      return (
+        <div className="flex min-h-[calc(100vh-2rem)] flex-col">
+          <BuildingHeader {...pagedHeaderProps} />
+          <TwoBuildingView initialAssetId={selectedAssetId} />
+        </div>
+      )
+    }
+    if (page === "tenant-coord") {
+      return (
+        <div className="space-y-4">
+          <BuildingHeader {...pagedHeaderProps} />
+          <TenantCoordinationPage key={selectedAssetId} assetContext={isMultiAsset ? undefined : selectedAsset?.name} onOpenDeal={deal => {
+            setSelectedDeal(deal)
+            setSelectedDealStatus(deal.status as DealStatus)
+            setSelectedDealInitialTab("tenant-coordination")
+            setCurrentPage("deals")
+          }} />
         </div>
       )
     }
@@ -1491,15 +1582,19 @@ export default function App() {
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
           <RequirementsPage
-            onAddRequirement={() => setAddingRequirement(true)}
+            onAddRequirement={() => setRequirementAi(true)}
             onEditRequirement={setEditingRequirement}
             extraRequirements={sessionRequirements}
             overrides={requirementOverrides}
+            removedIds={removedRequirementIds}
           />
           <RequirementFormDialog
             open={addingRequirement || Boolean(editingRequirement)}
             requirement={editingRequirement}
-            onOpenChange={o => { if (!o) { setAddingRequirement(false); setEditingRequirement(null) } }}
+            tenantHint={requirementFiles.current ? requirementFiles.current.name.replace(/\.[^.]+$/, "") : undefined}
+            queueLabel={requirementFiles.label}
+            onDelete={r => { setRemovedRequirementIds(prev => [...prev, r.id]); setSessionRequirements(prev => prev.filter(x => x.id !== r.id)); toast.success("Requirement deleted", { description: r.tenant }) }}
+            onOpenChange={o => { if (o) return; if (keepRequirementOpen.current) { keepRequirementOpen.current = false; return } setAddingRequirement(false); setEditingRequirement(null); requirementFiles.clear() }}
             onSave={r => {
               if (editingRequirement) {
                 if (sessionRequirements.some(x => x.id === r.id)) setSessionRequirements(prev => prev.map(x => (x.id === r.id ? r : x)))
@@ -1508,10 +1603,17 @@ export default function App() {
               } else {
                 setSessionRequirements(prev => [r, ...prev])
                 toast.success("Requirement added", { description: r.tenant })
+                if (requirementFiles.advance()) { keepRequirementOpen.current = true; return }
               }
               setAddingRequirement(false)
               setEditingRequirement(null)
             }}
+          />
+          <AiAddDialog
+            open={requirementAi} onOpenChange={setRequirementAi} plural="requirements" singular="requirement"
+            accept=".pdf,.doc,.docx,.xlsx,.xls,.csv" typesLabel="PDF, Word or Excel documents, or emails saved as files"
+            onFiles={files => { requirementFiles.start(files); setRequirementAi(false); setAddingRequirement(true) }}
+            onManual={() => { requirementFiles.clear(); setAddingRequirement(true) }}
           />
         </div>
       )
@@ -1522,14 +1624,17 @@ export default function App() {
           assets={ASSETS.map(a => a.name)}
           spacesByAsset={BUDGET_SPACES}
           defaultAsset={selectedAsset?.name}
-          startWithAi={budgetAi}
-          onClose={() => { setAddingBudget(false); setBudgetAi(false) }}
+          key={budgetFiles.index}
+          initialFile={budgetFiles.current}
+          queueLabel={budgetFiles.label}
+          versionKind={budgetVersionKind}
+          onClose={() => { setAddingBudget(false); budgetFiles.clear() }}
           onSave={b => {
             setSessionBudgets(prev => [b, ...prev])
-            setAddingBudget(false)
-            setBudgetAi(false)
-            setSelectedBudget(b)
             toast.success("Budget added", { description: `${b.label} at ${assetFullName(b.asset)}.` })
+            if (budgetFiles.advance()) return
+            setAddingBudget(false)
+            setSelectedBudget(b)
           }}
         />
       )
@@ -1583,7 +1688,20 @@ export default function App() {
       return (
         <div className="space-y-4">
           <BuildingHeader {...pagedHeaderProps} />
-          <BudgetsPage assetFilter={assetFilter} onBudgetClick={b => { setSelectedBudget(b); setEditingBudget(true) }} onBudgetsAi={() => { setBudgetAi(true); setAddingBudget(true) }} extraBudgets={sessionBudgets} overrides={budgetOverrides} />
+          <BudgetsPage assetFilter={assetFilter} onBudgetClick={b => { setSelectedBudget(b); setEditingBudget(true) }} onBudgetsAi={() => setBudgetAi(true)} extraBudgets={sessionBudgets} overrides={budgetOverrides} />
+          <AiAddDialog
+            open={budgetAi} onOpenChange={setBudgetAi} plural="budgets" singular="budget"
+            accept={BUDGET_IMPORT_ACCEPT} typesLabel={BUDGET_IMPORT_TYPES_LABEL}
+            onFiles={files => { budgetFiles.start(files); setBudgetAi(false); setAddingBudget(true) }}
+            onManual={() => { budgetFiles.clear(); setAddingBudget(true) }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm text-muted-foreground">Save these files as</p>
+              <ToggleGroup type="single" value={budgetVersionKind} onValueChange={v => { if (typeof v === "string" && v) setBudgetVersionKind(v as BudgetVersionKind) }} className={cn(FILTER_TAB_GROUP_CLS, "w-full")} aria-label="Budget version">
+                {(["Original", "Reforecast"] as const).map(k => <ToggleGroupItem key={k} value={k} size="sm" className={cn(FILTER_TAB_ITEM_CLS, "flex-1")}>{k} version</ToggleGroupItem>)}
+              </ToggleGroup>
+            </div>
+          </AiAddDialog>
         </div>
       )
     }
@@ -1735,18 +1853,18 @@ export default function App() {
             onToggle={id => overviewViews.toggleCard(id as OverviewCardId)}
             onReorder={next => overviewViews.reorderCards(next.filter(id => overviewViews.liveCards.includes(id as OverviewCardId)) as OverviewCardId[])}
           />
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" />}>
                 <Download className="h-3.5 w-3.5" />Export<ChevronDown />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.print()}><FileType2 className="h-3.5 w-3.5 mr-2" />Export as PDF</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportOverviewCsv(ASSETS.filter(a => a.id === (selectedAsset?.id ?? "vts-tower")))}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Export as Excel</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline"><Share2 className="h-3.5 w-3.5" />Share</Button>
+            <Button variant="outline" onClick={shareCurrentView}><Share2 className="h-3.5 w-3.5" />Share</Button>
           </div>
         </div>
         {(() => {
@@ -1768,7 +1886,7 @@ export default function App() {
           function renderCard(id: OverviewCardId, stretched: number) {
             const cls = spanClass(stretched)
             switch (id) {
-              case "kpis":            return <KpiBar key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean), dealCounts(selectedAsset ? new Set([selectedAsset.name]) : selectedPortfolio ? new Set(ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id)).map(a => a.name)) : undefined), openKpi)} className={cls} />
+              case "kpis":            return <KpiBar customizable key={id} kpis={rollupKpis((selectedAsset ? [ASSET_KPIS[selectedAsset.id]] : selectedPortfolio ? selectedPortfolio.assetIds.map(id => ASSET_KPIS[id]) : Object.values(ASSET_KPIS)).filter(Boolean), dealCounts(selectedAsset ? new Set([selectedAsset.name]) : selectedPortfolio ? new Set(ASSETS.filter(a => selectedPortfolio.assetIds.includes(a.id)).map(a => a.name)) : undefined), openKpi)} className={cls} />
               case "availability":    return <AvailabilityOverview key={id} className={cls} occupiedSf={assetAvail.occupiedSf} vacantSf={assetAvail.vacantSf} vacantSpaces={assetAvail.vacantSpaces} planLabel={sitePlanAvail ? "View site plan" : undefined} deals={overviewDeals} onViewStackingPlan={() => setCurrentPage("stacking")} onSpaceClick={v => { setSelectedSpace({ suite: v.space, floor: "–", sf: v.sf, status: "Available", assetName: selectedAsset?.name }); setSelectedSpaceStatus("Available"); setCurrentPage("spaces") }} />
               case "financial":       return <FinancialPerformance key={id} className={cls} criticalDates={overviewDates} deals={overviewDeals} onViewReport={() => setCurrentPage("leases")} onNavigate={setCurrentPage} />
               case "leasing":         return <LeasingActivity key={id} className={cls} deals={overviewDeals} onViewAll={() => setCurrentPage("deals")} onDealClick={(d, tab) => { setSelectedDeal(d); setSelectedDealStatus(d.status as DealStatus); setSelectedDealInitialTab(tab); setCurrentPage("deals") }} />
@@ -1780,6 +1898,9 @@ export default function App() {
               case "approvals":         return <ApprovalsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
               case "idle-deals":        return <IdleDealsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
               case "rolling-leases":    return <RollingLeasesCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "top-tenants":       return <TopTenantsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "pipeline-stage":    return <PipelineByStageCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
+              case "my-actions":        return <MyActionsCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
               case "largest-vacancies": return <LargestVacanciesCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
               case "encumbrances":      return <EncumbrancesCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
               case "tenant-coordination": return <TenantCoordinationCard key={id} {...pcard(overviewDeals,overviewNames)} className={cls} />
@@ -1838,8 +1959,9 @@ export default function App() {
   if (currentPage === "deal-monitor-email-tenant")  return <TenantFollowupEmailPage />
   if (currentPage === "deal-monitor-email-lawyer")  return <LawyerLeaseEmailPage />
   if (currentPage === "deal-monitor-email-owner")   return <OwnerUpdateEmailPage />
+  if (currentPage === "tenant-digest-email")        return <TenantDigestEmailPage />
 
-  const standalonePages = ["theme", "principles", "filter-menu", "inquiry-email", "inquiry-email-forward", "inquiry-email-confirm", "comp-email", "comp-email-forward", "comp-email-confirm", "deal-monitor", "deal-monitor-email-am", "deal-monitor-email-broker", "deal-monitor-email-tenant", "deal-monitor-email-lawyer", "deal-monitor-email-owner", "document-agent", "proposal-builder"]
+  const standalonePages = ["theme", "principles", "filter-menu", "tenant-digest-email", "inquiry-email", "inquiry-email-forward", "inquiry-email-confirm", "comp-email", "comp-email-forward", "comp-email-confirm", "deal-monitor", "deal-monitor-email-am", "deal-monitor-email-broker", "deal-monitor-email-tenant", "deal-monitor-email-lawyer", "deal-monitor-email-owner", "document-agent", "proposal-builder"]
   if (standalonePages.includes(currentPage)) {
     return (
       <ChatPatternProvider onOpenChat={goAskVts}>
@@ -1874,6 +1996,8 @@ export default function App() {
           renderPage={renderPage}
         />
       </ChatPatternProvider>
+      <GlobalLeaseForm />
+      <GlobalTenantForm />
       <GlobalDealForm onAddProposal={d => { setSelectedDeal(d); setSelectedDealInitialTab("add-proposal"); setCurrentPage("deals") }} />
       <Toaster position="bottom-right" />
     </>

@@ -32,7 +32,7 @@ const GEO: Record<string, { market: string; submarket: string; city: string; own
 const LEADS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Foster"]
 // The inquiry types VTS offers on a deal.
 const INQUIRY = ["Costar", "Crexi", "Email", "Event", "Internal referral", "LoopNet", "Mailer", "Marketing website", "Open house", "Other", "Phone", "VTS Marketplace"]
-const SPACE_CONDITION = ["As-Is", "Pre-Built", "Warm Shell", "Cold Dark Shell"]
+const SPACE_CONDITION = ["Pre-existing", "Pre-built", "White box", "Core and shell"]
 const RETAIL_DEAL_TYPE = ["Permanent", "Specialty"]
 const RETAIL_SPACE_TYPE = ["Anchor", "Inline", "Pad site"]
 const REQUIREMENT = ["Office", "Retail", "Coworking", "Storage"]

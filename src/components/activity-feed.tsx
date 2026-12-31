@@ -186,11 +186,17 @@ export function UpdateCard({ entry }: { entry: FeedEntry }) {
   )
 }
 
-export function ActivityFeed({ entries, draftPrompt, showLogTour = true }: {
+/** Legacy tenant update types. */
+export const TENANT_UPDATE_TYPES = ["Email", "Phone call", "Meeting", "Event or entertainment", "Rent relief", "Renewal discussion", "Sustainability conversation", "Other"]
+
+export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateTypes }: {
   entries: FeedEntry[]
   draftPrompt: string
   showLogTour?: boolean
+  /** When set, the composer lets the author pick what kind of update it is. */
+  updateTypes?: string[]
 }) {
+  const [updateType, setUpdateType] = React.useState("")
   const [draft, setDraft] = React.useState("")
   const [posted, setPosted] = React.useState<FeedEntry[]>([])
   const [logAsTour, setLogAsTour] = React.useState(false)
@@ -205,12 +211,13 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true }: {
   function post() {
     const message = draft.trim()
     if (!message) return
-    const meta: FeedMeta | undefined = sentiment || logAsTour
-      ? { type: logAsTour ? "Tour" : "Update", date: "Just now", sentiment }
+    const meta: FeedMeta | undefined = sentiment || logAsTour || updateType
+      ? { type: logAsTour ? "Tour" : updateType || "Update", date: "Just now", sentiment }
       : undefined
     setPosted(prev => [{ initials: "ES", name: "You", timestamp: "Just now", message, kind: "comment", meta }, ...prev])
     setDraft("")
     setSentiment(undefined)
+    setUpdateType("")
   }
 
   return (
@@ -269,6 +276,18 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true }: {
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+            {updateTypes && (
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button size="sm" variant="outline" className="gap-1.5 text-primary border-primary/30 hover:bg-primary/5" />}>
+                  {updateType || "Update type"}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                  <DropdownMenuRadioGroup value={updateType} onValueChange={setUpdateType}>
+                    {updateTypes.map(t => <DropdownMenuRadioItem key={t} value={t}>{t}</DropdownMenuRadioItem>)}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {showLogTour && (
               <Button size="sm" variant="outline"
                 onClick={() => setLogAsTour(v => !v)}

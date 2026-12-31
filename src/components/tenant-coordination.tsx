@@ -44,7 +44,7 @@ const DAY = 86_400_000
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 const at = (s: string) => new Date(`${s}T12:00:00`)
 const addDays = (s: string, n: number) => iso(new Date(at(s).getTime() + n * DAY))
-const fmt = (s: string) => at(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+export const fmt = (s: string) => at(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
 const todayIso = () => iso(new Date())
 const diffDays = (a: string, b: string) => Math.round((at(a).getTime() - at(b).getTime()) / DAY)
 const UNIT_DAYS: Record<Unit, number> = { day: 1, week: 7, month: 30 }
@@ -106,10 +106,10 @@ export function startProject(setting: string): CoordinationProject {
   return { setting, leaseExecuted: addDays(todayIso(), -14), targetRcd: null, currentRcd: null, categories }
 }
 
-const allMilestones = (p: CoordinationProject) => p.categories.flatMap(c => c.milestones)
+export const allMilestones = (p: CoordinationProject) => p.categories.flatMap(c => c.milestones)
 
 /** Target date from the milestone's rule, which can follow another milestone's date. */
-function targetDate(p: CoordinationProject, m: Milestone, depth = 0): string | null {
+export function targetDate(p: CoordinationProject, m: Milestone, depth = 0): string | null {
   if (!m.rule) return m.date
   const days = m.rule.value * UNIT_DAYS[m.rule.unit]
   if (m.rule.anchor === LEASE_EXECUTED) return addDays(p.leaseExecuted, days)
@@ -119,8 +119,8 @@ function targetDate(p: CoordinationProject, m: Milestone, depth = 0): string | n
   return base ? addDays(base, days) : null
 }
 
-type Status = "none" | "on_track" | "delayed" | "rent_started"
-function projectStatus(p: CoordinationProject): { status: Status; days: number } {
+export type CoordinationStatus = "none" | "on_track" | "delayed" | "rent_started"
+export function projectStatus(p: CoordinationProject): { status: CoordinationStatus; days: number } {
   if (!p.targetRcd && !p.currentRcd) return { status: "none", days: 0 }
   const current = p.currentRcd ?? p.targetRcd!
   const target = p.targetRcd ?? current

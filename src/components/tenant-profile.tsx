@@ -16,6 +16,7 @@ import { cn, cardBase, sidebarBtn } from "@/lib/utils"
 import { KpiBar, type Kpi } from "@/components/kpi-bar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -26,7 +27,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
 import { TenantAvatar } from "@/components/tenant-avatar"
-import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
+import { ActivityFeed, TENANT_UPDATE_TYPES, type FeedEntry } from "@/components/activity-feed"
 import { PortfolioMap, type MapAsset } from "@/components/portfolio-map"
 import { AssetCard } from "@/components/portfolio-grid"
 import { PM_AGENTS } from "@/components/agents-page"
@@ -35,7 +36,7 @@ const PM_AGENT_ICON: Record<string, React.ElementType> = Object.fromEntries(PM_A
 import { TenantEmailDialog, type EmailDraft } from "@/components/tenant-email-dialog"
 import { TenantTaskDialog, type TaskDraft } from "@/components/tenant-task-dialog"
 import { useChatPattern } from "@/contexts/chat-pattern"
-import { LEASES, type Lease } from "@/components/leases-page"
+import { LEASES, subleasesOf, type Lease } from "@/components/leases-page"
 import { type Deal } from "@/components/deals-page"
 import { ASSET_MANAGER, tenantMeta, toIso } from "@/lib/tenants-data"
 import {
@@ -48,6 +49,12 @@ import {
 } from "@/lib/tenant-intelligence"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+
+import { RelationshipOwners } from "@/components/tenant-relationship-owners"
+import { TenantConnections } from "@/components/tenant-connections"
+import { setAffiliation, useAffiliation } from "@/lib/tenant-affiliations"
+import { DocumentList } from "@/components/deal-profile"
+import { RecordFormDialog, type RecordField, type RecordValues } from "@/components/record-form-dialog"
 
 const subCard = "rounded-xl border border-border bg-card p-4"
 
@@ -147,6 +154,15 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
   const contacts = React.useMemo(
     () => tenantContacts(tenants[0] ?? family.parent, family.parent, leases.length ? leases : allEntityLeases, deals),
     [tenants, family.parent, leases, allEntityLeases, deals],
+  )
+  const [contactAdds, setContactAdds] = React.useState<Contact[]>([])
+  const [contactEdits, setContactEdits] = React.useState<Record<string, Contact>>({})
+  const [contactRemoved, setContactRemoved] = React.useState<string[]>([])
+  const [contactForm, setContactForm] = React.useState<{ mode: "add" } | { mode: "edit"; contact: Contact } | null>(null)
+  const [contactToDelete, setContactToDelete] = React.useState<Contact | null>(null)
+  const shownContacts = React.useMemo(
+    () => [...contacts, ...contactAdds].filter(c => !contactRemoved.includes(c.name)).map(c => contactEdits[c.name] ?? c),
+    [contacts, contactAdds, contactEdits, contactRemoved],
   )
   const signals = React.useMemo(
     () => tenantSignals({ displayName: label, leases, allEntityLeases, scopeLeases, deals, family, contacts }),
@@ -416,7 +432,9 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
             <TabsTrigger value="deals">Deals</TabsTrigger>
             <TabsTrigger value="requirements">Requirements</TabsTrigger>
             <TabsTrigger value="leases">Leases</TabsTrigger>
+            <TabsTrigger value="subleases">Subleases</TabsTrigger>
             <TabsTrigger value="contacts">Contacts</TabsTrigger>
+            <TabsTrigger value="connections">Connections</TabsTrigger>
             <TabsTrigger value="info">Info</TabsTrigger>
           </TabsList>
 
@@ -436,6 +454,7 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
 
           <TabsContent value="info"><PanelErrorBoundary label="Info" resetKey={selection}>
             <div className="flex flex-col gap-4">
+              <AffiliationCard tenant={tenants[0] ?? family.parent} parent={family.parent} />
               <CompanyCard name={label} logo={tenants.find(t => t === family.parent) ?? tenants[0] ?? family.parent} parent={family.parent} company={company} />
               {quote && <StockCard quote={quote} />}
               <NewsCard name={newsSubject} feed={news} />
@@ -455,9 +474,20 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
             />
           </PanelErrorBoundary></TabsContent>
 
+          <TabsContent value="subleases"><PanelErrorBoundary label="Subleases" resetKey={selection}>
+            <SubleasesTab leases={leases} onOpenLease={onOpenLease} />
+          </PanelErrorBoundary></TabsContent>
+
+          <TabsContent value="connections"><PanelErrorBoundary label="Connections" resetKey={selection}>
+            <TenantConnections tenant={displayName} leases={leases} deals={deals} contacts={shownContacts} />
+          </PanelErrorBoundary></TabsContent>
+
           <TabsContent value="contacts"><PanelErrorBoundary label="Contacts" resetKey={selection}>
             <ContactsTab
-              contacts={contacts} tasks={tasks} lastEmailFor={lastEmailFor}
+              onAdd={() => setContactForm({ mode: "add" })}
+              onEdit={c => setContactForm({ mode: "edit", contact: c })}
+              onRemove={setContactToDelete}
+              contacts={shownContacts} tasks={tasks} lastEmailFor={lastEmailFor}
               onEmail={c => openEmail({ to: c.name })}
               onTask={c => openTask({ title: `Follow up with ${c.name}`, contactName: c.name })}
               onOpenEmails={() => openRight("updates", "emails")}
@@ -486,6 +516,7 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
             <TabsList variant="line" className={cn("max-w-full overflow-x-auto justify-start", rightCollapsed && "lg:hidden")}>
               <TabsTrigger value="updates">Updates</TabsTrigger>
               <TabsTrigger value="tasks">Tasks</TabsTrigger>
+              <TabsTrigger value="owners">Owners</TabsTrigger>
               <TabsTrigger value="operations">Operations</TabsTrigger>
               <TabsTrigger value="documents">Documents</TabsTrigger>
             </TabsList>
@@ -507,6 +538,7 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
                 key={`${selection}-${activityFilter}`}
                 entries={activity}
                 showLogTour={false}
+                updateTypes={TENANT_UPDATE_TYPES}
                 draftPrompt={`Draft a relationship update for ${label} covering their footprint ${place.where}, upcoming expirations, and recent conversations.`}
               />
             </div>
@@ -518,12 +550,40 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
 
           <TabsContent value="documents"><PanelErrorBoundary label="Documents" resetKey={selection}><DocumentsTab leases={leases} where={place.where} onOpenLease={onOpenLease} /></PanelErrorBoundary></TabsContent>
 
+          <TabsContent value="owners"><PanelErrorBoundary label="Owners" resetKey={selection}>
+            <RelationshipOwners tenant={displayName} leases={leases.map(l => ({ id: l.id, label: `${l.asset}, suite ${l.suite}` }))} />
+          </PanelErrorBoundary></TabsContent>
+
           <TabsContent value="operations"><PanelErrorBoundary label="Operations" resetKey={selection}><OperationsTab ops={ops} onAsk={message => openChat({ message })} /></PanelErrorBoundary></TabsContent>
           </div>
         </Tabs>
       </div>
       </div>
 
+      <ContactFormDialog
+        form={contactForm} onClose={() => setContactForm(null)} tenantName={displayName} taken={shownContacts.map(c => c.name)}
+        onSave={(c, previous) => {
+          if (previous) {
+            setContactEdits(prev => ({ ...prev, [previous.name]: c }))
+            toast.success("Contact updated", { description: c.name })
+          } else {
+            setContactAdds(prev => [...prev, c])
+            toast.success("Contact added", { description: c.name })
+          }
+        }}
+      />
+      <AlertDialog open={contactToDelete !== null} onOpenChange={o => { if (!o) setContactToDelete(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this contact?</AlertDialogTitle>
+            <AlertDialogDescription>This removes {contactToDelete?.name} from {displayName}. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (contactToDelete) setContactRemoved(prev => [...prev, contactToDelete.name]); setContactToDelete(null); toast.success("Contact deleted") }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <TenantEmailDialog open={emailOpen} onOpenChange={setEmailOpen} contacts={contacts} draft={emailDraft} tenantName={displayName} onSend={sendEmail} />
       <TenantTaskDialog open={taskOpen} onOpenChange={setTaskOpen} draft={taskDraft} owners={owners} links={links} defaultDue={addDays(today, 7)} onCreate={createTask} />
     </div>
@@ -651,6 +711,36 @@ type KnowItem = { icon: React.ElementType; title: string; text: string; tone?: "
 const BRIEF_TOGGLE_ITEM = "h-7 px-3 text-xs rounded-md text-sidebar-foreground/70 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
 
 /** Lease KPIs for the selected tenant and place, shown across the top of the profile. */
+function tenantSince(leases: Lease[]) {
+  const times = leases.map(l => { const [m, d, y] = l.lcd.split("/").map(Number); return new Date(y, (m || 1) - 1, d || 1).getTime() }).filter(n => !Number.isNaN(n))
+  return times.length ? String(new Date(Math.min(...times)).getFullYear()) : "Not set"
+}
+
+function SubleasesTab({ leases, onOpenLease }: { leases: Lease[]; onOpenLease?: (l: Lease) => void }) {
+  const rows = leases.flatMap(l => subleasesOf(l).map(s => ({ ...s, lease: l })))
+  if (rows.length === 0) return <Empty><EmptyHeader><EmptyDescription>No subleases on these leases.</EmptyDescription></EmptyHeader></Empty>
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Subtenant</TableHead><TableHead>Asset</TableHead><TableHead>Suite</TableHead>
+          <TableHead className="text-right">Size</TableHead><TableHead className="text-right">Base rent</TableHead><TableHead>LCD</TableHead><TableHead>LXD</TableHead><TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(r => (
+          <TableRow key={r.id}>
+            <TableCell className="font-medium text-foreground">{onOpenLease ? <Button variant="link" className="h-auto p-0" onClick={() => onOpenLease(r.lease)}>{r.subtenant}</Button> : r.subtenant}</TableCell>
+            <TableCell>{r.lease.asset}</TableCell><TableCell>{r.suite}</TableCell>
+            <TableCell className="text-right tabular-nums">{r.sf.toLocaleString()} sf</TableCell><TableCell className="text-right tabular-nums">${r.baseRent.toFixed(2)}</TableCell>
+            <TableCell className="whitespace-nowrap">{r.lcd}</TableCell><TableCell className="whitespace-nowrap">{r.lxd}</TableCell><TableCell><Badge variant="secondary">{r.status}</Badge></TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
 function tenantKpis(signals: ReturnType<typeof tenantSignals>, place: Place, leases: Lease[]): Kpi[] {
   const e = signals.exposure
   const sf = leases.reduce((a, l) => a + l.sf, 0)
@@ -659,6 +749,7 @@ function tenantKpis(signals: ReturnType<typeof tenantSignals>, place: Place, lea
   const kpis: Kpi[] = leases.length ? [
     { label: "Leased", value: `${fmtCompact(sf)} sf`, subtitle: `${assetCount} ${assetCount === 1 ? "asset" : "assets"}` },
     { label: "Annual rent", value: `$${fmtCompact(rent)}`, subtitle: `${leases.length} ${leases.length === 1 ? "lease" : "leases"}` },
+    { label: "Tenant since", value: tenantSince(leases), subtitle: `WALT ${(leases.reduce((a, l) => a + l.remaining * l.sf, 0) / Math.max(sf, 1) / 12).toFixed(1)} years` },
   ] : []
   if (e) {
     kpis.push({ label: "Share of rent", value: `${(e.rentShare * 100).toFixed(1)}%`, subtitle: e.rank > 0 && e.rank <= 10 ? `#${e.rank} in ${place.share}` : `of ${place.share} rent` })
@@ -845,6 +936,29 @@ function NewsCard({ name, feed }: { name: string; feed: NewsFeed }) {
         })}
       </ul>
     </section>
+  )
+}
+
+const AFFILIATION_FIELDS: RecordField[] = [
+  { key: "parent", label: "Parent company", section: "Affiliation", type: "text", required: true },
+  { key: "relationship", label: "Relationship", section: "Affiliation", type: "select", required: true, options: ["Subsidiary", "Division", "Branch", "Joint venture", "Same ownership", "Other"] },
+]
+
+function AffiliationCard({ tenant, parent }: { tenant: string; parent: string }) {
+  const saved = useAffiliation(tenant)
+  const [open, setOpen] = React.useState(false)
+  const current = saved ?? { parent, relationship: "Subsidiary" }
+  return (
+    <div className={cn(cardBase, "flex items-center justify-between gap-3")}>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-foreground">Affiliation</p>
+        <p className="text-sm text-muted-foreground">{current.parent === tenant ? "No parent company recorded" : `${current.relationship} of ${current.parent}`}</p>
+      </div>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Edit affiliation</Button>
+      <RecordFormDialog open={open} onOpenChange={setOpen} title="Edit affiliation" description={`Set the parent company for ${tenant}.`} submitLabel="Save affiliation"
+        idPrefix="affiliation" fields={AFFILIATION_FIELDS} initial={{ parent: current.parent, relationship: current.relationship }}
+        onSave={v => { setAffiliation(tenant, { parent: v.parent.trim(), relationship: v.relationship }); toast.success("Affiliation saved") }} />
+    </div>
   )
 }
 
@@ -1772,15 +1886,28 @@ function LeasesTab({ insights, view, onViewChange, assets, where, narrowed, hasL
   onTask: (l: Lease) => void
 }) {
   const [sortBy, setSortBy] = React.useState("expiration")
+  const [tenancy, setTenancy] = React.useState("all")
+  const allInsights = insights
+  insights = React.useMemo(() => (tenancy === "all" ? allInsights : allInsights.filter(i => i.lease.leaseStatus === tenancy)), [allInsights, tenancy])
   const sortedInsights = React.useMemo(() => [...insights].sort((a, b) =>
     sortBy === "size" ? b.lease.sf - a.lease.sf
       : sortBy === "rent" ? b.lease.baseRent - a.lease.baseRent
       : sortBy === "asset" ? a.lease.asset.localeCompare(b.lease.asset)
       : lxdIso(a.lease).localeCompare(lxdIso(b.lease))), [insights, sortBy])
+  const statusCount = (status: string) => allInsights.filter(i => i.lease.leaseStatus === status).length
+  const statusToggle = (
+    <ToggleGroup type="single" value={tenancy} onValueChange={v => { if (typeof v === "string" && v) setTenancy(v) }} className={FILTER_TAB_GROUP_CLS}>
+      <ToggleGroupItem value="all" size="sm" className={FILTER_TAB_ITEM_CLS}>All ({allInsights.length})</ToggleGroupItem>
+      <ToggleGroupItem value="In Place" size="sm" className={FILTER_TAB_ITEM_CLS}>In place ({statusCount("In Place")})</ToggleGroupItem>
+      <ToggleGroupItem value="Committed" size="sm" className={FILTER_TAB_ITEM_CLS}>Committed ({statusCount("Committed")})</ToggleGroupItem>
+      <ToggleGroupItem value="Expired" size="sm" className={FILTER_TAB_ITEM_CLS}>Expired ({statusCount("Expired")})</ToggleGroupItem>
+    </ToggleGroup>
+  )
   if (!insights.length) {
     return (
       <div className="flex flex-col items-center gap-3 py-10 text-center">
-        <p className="text-sm text-muted-foreground">No leases {where}.</p>
+        {allInsights.length > 0 && statusToggle}
+        <p className="text-sm text-muted-foreground">{allInsights.length > 0 ? "No leases with this status." : `No leases ${where}.`}</p>
         {narrowed && hasLeasesElsewhere && <Button variant="outline" size="sm" onClick={onShowAllAssets}>Show all assets</Button>}
       </div>
     )
@@ -1789,6 +1916,7 @@ function LeasesTab({ insights, view, onViewChange, assets, where, narrowed, hasL
   const tenantCount = new Set(leases.map(l => l.tenant)).size
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex"><div className="w-full">{statusToggle}</div></div>
       <TabToolbar view={view} onChange={onViewChange} sort={<SortSelect options={LEASE_SORTS} value={sortBy} onChange={setSortBy} />} />
       {view === "map" && <LeasesMap leases={leases} assets={assets} where={where} />}
       {view === "table" && <div className="hidden @xl:block"><LeasesTable leases={leases} insights={insights} showTenant={tenantCount > 1} onOpenLease={onOpenLease} /></div>}
@@ -1854,8 +1982,11 @@ function DealsMap({ deals, assets, where }: { deals: Deal[]; assets: MapAsset[];
 
 const GROUP_LABEL: Record<Contact["group"], string> = { tenant: "Tenant", broker: "Tenant rep brokers", internal: "Our team" }
 
-function ContactsTab({ contacts, tasks, lastEmailFor, onEmail, onTask, onOpenEmails, onOpenTasks }: {
+function ContactsTab({ contacts, tasks, lastEmailFor, onEmail, onTask, onOpenEmails, onOpenTasks, onAdd, onEdit, onRemove }: {
   contacts: Contact[]
+  onAdd: () => void
+  onEdit: (c: Contact) => void
+  onRemove: (c: Contact) => void
   tasks: TenantTask[]
   lastEmailFor: (name: string) => FeedEntry | undefined
   onEmail: (c: Contact) => void
@@ -1865,6 +1996,9 @@ function ContactsTab({ contacts, tasks, lastEmailFor, onEmail, onTask, onOpenEma
 }) {
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex justify-end">
+        <Button size="sm" className="gap-1.5" onClick={onAdd}><Plus className="h-3.5 w-3.5" />Add contact</Button>
+      </div>
       {(["tenant", "broker", "internal"] as const).map(group => {
         const list = contacts.filter(c => c.group === group)
         if (!list.length) return null
@@ -1897,6 +2031,8 @@ function ContactsTab({ contacts, tasks, lastEmailFor, onEmail, onTask, onOpenEma
                     )}
                     <div className="mt-auto flex flex-wrap gap-2 pt-1">
                       <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onTask(c)}><ListTodo className="h-3.5 w-3.5" />New task</Button>
+                      <Button size="sm" variant="ghost" onClick={() => onEdit(c)}>Edit</Button>
+                      <Button size="sm" variant="ghost" onClick={() => onRemove(c)}>Delete</Button>
                       {group !== "internal" && <Button size="sm" className="gap-1.5" onClick={() => onEmail(c)}><Mail className="h-3.5 w-3.5" />Email</Button>}
                     </div>
                   </article>
@@ -1907,6 +2043,57 @@ function ContactsTab({ contacts, tasks, lastEmailFor, onEmail, onTask, onOpenEma
         )
       })}
     </div>
+  )
+}
+
+const CONTACT_GROUPS: Record<string, Contact["group"]> = { Tenant: "tenant", Broker: "broker", Internal: "internal" }
+const CONTACT_ROLES = ["C-suite", "Leasing", "Facilities and operations", "Admin", "Construction", "Sustainability"]
+const PHONE_LABELS = ["Office", "Mobile", "Home", "Other"]
+const CONTACT_FIELDS: RecordField[] = [
+  { key: "name", label: "Name", section: "Contact", type: "text", required: true },
+  { key: "title", label: "Title", section: "Contact", type: "text" },
+  { key: "group", label: "Contact group", section: "Contact", type: "select", options: Object.keys(CONTACT_GROUPS) },
+  { key: "role", label: "Role", section: "Contact", type: "select", options: CONTACT_ROLES },
+  { key: "company", label: "Company", section: "Contact", type: "text" },
+  { key: "email", label: "Email", section: "Reach", type: "text", required: true },
+  { key: "phone", label: "Phone", section: "Reach", type: "text" },
+  { key: "phoneLabel", label: "Phone label", section: "Reach", type: "select", options: PHONE_LABELS },
+]
+
+function ContactFormDialog({ form, onClose, onSave, tenantName, taken }: {
+  form: { mode: "add" } | { mode: "edit"; contact: Contact } | null
+  onClose: () => void
+  onSave: (c: Contact, previous?: Contact) => void
+  tenantName: string
+  taken: string[]
+}) {
+  const previous = form?.mode === "edit" ? form.contact : undefined
+  const initial = React.useMemo<RecordValues>(() => ({
+    name: previous?.name ?? "", title: previous?.title ?? "", company: previous?.company ?? tenantName,
+    group: previous ? (Object.keys(CONTACT_GROUPS).find(k => CONTACT_GROUPS[k] === previous.group) ?? "Tenant") : "Tenant",
+    role: previous?.role ?? "", email: previous?.email ?? "", phone: previous?.phone ?? "", phoneLabel: previous?.phoneLabel ?? "Office",
+  }), [previous, tenantName])
+  return (
+    <RecordFormDialog
+      open={form !== null} onOpenChange={o => { if (!o) onClose() }} idPrefix="contact"
+      title={previous ? "Edit contact" : "Add contact"}
+      description="Contacts appear on the tenant profile and in email and task pickers. Fields marked with an asterisk are required."
+      submitLabel={previous ? "Save" : "Add contact"} fields={CONTACT_FIELDS} initial={initial}
+      check={v => {
+        const e: Record<string, string> = {}
+        if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Email must be a valid address"
+        if (v.name.trim() && v.name.trim() !== previous?.name && taken.includes(v.name.trim())) e.name = "A contact with this name already exists"
+        return e
+      }}
+      onSave={v => {
+        const name = v.name.trim()
+        onSave({
+          name, initials: name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase(), title: v.title.trim(), company: v.company.trim() || tenantName,
+          group: CONTACT_GROUPS[v.group] ?? "tenant", email: v.email.trim(), phone: v.phone.trim() || "Not set", touchpoints: previous?.touchpoints ?? 0,
+          lastContact: previous?.lastContact ?? "Never", assets: previous?.assets ?? [], role: v.role || undefined, phoneLabel: v.phoneLabel || undefined,
+        }, previous)
+      }}
+    />
   )
 }
 
@@ -2343,9 +2530,11 @@ function LeaseDocumentsCard({ lease, onOpenLease }: { lease: Lease; onOpenLease:
 }
 
 function DocumentsTab({ leases, where, onOpenLease }: { leases: Lease[]; where: string; onOpenLease: (l: Lease) => void }) {
-  if (!leases.length) return <Empty><EmptyHeader><EmptyDescription>No lease documents {where}.</EmptyDescription></EmptyHeader></Empty>
   return (
     <div className="flex flex-col gap-3">
+      <p className="text-sm font-semibold text-foreground">Tenant documents</p>
+      <DocumentList docs={[]} />
+      {!leases.length && <Empty><EmptyHeader><EmptyDescription>No lease documents {where}.</EmptyDescription></EmptyHeader></Empty>}
       {leases.map(l => <LeaseDocumentsCard key={l.id} lease={l} onOpenLease={onOpenLease} />)}
     </div>
   )

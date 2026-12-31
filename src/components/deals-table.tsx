@@ -30,6 +30,7 @@ import { getLatestHumanUpdate } from "@/components/deal-profile"
 import { dealMeta, dealTerms, rentMetrics } from "@/lib/deals-meta"
 import { TENANT_PARENT } from "@/lib/tenant-meta"
 import type { Deal } from "@/components/deals-page"
+import { staleLimitFor } from "@/lib/thresholds"
 
 // Deals list table, built on the shared DataTable. Modeled on the live deals list: contact, switchable size and
 // rent columns, proposal state, starring and reminders, an expandable deal terms row, an activity popover and
@@ -50,6 +51,16 @@ function idleDays(d: Deal) { return Math.max(0, daysSince(d.lastUpdated)) }
 // Mock benchmarks: stable per deal so sorting and filtering behave.
 function seed(d: Deal) { return Array.from(d.id).reduce((a, c) => a + c.charCodeAt(0), 0) }
 export function stageDays(d: Deal) { return idleDays(d) + 2 + (seed(d) % 45) }
+
+/** Sample probability by stage. A deal can carry its own value; the deal form already has a Probability field. */
+const STAGE_PROBABILITY: Record<string, number> = { Inquiry: 10, Touring: 25, Proposal: 40, LOI: 60, Legal: 80, "Lease Out": 90, Executed: 100 }
+export const dealProbability = (d: Deal) => d.probability ?? STAGE_PROBABILITY[d.stage] ?? 0
+export const PROBABILITY_BANDS = [
+  { id: "lt25", label: "Under 25%", test: (n: number) => n < 25 },
+  { id: "25-49", label: "25% to 49%", test: (n: number) => n >= 25 && n < 50 },
+  { id: "50-74", label: "50% to 74%", test: (n: number) => n >= 50 && n < 75 },
+  { id: "75+", label: "75% and above", test: (n: number) => n >= 75 },
+]
 
 /** AI action for a stale deal. Same button, hover glow, ping and sparkle as the agent icon button. */
 function NudgeBtn({ onClick }: { onClick: () => void }) {
@@ -469,6 +480,30 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         cell: ({ row }) => <div className="w-44 max-w-44"><UpdateCell deal={row.original} extra={comments[row.original.id] ?? []} onPost={postComment} /></div>,
       },
       {
+        id: "probability",
+        accessorFn: d => dealProbability(d),
+        header: numHeader("Probability"),
+        size: 110,
+        cell: ({ row }) => <span className="tabular-nums text-sm text-foreground/80">{dealProbability(row.original)}%</span>,
+      },
+      {
+        id: "daysInStage",
+        accessorFn: d => stageDays(d),
+        header: numHeader("Days in stage"),
+        size: 120,
+        cell: ({ row }) => {
+          const n = stageDays(row.original)
+          const limit = staleLimitFor(row.original.stage)
+          const flagged = n >= limit
+          return (
+            <Tooltip>
+              <TooltipTrigger render={<span className={cn("tabular-nums text-sm cursor-default", flagged ? "font-medium text-warning-text" : "text-foreground/80")} />}>{n}</TooltipTrigger>
+              <TooltipContent>{flagged ? `Flagged: ${n} days in ${row.original.stage}, limit ${limit}.` : `${n} days in ${row.original.stage}, flagged at ${limit}.`}</TooltipContent>
+            </Tooltip>
+          )
+        },
+      },
+      {
         id: "lastUpdated",
         accessorFn: d => d.lastUpdated,
         header: textHeader("Last updated"),
@@ -600,7 +635,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
       <DataTable
         data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "lastUpdated", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
           // The columns and order of the VTS deals table, then Follow up. Requirement size and Follow up start hidden.
-          columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "seekingSf", "sf", "asset", "space", "stage", "ner", "contact", "update", "lastUpdated", "nudge", "actions"],
+          columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "seekingSf", "sf", "asset", "space", "stage", "daysInStage", "probability", "ner", "contact", "update", "lastUpdated", "nudge", "actions"],
           columnVisibility: { seekingSf: false, nudge: false },
         } }}
         getRowCanExpand={row => Boolean(row.original.term)}

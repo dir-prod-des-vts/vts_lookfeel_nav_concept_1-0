@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useAiControls } from "@/lib/ai-controls"
 import { cn } from "@/lib/utils"
 import { Plus, Search, Sparkle } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -47,8 +48,9 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
   const useDsHeader = typeof name === "string" && !badges && (image === undefined || typeof image === "string")
 
   // Ask and search sit together as one grouped unit; each does its own job.
+  const ai = useAiControls()
   const askVtsBtn = (
-    <Button className="gap-1.5" onClick={handleAskVts}>
+    <Button className={cn("gap-1.5", !(ai.enabled && ai.chat) && "hidden")} onClick={handleAskVts}>
       <Sparkle className="h-3.5 w-3.5" />
       <span className="hidden sm:inline">Ask VTS</span>
       <span className="sm:hidden sr-only">Ask VTS</span>
@@ -57,9 +59,9 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
 
   return (
     <div className={cn(className)}>
-      <div className="flex items-stretch gap-4 py-3">
+      <div className="flex flex-wrap items-stretch gap-x-4 gap-y-2 py-3 sm:flex-nowrap">
         {useDsHeader ? (
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-56">
             <PageHeader data={{ type: "default", title: name as string, pageName, subtitle: address || undefined, logoSrc: image as string | undefined }} />
           </div>
         ) : (
@@ -72,9 +74,9 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
                   </div>
                 : <>{image}</>
             )}
-            <div className="flex-1 flex flex-col justify-center gap-1">
+            <div className="flex-1 min-w-0 basis-56 flex flex-col justify-center gap-1">
               <div className="flex items-center min-w-0">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight min-w-0">
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight min-w-0 break-words">
                   <span className="font-semibold">{name}</span>
                   {pageName && <>{" "}<span className="text-muted-foreground font-light whitespace-nowrap">| {pageName}</span></>}
                 </h1>
@@ -86,7 +88,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
             </div>
           </>
         )}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 ms-auto sm:ms-0">
           {actions}
           <ButtonGroup>
             {pattern === "popover" ? (
@@ -113,7 +115,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
             </Button>
           </ButtonGroup>
           {!DOCS_ONLY && (
-            <Button variant="highlight" size="icon-xl" shape="pill" aria-label="Add deal" className="ms-4" onClick={() => setAddDealOpen(true)}>
+            <Button variant="highlight" size="icon-xl" shape="pill" aria-label="Add deal" className="ms-2 sm:ms-4" onClick={() => setAddDealOpen(true)}>
               <Plus />
             </Button>
           )}

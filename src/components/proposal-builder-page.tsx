@@ -358,10 +358,10 @@ export function ProposalBuilderPage({ className, isDark = false, onToggleDark }:
   return (
     <HasTermsCtx.Provider value={hasTerms}>
     <div className={cn("flex flex-col h-screen overflow-hidden gap-4 p-4", className)}>
-      <div className="flex flex-1 min-h-0 rounded-2xl overflow-hidden bg-background border border-border/70 divide-x divide-border/40">
+      <div className="flex flex-1 min-h-0 flex-col lg:flex-row rounded-2xl overflow-hidden bg-background border border-border/70 divide-y lg:divide-y-0 lg:divide-x divide-border/40">
 
         {/* ── Left: AI chat ────────────────────────────────────────────────── */}
-        <div className="w-[340px] shrink-0 flex flex-col overflow-hidden min-h-0 bg-card">
+        <div className="w-full lg:w-[340px] max-h-[40vh] lg:max-h-none shrink-0 flex flex-col overflow-hidden min-h-0 bg-card">
 
           {/* Header */}
           <div className="flex items-center justify-between gap-2 px-4 pt-4 mb-3 shrink-0">
