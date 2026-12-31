@@ -255,7 +255,7 @@ export function ThemeShowcase({ isDark, onToggleDark }: ThemeShowcaseProps) {
       <div className="pb-[72px] border-b border-border">
         <div className="flex items-start justify-between mb-6">
           <Popover open={themeLogoOpen} onOpenChange={setThemeLogoOpen}>
-            <PopoverTrigger render={<div />} className="cursor-pointer focus:outline-none" aria-label="Open appearance settings">
+            <PopoverTrigger nativeButton={false} render={<div />} className="cursor-pointer focus:outline-none" aria-label="Open appearance settings">
               <svg width="555" height="160" viewBox="0 0 555 160" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-10 w-auto text-foreground hover:opacity-80 transition-opacity">
                 <path d="M262.948 37.923L282.271 99.5913L301.591 37.923H321.723L293.26 121.804H270.12L241.889 37.923H262.948Z" fill="currentColor"/>
                 <path d="M378.745 55.2793H351.903V37.923H425.601V55.2793H398.645V121.804H378.745V55.2793Z" fill="currentColor"/>

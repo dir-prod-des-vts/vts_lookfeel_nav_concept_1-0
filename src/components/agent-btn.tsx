@@ -177,7 +177,7 @@ function AgentBtnInner({ label, entity, onClick, variant = "icon", actionLabel, 
     return (
       <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
         <Tooltip open={popoverOpen ? false : undefined}>
-        <PopoverTrigger render={<span />}>
+        <PopoverTrigger nativeButton={false} render={<span />}>
           <TooltipTrigger render={<span />}>
           <Button
             variant="secondary"

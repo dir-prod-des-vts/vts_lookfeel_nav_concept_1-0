@@ -308,7 +308,7 @@ export function DealHealthPopover({
   const health = getDealHealth(dealId, stage)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<span />} onClick={e => { (e as React.MouseEvent).stopPropagation(); setOpen(true) }}>
+      <PopoverTrigger nativeButton={false} render={<span />} onClick={e => { (e as React.MouseEvent).stopPropagation(); setOpen(true) }}>
         {children}
       </PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-96 p-0 overflow-hidden bg-sidebar-accent border-0 shadow-xl">

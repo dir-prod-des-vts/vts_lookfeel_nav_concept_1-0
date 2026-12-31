@@ -372,7 +372,7 @@ export function CompEmailFlow({ step }: CompEmailFlowProps) {
           <Menu className="w-5 h-5" />
         </button>
         <Popover open={gmailLogoOpen} onOpenChange={setGmailLogoOpen}>
-          <PopoverTrigger render={<div className="shrink-0 cursor-pointer" />}>
+          <PopoverTrigger nativeButton={false} render={<div className="shrink-0 cursor-pointer" />}>
             <GmailLogo className="w-8 h-8" />
           </PopoverTrigger>
           <PopoverContent className="w-64 p-0 overflow-hidden" align="start">
