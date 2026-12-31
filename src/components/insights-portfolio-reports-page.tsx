@@ -475,10 +475,12 @@ export function InsightsPortfolioReportsPage() {
     <div className="space-y-4">
       <FilterMenu data={FILTER_DATA} value={filterValue} onValueChange={setFilterValue} pinnedFields={PINNED_FIELDS} />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {reports.map(r => (
-          <ReportCard key={r.id} report={r} busy={exporting === r.id} disabled={exporting === r.id || (r.requiresAssets && assets.length === 0)} onExport={() => run(r)} />
-        ))}
+      <div className={cardBase}>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {reports.map(r => (
+            <ReportCard key={r.id} report={r} busy={exporting === r.id} disabled={exporting === r.id || (r.requiresAssets && assets.length === 0)} onExport={() => run(r)} />
+          ))}
+        </div>
       </div>
 
       <LeasingExcelDialog open={dialog === "leasing-excel"} onOpenChange={o => !o && setDialog(null)} />

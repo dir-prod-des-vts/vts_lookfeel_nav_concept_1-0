@@ -1,9 +1,10 @@
-import * as React from "react"
 import { Bell, Info } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { PageBreadcrumb } from "@/components/page-breadcrumb"
+import { cardBase } from "@/lib/utils"
+import { useRouteParam } from "@/lib/route-state"
 import { BI_DATA_LATENCY, BI_LATENCY_TOOLTIP, PORTFOLIO_ALERTS, type PortfolioAlert } from "@/lib/insights-portfolio-alerts-data"
 
 function DataLatency() {
@@ -46,8 +47,9 @@ function AlertCard({ alert, onOpen }: { alert: PortfolioAlert; onOpen: (id: numb
 }
 
 export function InsightsPortfolioAlertsPage() {
-  const [openId, setOpenId] = React.useState<number | null>(null)
-  const open = PORTFOLIO_ALERTS.find((a) => a.id === openId) ?? null
+  const [openParam, setOpenParam] = useRouteParam("alert")
+  const open = PORTFOLIO_ALERTS.find((a) => String(a.id) === openParam) ?? null
+  const setOpenId = (id: number | null) => setOpenParam(id === null ? null : String(id))
 
   if (open) {
     return (
@@ -74,10 +76,12 @@ export function InsightsPortfolioAlertsPage() {
     <div className="space-y-4">
       <PageBreadcrumb crumbs={[{ label: "Insights" }, { label: "Portfolio alerts" }]} />
       <DataLatency />
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {PORTFOLIO_ALERTS.map((a) => (
-          <AlertCard key={a.id} alert={a} onOpen={setOpenId} />
-        ))}
+      <div className={cardBase}>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {PORTFOLIO_ALERTS.map((a) => (
+            <AlertCard key={a.id} alert={a} onOpen={setOpenId} />
+          ))}
+        </div>
       </div>
     </div>
   )

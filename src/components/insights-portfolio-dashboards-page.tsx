@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import { BarChart3, Download, Info } from "lucide-react"
 import { cn, cardBase } from "@/lib/utils"
+import { useRouteParam } from "@/lib/route-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -198,8 +199,9 @@ function DashboardDetail({ dashboard, onBack }: { dashboard: PortfolioDashboard;
 }
 
 export function InsightsPortfolioDashboardsPage() {
-  const [openId, setOpenId] = React.useState<number | null>(null)
-  const open = PORTFOLIO_DASHBOARDS.find(d => d.id === openId) ?? null
+  const [openParam, setOpenParam] = useRouteParam("dashboard")
+  const open = PORTFOLIO_DASHBOARDS.find(d => String(d.id) === openParam) ?? null
+  const setOpenId = (id: number | null) => setOpenParam(id === null ? null : String(id))
 
   if (open) return <DashboardDetail dashboard={open} onBack={() => setOpenId(null)} />
 
@@ -212,7 +214,7 @@ export function InsightsPortfolioDashboardsPage() {
       <PageBreadcrumb crumbs={[{ label: "Insights" }, { label: "Portfolio dashboards" }]} />
       <DataLatency />
       {sections.map(s => (
-        <section key={s.category} className="space-y-3">
+        <section key={s.category} className={cn(cardBase, "space-y-3")}>
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold text-foreground">{s.title}</h2>

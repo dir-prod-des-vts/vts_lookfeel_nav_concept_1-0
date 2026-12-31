@@ -91,6 +91,7 @@ import { AbstractPage } from "@/components/abstract-page"
 import { AbstractByIdRoute } from "@/components/abstract-route"
 import { isLive } from "@/api/client"
 import { leaseForTenant, leaseForVaultTenant } from "@/lib/abstract-data"
+import { navigate, markInitialEntry, isAppEntry, setRouteParam, previousHash } from "@/lib/route-state"
 import { DealMonitorCard, DealHygieneCard } from "@/components/pipeline-review-cards"
 import { ApprovalsCard, IdleDealsCard, RollingLeasesCard, LargestVacanciesCard, EncumbrancesCard, DealsVsBudgetCard, ReconciliationCard, DealsInLegalCard, BrokerActivityCard, MonitorAgentCard, HygieneAgentCard, TenantsInMarketCard, MoveInsOutsCard, TenantCoordinationCard, TopTenantsCard, PipelineByStageCard, MyActionsCard, type PersonaNav } from "@/components/persona-cards"
 import { ChatPatternProvider, type ChatCommand } from "@/contexts/chat-pattern"
@@ -614,7 +615,7 @@ const routeKey = (hash: string) => hash.replace(/([?&])nav=[^&]*&?/, "$1").repla
 const pageKeyOf = (hash: string) => {
   const [path, query = ""] = hash.split("?")
   const params = new URLSearchParams(query)
-  return [path, ...["deal", "tenant", "budget", "edit", "agent", "form"].map(k => params.get(k) ?? "")].join("|")
+  return [path, ...["deal", "tenant", "budget", "edit", "agent", "form", "lease", "space", "market", "dashboard", "alert"].map(k => params.get(k) ?? "")].join("|")
 }
 function scrollMainTo(top: number) {
   const main = document.querySelector<HTMLElement>("[data-page-scroll]") ?? document.querySelector("main")
@@ -635,6 +636,17 @@ function enterPage(key: string): boolean {
   if (pageStack.length > 1 && pageStack[pageStack.length - 2] === key) { pageStack.pop(); return true }
   pageStack.push(key)
   return false
+}
+
+// Detail views that live in the address. A lease is found again by its id. A space has no id of its own, so the
+// ones opened this session are remembered; a pasted link to a space opens the Spaces list instead.
+const spaceKey = (sp: SpaceRef) => [sp.assetName ?? "", sp.floor, sp.suite].join("|")
+const spaceRegistry: Record<string, SpaceRef> = {}
+const leaseFromParam = (id: string | null) => (id ? LEASES.find(l => l.id === id) ?? null : null)
+const spaceFromParam = (key: string | null) => (key ? spaceRegistry[key] ?? null : null)
+const marketFromParam = (v: string | null): { kind: "listing" | "building"; id: string } | null => {
+  const [kind, ...rest] = (v ?? "").split(":")
+  return (kind === "listing" || kind === "building") && rest.length ? { kind, id: rest.join(":") } : null
 }
 
 function exportOverviewCsv(assets: { id: string; name: string }[]) {
@@ -666,6 +678,8 @@ function shareCurrentView() {
 
 export default function App() {
   const [navCollapsed, setNavCollapsed] = React.useState(_initNavClosed)
+  // True from the moment the app asks the browser to go back until the address changes, so one close is one step.
+  const backPending = React.useRef(false)
   function parseHash() {
     const raw = window.location.hash.replace(/^#\//, "")
     const [pathPart, queryPart] = raw.split("?")
@@ -673,10 +687,9 @@ export default function App() {
     const page = parts[0] || "dashboard"
     const asset = parts[1] || getLanding() || "vts-tower"
     const params = new URLSearchParams(queryPart ?? "")
-    return { page, asset, form: params.get("form"), dealId: params.get("deal"), tenant: params.get("tenant"), budget: params.get("budget"), edit: params.get("edit"), agentId: params.get("agent"), view: params.get("view"), comp: params.get("comp"), nav: params.get("nav"), pvView: params.get("pvView"), pvSort: params.get("pvSort"), pvDisplay: params.get("pvDisplay"), ovView: params.get("ovView"), tab: params.get("tab"), pane: params.get("pane") }
+    return { page, asset, form: params.get("form"), dealId: params.get("deal"), tenant: params.get("tenant"), budget: params.get("budget"), edit: params.get("edit"), agentId: params.get("agent"), view: params.get("view"), comp: params.get("comp"), nav: params.get("nav"), pvView: params.get("pvView"), pvSort: params.get("pvSort"), pvDisplay: params.get("pvDisplay"), ovView: params.get("ovView"), tab: params.get("tab"), pane: params.get("pane"), lease: params.get("lease"), space: params.get("space"), market: params.get("market") }
   }
 
-  const programmaticNav = React.useRef(false)
   const [currentPage, setCurrentPage] = React.useState(() => (DOCS_ONLY && !DOCS_ONLY_PAGES.includes(parseHash().page) ? "doc-vault" : parseHash().page))
   const [selectedAssetId, setSelectedAssetId] = React.useState(() => parseHash().asset)
   // A KPI click opens the page that explains the number, with the filters that reproduce it.
@@ -722,9 +735,9 @@ export default function App() {
   const [portfolioFilters, setPortfolioFilters] = React.useState<Record<string, string[]>>({})
   const [portfolioSearch, setPortfolioSearch] = React.useState("")
   const [portfolioView, setPortfolioView] = React.useState<"cards" | "table">(() => parseHash().pvDisplay === "table" ? "table" : "cards")
-  const [selectedSpace, setSelectedSpace] = React.useState<SpaceRef | null>(null)
+  const [selectedSpace, setSelectedSpace] = React.useState<SpaceRef | null>(() => spaceFromParam(parseHash().space))
   const [selectedSpaceStatus, setSelectedSpaceStatus] = React.useState<SpaceStatus>("Available")
-  const [selectedLease, setSelectedLease] = React.useState<Lease | null>(null)
+  const [selectedLease, setSelectedLease] = React.useState<Lease | null>(() => leaseFromParam(parseHash().lease))
   const [selectedAbstract, setSelectedAbstract] = React.useState<Lease | null>(() => {
     const opened = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("abstract")
     return opened ? leaseForTenant(opened, undefined) ?? null : null
@@ -743,7 +756,7 @@ export default function App() {
   const requirementFiles = useFileQueue()
   const keepRequirementOpen = React.useRef(false)
   // A Market profile (listing or building) opens over its list page; leaving that page closes it.
-  const [marketDetail, setMarketDetail] = React.useState<{ kind: "listing" | "building"; id: string } | null>(null)
+  const [marketDetail, setMarketDetail] = React.useState<{ kind: "listing" | "building"; id: string } | null>(() => marketFromParam(parseHash().market))
   React.useEffect(() => {
     setMarketDetail(d => (d && currentPage !== (d.kind === "listing" ? "listings" : "buildings") ? null : d))
   }, [currentPage])
@@ -780,6 +793,9 @@ export default function App() {
     else if (currentPage === "budgets" && budgetAi) params.push("budget=new-ai")
     else if (currentPage === "budgets" && selectedBudget) params.push(`budget=${selectedBudget.id}`, ...(editingBudget ? ["edit=1"] : []))
     if (currentPage === "ai" && agentView === "grid") params.push("view=grid")
+    if (currentPage === "leases" && selectedLease) params.push(`lease=${encodeURIComponent(selectedLease.id)}`)
+    if (currentPage === "spaces" && selectedSpace) { spaceRegistry[spaceKey(selectedSpace)] = selectedSpace; params.push(`space=${encodeURIComponent(spaceKey(selectedSpace))}`) }
+    if (marketDetail && currentPage === (marketDetail.kind === "listing" ? "listings" : "buildings")) params.push(`market=${marketDetail.kind}:${encodeURIComponent(marketDetail.id)}`)
     params.push(navCollapsed ? "nav=collapsed" : "nav=expanded")
     params.push(DOCS_ONLY ? "mode=docs" : "mode=full")
     const isPortfolioPage = currentPage === "dashboard" && (selectedAssetId === "all" || PORTFOLIOS.some(p => p.id === selectedAssetId))
@@ -788,25 +804,40 @@ export default function App() {
       params.push(`pvDisplay=${portfolioMapView ? "map" : portfolioView}`)
     }
     // ovView intentionally not written to URL — bookmark is source of truth on refresh
-    if (currentPage === "doc-vault" || currentPage === "abstraction") {
-      // These pages keep their own state in the hash query (filters, task, tab, tenant); carry it over.
+    // Doc vault and Abstraction keep their own state in the address (filters, task, tab, tenant). Any other page may
+    // keep a detail view there too (an Insights dashboard), so what this effect does not own is carried over, as long
+    // as the page has not changed.
+    const pageOwnsQuery = currentPage === "doc-vault" || currentPage === "abstraction"
+    if (pageOwnsQuery) {
       if (selectedAbstract) params.push(`abstract=${encodeURIComponent(selectedAbstract.tenant)}`)
       else if (selectedAbstractId) params.push(`abstractId=${encodeURIComponent(selectedAbstractId)}`)
-      const APP_KEYS = new Set(["deal", "pane", "form", "budget", "edit", "view", "nav", "mode", "pvSort", "pvDisplay", "pvView", "ovView", "comp", "agent", "abstract", "abstractId"])
-      const existing = new URLSearchParams(window.location.hash.split("?")[1] ?? "")
-      existing.forEach((value, key) => { if (!APP_KEYS.has(key)) params.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`) })
+    }
+    const [currentPath, currentQuery = ""] = window.location.hash.split("?")
+    if (pageOwnsQuery || currentPath === `#${base}`) {
+      const OWNED = new Set(["deal", "pane", "form", "budget", "edit", "view", "nav", "mode", "pvSort", "pvDisplay", "pvView", "ovView", "comp", "agent", "abstract", "abstractId", "lease", "space", "market", ...(pageOwnsQuery ? [] : ["tab", "tenant"])])
+      new URLSearchParams(currentQuery).forEach((value, key) => { if (!OWNED.has(key)) params.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`) })
     }
     if (params.length) base += `?${params.join("&")}`
     if (window.location.hash !== `#${base}`) {
-      programmaticNav.current = true
-      window.location.hash = base
       const nextPageKey = pageKeyOf(`#${base}`)
+      const samePage = pageKeyOf(window.location.hash) === nextPageKey
+      if (backPending.current) return
+      // Closing a detail view, or a breadcrumb back to the page before this one, steps back in history instead of
+      // adding another entry, so the browser's Back button does not walk the same two pages in a circle.
+      if (!samePage && window.history.state?.app === 1 && (previousHash() ?? "") !== "" && pageKeyOf(previousHash() ?? "") === nextPageKey) {
+        backPending.current = true
+        window.setTimeout(() => { backPending.current = false }, 400)
+        window.history.back()
+        return
+      }
+      // A different page, detail view or form is a new history entry; a tab, the nav or a sort order is not.
+      navigate(`#${base}`, { replace: samePage })
       if (nextPageKey !== lastPageKey) {
         lastPageKey = nextPageKey
         scrollMainTo(enterPage(nextPageKey) ? scrollByRoute[routeKey(`#${base}`)] ?? 0 : 0)
       }
     }
-  }, [currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView, selectedAbstract, selectedAbstractId])
+  }, [marketDetail, selectedLease, selectedSpace, currentPage, selectedAssetId, selectedDeal, dealTab, dealPane, dealForm, selectedTenant, selectedBudget, addingBudget, budgetAi, editingBudget, agentView, navCollapsed, portfolioCardSort, portfolioMapView, portfolioView, selectedAbstract, selectedAbstractId])
 
   React.useEffect(() => {
     const onScroll = (e: Event) => {
@@ -818,17 +849,30 @@ export default function App() {
 
   React.useEffect(() => {
     const onHashChange = () => {
-      if (programmaticNav.current) { programmaticNav.current = false; return }
+      backPending.current = false
       // Back, forward or a pasted link: return to where this page was left, or the top.
       lastPageKey = pageKeyOf(window.location.hash)
       enterPage(lastPageKey)
       scrollMainTo(scrollByRoute[routeKey(window.location.hash)] ?? 0)
-      const { page, asset, dealId, tenant, budget, edit, agentId, comp, nav, pvView, pvSort, pvDisplay, ovView, tab: hashTab, pane: hashPane, form: hashForm } = parseHash()
-      if (nav === "collapsed") setNavCollapsed(true)
-      else if (nav === "expanded") setNavCollapsed(false)
+      const { page, asset, dealId, tenant, budget, edit, agentId, comp, nav, pvView, pvSort, pvDisplay, ovView, tab: hashTab, pane: hashPane, form: hashForm, lease: hashLease, space: hashSpace, market: hashMarket } = parseHash()
+      // Going back or forward keeps the nav as it is now: it is a preference, not part of the page. A pasted or
+      // scripted link (one this app did not write) can still set it.
+      if (!isAppEntry()) {
+        if (nav === "collapsed") setNavCollapsed(true)
+        else if (nav === "expanded") setNavCollapsed(false)
+      }
       setCurrentPage(page)
-      if (page === "spaces") setSelectedSpace(null)
-      if (page === "leases") setSelectedLease(null)
+      const space = page === "spaces" ? spaceFromParam(hashSpace) : null
+      setSelectedSpace(space)
+      if (space) setSelectedSpaceStatus((space.status as SpaceStatus) ?? "Available")
+      const lease = page === "leases" ? leaseFromParam(hashLease) : null
+      setSelectedLease(lease)
+      if (lease) setSelectedLeaseStatus(lease.status as LeaseStatus)
+      setMarketDetail(marketFromParam(hashMarket))
+      // An address that names something this session cannot open (a pasted space link) loses that part in place,
+      // so Back never lands on an entry that rewrites itself.
+      if (hashSpace && !space) setRouteParam("space", null, { replace: true })
+      if (hashLease && !lease) setRouteParam("lease", null, { replace: true })
       if (page === "doc-vault" || page === "abstraction") {
         const q = new URLSearchParams(window.location.hash.split("?")[1] ?? "")
         const opened = q.get("abstract")
@@ -858,6 +902,8 @@ export default function App() {
         setSelectedDeal(null)
       }
     }
+    markInitialEntry()
+    // Back and forward fire popstate and hashchange together; an address this app did not write fires only hashchange.
     window.addEventListener("hashchange", onHashChange)
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
