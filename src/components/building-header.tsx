@@ -49,8 +49,10 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
 
   // Ask and search sit together as one grouped unit; each does its own job.
   const ai = useAiControls()
+  // With AI chat off the Ask button is not rendered at all, so Search stands alone with its own rounded corners.
+  const showAsk = ai.enabled && ai.chat
   const askVtsBtn = (
-    <Button className={cn("gap-1.5", !(ai.enabled && ai.chat) && "hidden")} onClick={handleAskVts}>
+    <Button className="gap-1.5" onClick={handleAskVts}>
       <Sparkle className="h-3.5 w-3.5" />
       <span className="hidden sm:inline">Ask VTS</span>
       <span className="sm:hidden sr-only">Ask VTS</span>
@@ -91,7 +93,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
         <div className="flex items-center gap-2 shrink-0 ms-auto sm:ms-0">
           {actions}
           <ButtonGroup>
-            {pattern === "popover" ? (
+            {!showAsk ? null : pattern === "popover" ? (
               <Popover open={popoverOpen} onOpenChange={setPopoverOpen} modal={false}>
                 <PopoverTrigger render={askVtsBtn} />
                 <PopoverContent side="bottom" align="end" className="p-0 overflow-hidden w-auto" sideOffset={8}>
@@ -109,7 +111,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
                 </PopoverContent>
               </Popover>
             ) : askVtsBtn}
-            <ButtonGroupSeparator />
+            {showAsk && <ButtonGroupSeparator />}
             <Button size="icon" aria-label="Search">
               <Search className="h-3.5 w-3.5" />
             </Button>
