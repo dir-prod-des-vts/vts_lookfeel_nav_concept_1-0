@@ -790,6 +790,7 @@ function pullableDeals(deal: Deal): (CompareCard & { sub: string })[] {
 }
 
 function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetails }: { deal: Deal; stageIdx: number; rounds?: ProposalRound[]; onCashflow?: (rounds: ProposalRound[], index: number) => void; onDetails?: (round: ProposalRound) => void }) {
+  const fieldPrefs = useProposalFieldPrefs()
   const [measure, setMeasure] = React.useState<ProposalMeasure>("psf-yr")
   const [sortOrder, setSortOrder] = React.useState<ProposalSort>("desc")
   const [sortOpen, setSortOpen] = React.useState(false)
@@ -881,7 +882,6 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
   }
   const baseLabel = (b: CompareCard | null) => (b ? (b.kind === "budget" ? "Budget" : b.round.label) : undefined)
   const rounds4cash = visible.map(c => c.round)
-  const fieldPrefs = useProposalFieldPrefs()
   const fieldsEdited = fieldsCustomized(fieldPrefs)
   const ctxFor = (r: ProposalRound): Omit<FieldContext, "sf"> => {
     const idx = rounds.findIndex(x => x.label === r.label)
