@@ -33,7 +33,7 @@ import {
   Briefcase, Globe, Mail, DollarSign, Layers, Target,
   Star, Home, SquareStack, Scale, Trophy, Plus,
   ChevronRight,
-  Pencil, Pin, Lock, LockOpen, Settings,
+  Pencil, Pin, Lock, LockOpen, Settings, MoreHorizontal,
 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -50,10 +50,14 @@ import { RestrictionsCard } from "@/components/restrictions-card"
 import { CounterLoiDialog } from "@/components/counter-loi-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { KpiStrip, StatementLines, buildColumn, statementLayout, withoutLead, cellVariance, dollarPrefix, withDollar, type StatementColumn } from "@/components/proposal-statement"
+import { ProposalFieldsPanel } from "@/components/proposal-fields-panel"
+import { useProposalFieldPrefs, fieldsCustomized, type FieldContext } from "@/lib/proposal-fields"
 import { useProposalFlags, setMostLikely, setValidUntil, validityState } from "@/lib/proposal-flags"
 import { setDealFirm, useDealFirms } from "@/lib/deal-firms"
 import { EMAIL_FIELD_LABEL, useDealEmailUpdates } from "@/lib/deal-email-updates"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { downloadCsv } from "@/lib/export-csv"
 import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
 import { EncumbranceClearing } from "@/components/encumbrance-clearing"
@@ -510,59 +514,6 @@ function buildProposals(deal: Deal): ProposalRound[] {
 }
 
 
-// Financial statement lines per proposal card
-type FinLine = {
-  label: string
-  value: string
-  prefix?: "$"
-  bold?: boolean
-  dividerAbove?: "single" | "double"
-  color?: "success"
-  /** The amount in the chosen measure, before formatting, so a card can be compared with a baseline. */
-  raw: number
-}
-
-function buildLines(r: ProposalRound, sf: number, measure: ProposalMeasure): FinLine[] {
-  // All figures computed on a total-term basis first
-  const { yrs, baseRentTotal, abated, opex, retax, grossRev, totalExp, netRev, ti, commission, capital, ncf } = roundAmounts(r, sf)
-
-  // Scale factor to selected measure
-  const scale = measure === "psf-yr" ? 1 / (sf * yrs)
-              : measure === "psf-mo"  ? 1 / (sf * yrs * 12)
-              : measure === "annual"  ? 1 / yrs
-              : measure === "monthly" ? 1 / (yrs * 12)
-              : 1 // total
-
-  const fmt = (n: number) => {
-    const v = n * scale
-    const abs = Math.abs(v)
-    const s = abs >= 1_000_000
-      ? `${(abs / 1_000_000).toFixed(2)}M`
-      : abs >= 1_000
-      ? abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : abs.toFixed(2)
-    return v < 0 ? `(${s})` : s
-  }
-
-  const line = (label: string, n: number, extra: Partial<FinLine> = {}): FinLine => ({ label, value: fmt(n), raw: n * scale, ...extra })
-  return [
-    line("Base rent",           baseRentTotal, { prefix: "$" }),
-    line("Abated base rent",    abated),
-    line("Opex recovery",       opex),
-    line("RE tax recovery",     retax),
-    line("Abated recoveries",   0),
-    line("Gross revenue",       grossRev,  { bold: true, dividerAbove: "single" }),
-    line("Opex",                -opex),
-    line("Real estate taxes",   -retax),
-    line("Total expenses",      totalExp,  { bold: true, dividerAbove: "single" }),
-    line("Net revenue",         netRev,    { bold: true, dividerAbove: "double", prefix: "$" }),
-    line("Tenant improvements", ti),
-    line("Commissions",         commission),
-    line("Capital",             capital,   { bold: true, dividerAbove: "single" }),
-    line("Net cash flow",       ncf,       { bold: true, dividerAbove: "single", prefix: "$", color: ncf > 0 ? "success" : undefined }),
-  ]
-}
-
 const PARTY_CONFIG: Record<ProposalRound["party"], { divider: string; tone: BadgeTone | "secondary"; pillText: string }> = {
   prior:       { divider: "border-b-2 border-b-border",        tone: "neutral",  pillText: "Budget"      },
   landlord:    { divider: "border-b-2 border-b-primary",       tone: "info",      pillText: "Landlord"    },
@@ -623,19 +574,59 @@ function ProposalMarkers({ dealId, rounds }: { dealId: string; rounds: ProposalR
       {flags.mostLikely && <span className="inline-flex items-center gap-1.5"><Badge variant="success">Most likely</Badge>{flags.mostLikely}</span>}
       {dated.map(([label, date]) => {
         const st = validityState(date)
-        return <span key={label} className="inline-flex items-center gap-1.5">{st !== "ok" && <Badge variant={st === "expired" ? "destructive" : "warning"}>{st === "expired" ? "Expired" : "Expires soon"}</Badge>}{label} valid until {fmtDate(date)}</span>
+        return <span key={label} className="inline-flex items-center gap-1.5">{st !== "ok" && <Badge variant={st === "expired" ? "destructive" : "warning"}>{st === "expired" ? "Expired" : "Expires soon"}</Badge>}{label} expires {fmtDate(date)}</span>
       })}
     </div>
   )
 }
 
-function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { round: ProposalRound; sf: number; measure: ProposalMeasure; compare?: CardCompare; onCashflow?: () => void; onDetails?: () => void }) {
+/** Most likely and expiry date, kept out of the way in a menu at the top right of a card or table column. */
+function ProposalMoreMenu({ label, mostLikely, onMostLikely, validUntil, onValidUntil }: { label: string; mostLikely?: boolean; onMostLikely?: () => void; validUntil?: string; onValidUntil?: (date: string) => void }) {
+  const [open, setOpen] = React.useState(false)
+  const [date, setDate] = React.useState(validUntil ?? "")
+  if (!onMostLikely && !onValidUntil) return null
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`More actions for ${label}`} className="-mr-1.5 text-muted-foreground" />}>
+          <MoreHorizontal className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {onMostLikely && <DropdownMenuItem onClick={onMostLikely}>{mostLikely ? "Unmark as most likely" : "Mark as most likely"}</DropdownMenuItem>}
+          {onValidUntil && <DropdownMenuItem onClick={() => { setDate(validUntil ?? ""); setOpen(true) }}>{validUntil ? "Change expiry date" : "Set expiry date"}</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {onValidUntil && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Expiry date</DialogTitle>
+              <DialogDescription>{label}. Shows up in My actions a week before it ends.</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`valid-${label}`}>Date</Label>
+              <Input id={`valid-${label}`} type="date" value={date} onChange={e => setDate(e.target.value)} />
+            </div>
+            <DialogFooter>
+              {validUntil && <Button variant="ghost" onClick={() => { onValidUntil(""); setOpen(false) }}>Clear</Button>}
+              <Button disabled={!date} onClick={() => { onValidUntil(date); setOpen(false) }}>Save</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+function ProposalCard({ round, sf, measure, compare, fieldCtx, onCashflow, onDetails }: { round: ProposalRound; sf: number; measure: ProposalMeasure; compare?: CardCompare; fieldCtx?: Omit<FieldContext, "sf">; onCashflow?: () => void; onDetails?: () => void }) {
   const metric = compare?.metric ?? "ner"
   const base = compare?.base ?? null
   const varMode = compare?.varMode ?? "pct"
   const showVariance = Boolean(compare?.showVariance)
-  const lines = buildLines(round, sf, measure)
-  const baseLines = base ? buildLines(base, sf, measure) : null
+  const prefs = useProposalFieldPrefs()
+  const column = buildColumn(round, sf, measure, fieldCtx ?? {})
+  const baseColumn = base ? buildColumn(base, sf, measure, fieldCtx ?? {}) : null
+  const layout = statementLayout(prefs, [column], prefs.hideEmpty)
   const cfg = PARTY_CONFIG[round.party]
 
   const termYrs = round.term / 12
@@ -653,24 +644,29 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
       onDrop={compare?.drag ? e => { e.preventDefault(); compare.drag?.onDrop() } : undefined}
       onDragEnd={compare?.drag?.onDragEnd}
     >
-      {/* Header */}
-      <div className={cn("px-4 pt-4 pb-3 space-y-2.5", cfg.divider)}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2">
-            {compare?.onCheck && !compare.isBaseline && (
-              <Checkbox checked={Boolean(compare.checked)} onCheckedChange={c => compare.onCheck?.(Boolean(c))} aria-label={`Compare ${round.label}`} className="size-3.5" />
-            )}
-            <Badge variant={cfg.tone} className="uppercase tracking-wide">
-              {cfg.pillText}
-            </Badge>
+      {/* Header: tags and menu on top, then the name and its dates */}
+      <div className={cn("px-4 pt-2 pb-3 space-y-2", cfg.divider)}>
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {!round.label.toLowerCase().includes(cfg.pillText.toLowerCase()) && <Badge variant={cfg.tone}>{cfg.pillText}</Badge>}
             {compare?.current && <Badge variant="info">Current</Badge>}
             {compare?.mostLikely && <Badge variant="success">Most likely</Badge>}
             {compare?.validUntil && validityState(compare.validUntil) === "expired" && <Badge variant="destructive">Expired</Badge>}
             {compare?.validUntil && validityState(compare.validUntil) === "soon" && <Badge variant="warning">Expires soon</Badge>}
+          </div>
+          <span className="flex shrink-0 items-center">
+            <ProposalMoreMenu label={round.label} mostLikely={compare?.mostLikely} onMostLikely={compare?.onMostLikely} validUntil={compare?.validUntil} onValidUntil={compare?.onValidUntil} />
           </span>
-          <span className="text-xs text-muted-foreground">{fmtDate(round.date)}</span>
         </div>
-        <p className="text-sm font-semibold text-foreground leading-tight">{round.label}</p>
+        <div className="flex min-w-0 items-start gap-2">
+          {compare?.onCheck && !compare.isBaseline && (
+            <Checkbox checked={Boolean(compare.checked)} onCheckedChange={c => compare.onCheck?.(Boolean(c))} aria-label={`Compare ${round.label}`} className="mt-0.5 size-3.5" />
+          )}
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-semibold text-foreground leading-tight">{round.label}</p>
+            <p className="text-xs text-muted-foreground">{fmtDate(round.date)}{compare?.validUntil ? ` · Expires ${fmtDate(compare.validUntil)}` : ""}</p>
+          </div>
+        </div>
         <div className="flex items-end justify-between gap-1">
           <div>
             <p className="eyebrow text-xs text-muted-foreground mb-1">{METRIC_LABELS[metric]}</p>
@@ -696,64 +692,12 @@ function ProposalCard({ round, sf, measure, compare, onCashflow, onDetails }: { 
         <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={onDetails}>Details</Button>
         <div className="w-px h-4 bg-border/60" />
         <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={onCashflow}>Cash flow</Button>
-        {compare?.onMostLikely && (<>
-          <div className="w-px h-4 bg-border/60" />
-          <Button variant="link" size="sm" className="flex-1 h-auto text-primary" onClick={compare.onMostLikely}>{compare.mostLikely ? "Unmark" : "Most likely"}</Button>
-        </>)}
-        {compare?.onValidUntil && (<>
-          <div className="w-px h-4 bg-border/60" />
-          <Popover>
-            <PopoverTrigger render={<Button variant="link" size="sm" className="flex-1 h-auto text-primary" />}>{compare.validUntil ? "Valid until " + fmtDate(compare.validUntil) : "Valid until"}</PopoverTrigger>
-            <PopoverContent className="w-56 space-y-2" align="end">
-              <Label htmlFor={`valid-${round.label}`}>Valid until</Label>
-              <Input id={`valid-${round.label}`} type="date" value={compare.validUntil ?? ""} onChange={e => compare.onValidUntil?.(e.target.value)} />
-              <p className="text-xs text-muted-foreground">Shows up in My actions a week before it ends.</p>
-            </PopoverContent>
-          </Popover>
-        </>)}
       </div>
 
-      {/* Financial statement */}
-      <div className="px-4 py-3 flex flex-col flex-1">
-        {lines.map((line, i) => {
-          const valueColor = line.color === "success" ? "text-success" : line.bold ? "text-foreground" : "text-foreground/80"
-          const labelColor = line.bold ? "text-foreground" : "text-muted-foreground"
-          const baseLine = baseLines?.[i]
-          const lineVar = showVariance && baseLine && !(Math.abs(line.raw) < 1e-9 && Math.abs(baseLine.raw) < 1e-9) ? variance(line.raw, baseLine.raw, varMode) : null
-          return (
-            <div key={i}>
-              {line.dividerAbove === "double" && (
-                <div className="mt-1.5 mb-0.5 space-y-px">
-                  <div className="border-t border-border/60" />
-                  <div className="border-t border-border/60" />
-                </div>
-              )}
-              {line.dividerAbove === "single" && (
-                <div className="border-t border-border/40 mt-1.5 mb-0.5" />
-              )}
-              <div className="flex items-baseline gap-1.5 py-[3px]">
-                {/* Label */}
-                <span className={cn("text-xs flex-1 min-w-[4.5rem] leading-snug", labelColor, line.bold && "font-semibold")}>
-                  {line.label}
-                </span>
-                {/* $ column — fixed width, only shown if prefix present */}
-                <span className={cn("text-xs w-3 text-left shrink-0 tabular-nums", line.prefix ? valueColor : "", line.bold && "font-semibold")}>
-                  {line.prefix ?? ""}
-                </span>
-                {/* Value column — right-aligned */}
-                <span className={cn("text-xs tabular-nums text-right whitespace-nowrap w-[4.75rem] shrink-0", valueColor, line.bold && "font-semibold")}>
-                  {line.value}
-                </span>
-                {showVariance && (
-                  <span className="w-12 shrink-0 whitespace-nowrap text-right text-xxs"><VarianceText v={lineVar} /></span>
-                )}
-              </div>
-              {line.dividerAbove === "single" && i === lines.length - 1 && (
-                <div className="border-t border-border/40 mt-0.5" />
-              )}
-            </div>
-          )
-        })}
+      {/* KPIs, then the line items that add up */}
+      <KpiStrip kpis={withoutLead(layout.kpis, metric)} column={column} base={baseColumn} measure={measure} showVariance={showVariance} varMode={varMode} />
+      <div className="flex flex-1 flex-col px-4 py-3">
+        <StatementLines items={layout.items} column={column} base={baseColumn} showVariance={showVariance} varMode={varMode} />
       </div>
 
     </div>
@@ -933,7 +877,14 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
   }
   const baseLabel = (b: CompareCard | null) => (b ? (b.kind === "budget" ? "Budget" : b.round.label) : undefined)
   const rounds4cash = visible.map(c => c.round)
-  const compareCustomized = effective !== "budget" || metric !== "ner" || showVariance || varMode !== "pct" || locked
+  const fieldPrefs = useProposalFieldPrefs()
+  const fieldsEdited = fieldsCustomized(fieldPrefs)
+  const ctxFor = (r: ProposalRound): Omit<FieldContext, "sf"> => {
+    const idx = rounds.findIndex(x => x.label === r.label)
+    const last = idx > 0 ? [...rounds.slice(0, idx)].reverse().find(x => x.party === "landlord" || x.party === "tenant") ?? null : null
+    return { dealType: deal.dealType, space: deal.space || deal.floor, budgetNer: deal.budgetNer, prior: rounds.find(x => x.party === "prior-lease") ?? null, last }
+  }
+  const compareCustomized = fieldsEdited || effective !== "budget" || metric !== "ner" || showVariance || varMode !== "pct" || locked
   function resetCompare() {
     setBaseline("budget"); setMetric("ner"); setShowVariance(false); setVarMode("pct"); setPicked(new Set())
   }
@@ -1184,6 +1135,12 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
               <Settings className="h-3.5 w-3.5" />
             </PopoverTrigger>
             <PopoverContent align="end" className="w-[28rem] max-w-[calc(100vw-2rem)] gap-0 p-0">
+             <Tabs defaultValue="fields" className="gap-0">
+              <TabsList variant="line" className="w-full justify-start rounded-none border-b border-border px-3">
+                <TabsTrigger value="fields">KPIs and lines</TabsTrigger>
+                <TabsTrigger value="compare">Compare</TabsTrigger>
+              </TabsList>
+              <TabsContent value="compare" className="min-h-[28rem]">
               <div className="flex flex-col gap-2 px-4 py-3">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-foreground">Compare on</p>
@@ -1245,6 +1202,11 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                   </div>
                 </div>
               </div>
+              </TabsContent>
+              <TabsContent value="fields" className="min-h-[28rem]">
+                <ProposalFieldsPanel />
+              </TabsContent>
+             </Tabs>
             </PopoverContent>
           </Popover>
         </div>
@@ -1287,6 +1249,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 round={c.round}
                 sf={deal.sf}
                 measure={measure}
+                fieldCtx={ctxFor(c.round)}
                 compare={{
                   base: b?.round ?? null,
                   baseLabel: baseLabel(b),
@@ -1313,10 +1276,12 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
       )}
 
       {view === "table" && (() => {
-        const rows = ["Base rent","Abated base rent","Opex recovery","RE tax recovery","Abated recoveries","Gross revenue","Opex","Real estate taxes","Total expenses","Net operating income","Tenant improvements","Commissions","Capital","Net cash flow"]
         const cols = baselineCard && visible.includes(baselineCard) ? [baselineCard, ...visible.filter(c => c !== baselineCard)] : visible
-        const allLines = cols.map(c => buildLines(c.round, deal.sf, measure))
-        const baseLinesFor = cols.map(c => { const b = baseFor(c); return b ? buildLines(b.round, deal.sf, measure) : null })
+        const columns: StatementColumn[] = cols.map(c => buildColumn(c.round, deal.sf, measure, ctxFor(c.round)))
+        const baseColumns = cols.map(c => { const b = baseFor(c); return b ? buildColumn(b.round, deal.sf, measure, ctxFor(b.round)) : null })
+        const layout = statementLayout(fieldPrefs, columns, fieldPrefs.hideEmpty)
+        const kpiDefs = withoutLead(layout.kpis, metric)
+        const colCount = cols.length + 1
         return (
           <div className="rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
@@ -1327,11 +1292,20 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                     {cols.map((c, i) => {
                       const r = c.round
                       const cfg = PARTY_CONFIG[r.party]
-                      const textCls = cfg.tone === "info" ? "text-primary" : cfg.tone === "success" ? "text-success" : "text-muted-foreground"
                       return (
                         <TableHead key={c.key} className={cn("sticky top-0 z-20 bg-muted text-right whitespace-nowrap py-4", c === baselineCard && "left-44 z-30")}>
-                          <div className="font-semibold text-foreground">{r.label}</div>
-                          <div className={cn("text-xxs font-medium", textCls)}>{c === baselineCard ? "Baseline" : cfg.pillText}</div>
+                          <div className="flex items-start justify-end gap-1">
+                            <div className="font-semibold text-foreground">{r.label}</div>
+                            {c.kind === "proposal" && (
+                              <ProposalMoreMenu label={r.label} mostLikely={mostLikely === r.label} onMostLikely={() => toggleMostLikely(r.label)} validUntil={flags.validUntil[r.label]} onValidUntil={(d: string) => setValidUntil(deal.id, r.label, d)} />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap justify-end gap-1 pt-1">
+                            {!r.label.toLowerCase().includes(cfg.pillText.toLowerCase()) && <Badge variant={cfg.tone}>{cfg.pillText}</Badge>}
+                            {c === baselineCard && <Badge variant="neutral">Baseline</Badge>}
+                            {c.kind === "proposal" && r.label === currentLabel && <Badge variant="info">Current</Badge>}
+                            {c.kind === "proposal" && mostLikely === r.label && <Badge variant="success">Most likely</Badge>}
+                          </div>
                           <Button variant="link" size="sm" className="h-auto px-0 pt-1" onClick={() => onCashflow?.(rounds4cash, i)}>Cash flow</Button>
                         </TableHead>
                       )
@@ -1353,27 +1327,44 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                       )
                     })}
                   </TableRow>
-                  {rows.map((row, ri) => {
-                    const isBold = ["Gross revenue","Total expenses","Net operating income","Capital","Net cash flow"].includes(row)
-                    const isNcf = row === "Net cash flow"
+                  {kpiDefs.map(def => (
+                    <TableRow key={`kpi-${def.id}`} className="bg-background">
+                      <TableCell className="sticky left-0 z-10 bg-background font-medium text-foreground">{def.label}</TableCell>
+                      {columns.map((col, ci) => {
+                        const cell = col.cells[def.id]
+                        const v = showVariance ? cellVariance(def, cell, baseColumns[ci]?.cells[def.id], varMode) : null
+                        return (
+                          <TableCell key={cols[ci].key} className={cn("text-right tabular-nums whitespace-nowrap font-medium text-foreground", cols[ci] === baselineCard && "sticky left-44 z-10 bg-background")}>
+                            {cell.value && def.kind === "money" ? withDollar(cell.text) : cell.text}
+                            {v && <div className="text-xxs font-medium"><VarianceText v={v} /></div>}
+                          </TableCell>
+                        )
+                      })}
+                    </TableRow>
+                  ))}
+                  {layout.items.map(item => {
+                    if (item.kind === "section") {
+                      return (
+                        <TableRow key={`s-${item.id}`} className="bg-muted/40 hover:bg-muted/40">
+                          <TableCell colSpan={colCount} className="sticky left-0 py-2 text-xs font-semibold text-foreground">{item.label}</TableCell>
+                        </TableRow>
+                      )
+                    }
+                    const def = item.def
                     return (
-                      <TableRow key={ri} className={ri % 2 === 0 ? "bg-muted/20" : "bg-background"}>
-                        <TableCell className={cn("sticky left-0 z-10 bg-background", isBold ? "font-semibold text-foreground" : "text-muted-foreground")}>
-                          {row.charAt(0).toUpperCase() + row.slice(1)}
-                        </TableCell>
-                        {allLines.map((lines, ci) => {
-                          const line = lines[ri]
-                          const baseLine = baseLinesFor[ci]?.[ri]
-                          const zero = !line || !baseLine || (Math.abs(line.raw) < 1e-9 && Math.abs(baseLine.raw) < 1e-9)
-                          const v = showVariance && !zero ? variance(line.raw, baseLine.raw, varMode) : null
+                      <TableRow key={def.id} className="bg-background">
+                        <TableCell className={cn("sticky left-0 z-10 bg-background", def.total ? "font-semibold text-foreground" : "text-muted-foreground", def.child && "pl-6", def.memo && "italic")}>{def.label}</TableCell>
+                        {columns.map((col, ci) => {
+                          const cell = col.cells[def.id]
+                          const v = showVariance ? cellVariance(def, cell, baseColumns[ci]?.cells[def.id], varMode) : null
                           return (
                             <TableCell key={cols[ci].key} className={cn(
                               "text-right tabular-nums whitespace-nowrap",
                               cols[ci] === baselineCard && "sticky left-44 z-10 bg-background",
-                              isBold ? "font-semibold text-foreground" : "text-foreground/80",
-                              isNcf && "text-success font-bold"
+                              def.total ? "font-semibold text-foreground" : "text-foreground/80",
+                              def.id === "net_cash_flow" && cell.raw !== null && cell.raw > 0 && "text-success"
                             )}>
-                              {line?.prefix}{line?.value}
+                              {cell.value ? dollarPrefix(def) : ""}{cell.text}
                               {v && <div className="text-xxs font-medium"><VarianceText v={v} /></div>}
                             </TableCell>
                           )
