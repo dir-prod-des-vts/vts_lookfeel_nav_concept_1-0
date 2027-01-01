@@ -1,4 +1,5 @@
 import * as React from "react"
+import { RecordProvenance } from "@/components/data-source-label"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { cn, cardBase } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -285,6 +286,7 @@ export function LeaseProfile({ lease: leaseProp, className }: { lease: Lease; cl
   return (
     <div className={cn("flex flex-col gap-4 pb-8", className)}>
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <RecordProvenance updated={lease.lastUpdate} className="mr-auto" />
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Renewal status</span>
           <div className="w-44">

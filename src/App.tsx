@@ -1,4 +1,5 @@
 import * as React from "react"
+import { DealFavoriteStar, DealHeaderAddress, DealHeaderName } from "@/components/deal-header-name"
 import { AppFrame } from "@/components/app-nav"
 import { BuildingHeader } from "@/components/building-header"
 import { AvailabilityOverview } from "@/components/availability-overview"
@@ -1147,9 +1148,10 @@ export default function App() {
     if (page === "deals") {
       const dealHeaderProps = selectedDeal ? {
         city: selectedDeal.asset,
-        name: selectedDeal.tenant,
+        name: <DealHeaderName deal={selectedDeal} />,
+        pageNameSuffix: <DealFavoriteStar deal={selectedDeal} />,
         pageName: selectedDeal.dealType,
-        address: [selectedDeal.space, `${selectedDeal.sf.toLocaleString()} sf`].filter(Boolean).join(" · "),
+        address: <DealHeaderAddress deal={selectedDeal} />,
         image: <div className="relative shrink-0 w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-full overflow-hidden border border-border/30 shadow-sm"><TenantLogoImage name={selectedDeal.tenant} /></div>,
         actions: undefined,
       } : pagedHeaderProps

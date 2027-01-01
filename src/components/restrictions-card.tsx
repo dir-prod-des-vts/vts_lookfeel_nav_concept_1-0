@@ -15,13 +15,13 @@ export function RestrictionsCard({ asset, suite }: { asset: string; suite?: stri
     setOpen(false)
   }
   return (
-    <div className="flex flex-col gap-2">
-      <div className="mt-4 flex items-center justify-between">
+    <div className="flex flex-col">
+      <div className="mt-4 mb-1 flex min-h-8 items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">Exclusives and restrictions</p>
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Plus data-icon="inline-start" />Add</Button>
+        <Button variant="outline" size="xs" className="h-7 px-2.5" onClick={() => setOpen(true)}><Plus data-icon="inline-start" />Add</Button>
       </div>
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">None recorded for this space or asset.</p>}
-      <ul className="flex flex-col gap-2">
+      {rows.length === 0 && <p className="py-1.5 text-sm text-muted-foreground">None recorded for this space or asset.</p>}
+      <ul className="flex flex-col gap-2 py-1.5">
         {rows.map(r => (
           <li key={r.id} className="flex items-start gap-2 rounded-lg border border-border p-2.5">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />

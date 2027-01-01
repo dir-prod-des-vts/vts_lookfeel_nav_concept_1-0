@@ -14,6 +14,7 @@ import { TenantCoordinationTab, StartTenantCoordinationDialog, type Coordination
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
+import { EDIT_DEAL_EVENT } from "@/components/deal-header-name"
 import { DealFormDialog, valuesToDeal } from "@/components/deal-form"
 import { ApprovalTab, ApprovalStatusButton, draftApprovalBlocker, newDraft, seedApproval, type ApprovalRequest } from "@/components/deal-approval"
 import type { CashflowRound } from "@/components/deal-cashflow-page"
@@ -27,13 +28,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
   ChevronDown, Check, FileText, Download, Upload,
-  Building2, User, MapPin, Ruler, Tag, Calendar,
+  
   CheckCircle2, Clock, AlertTriangle, HeartPulse, Zap, Dot,
   LayoutGrid, Table2, ArrowUpDown, Eye, GripVertical,
-  Briefcase, Globe, Mail, DollarSign, Layers, Target,
-  Star, Home, SquareStack, Scale, Trophy, Plus,
+  Mail,
+  Plus,
   ChevronRight,
-  Pencil, Pin, Lock, LockOpen, Settings, MoreHorizontal,
+  Pencil, Pin, Lock, LockOpen, Settings, MoreHorizontal, Trash2,
 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -54,12 +55,19 @@ import { KpiStrip, StatementLines, buildColumn, statementLayout, withoutLead, ce
 import { ProposalFieldsPanel } from "@/components/proposal-fields-panel"
 import { useProposalFieldPrefs, fieldsCustomized, type FieldContext } from "@/lib/proposal-fields"
 import { useProposalFlags, setMostLikely, setValidUntil, validityState } from "@/lib/proposal-flags"
-import { setDealFirm, useDealFirms } from "@/lib/deal-firms"
 import { EMAIL_FIELD_LABEL, useDealEmailUpdates } from "@/lib/deal-email-updates"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { downloadCsv } from "@/lib/export-csv"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { CompleteDealDialog, DeadDealBanner, DeadDealDialog, DealActionsMenu, DeleteDealDialog, useDealLifecycle } from "@/components/deal-profile-lifecycle"
+import { AssetSection, CompetitiveSet, DealHighlights, ExclusiveBanner, ProposalInputs, SectionTitle, TenantInfoSection, infoValues, metaFromValues } from "@/components/deal-profile-info"
+import { DealExportMenu, HighlightsTop, RemindersTab, RequiredItemsCard, checkpointItems } from "@/components/deal-profile-extra"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
+import { MarketEngagementTab } from "@/components/deal-market-engagement"
+import { BUDGET_OPTIONS, DEFAULT_BUDGET_IDS, blendedFactor, marketEngagement, useDealMeta, type DealMeta } from "@/lib/deal-meta"
+import { GLOBAL_ID, ME, TEAM, todayLabel, useDealState } from "@/lib/deal-profile-store"
 import { ActivityFeed, type FeedEntry } from "@/components/activity-feed"
 import { EncumbranceClearing } from "@/components/encumbrance-clearing"
 import {
@@ -147,12 +155,13 @@ export function DealStatusMenu({ status, onChange }: { status: DealStatus; onCha
 // ─── Stage journey ────────────────────────────────────────────────────────────
 
 /** A deal can always move to a later stage. A later stage shows locked while required tasks before it are open. */
-function StageJourneyBar({ currentStage, onChange, openRequired }: { currentStage: StageValue; onChange: (s: StageValue) => void; openRequired?: (s: StageValue) => number }) {
+function StageJourneyBar({ currentStage, onChange, openRequired, dead, missing, onEdit, onOpenTasks }: { currentStage: StageValue; onChange: (s: StageValue) => void; openRequired?: (s: StageValue) => number; dead?: boolean; missing: string[]; onEdit: () => void; onOpenTasks: () => void }) {
   const currentIdx = ALL_STAGES.indexOf(currentStage)
   return (
-    <div className="rounded-xl bg-primary px-4 py-3">
+    <div className={cn("flex-1 min-w-0 rounded-xl bg-primary px-4 py-3 transition-opacity", dead && "opacity-50")}>
       <TooltipProvider>
         <div className="flex items-center flex-wrap gap-y-2">
+          {dead && <span className="mr-3 rounded-md bg-destructive px-1.5 py-0.5 text-xs font-semibold text-white">Dead</span>}
           {ALL_STAGES.map((stage, i) => {
             const isPast   = i < currentIdx
             const isActive = stage === currentStage
@@ -163,9 +172,10 @@ function StageJourneyBar({ currentStage, onChange, openRequired }: { currentStag
                 {i > 0 && (
                   <div className={cn("flex-1 h-px min-w-3 mx-1.5 transition-colors duration-150", isPast || isActive ? "bg-primary-foreground" : "bg-primary-foreground/30")} />
                 )}
-                <Tooltip>
-                  <TooltipTrigger render={
-                    <button
+                {open > 0 ? (
+                  <HoverCard>
+                    <HoverCardTrigger render={
+                      <button
                       onClick={() => onChange(stage)}
                       className="flex items-center gap-1.5 shrink-0 group cursor-pointer"
                     >
@@ -188,20 +198,43 @@ function StageJourneyBar({ currentStage, onChange, openRequired }: { currentStag
                         {stage}
                       </span>
                     </button>
-                  } />
-                  {open > 0 ? (
-                    <TooltipContent side="bottom">
-                      <span className="flex items-center gap-1.5">
-                        <AlertTriangle className="size-3 shrink-0 text-warning" />
-                        {open} required {open === 1 ? "task" : "tasks"} still open
+                    } />
+                    <HoverCardContent side="bottom" align="start" className="w-96 p-3">
+                      <RequiredItemsCard missing={missing} tasks={open} onEdit={onEdit} onOpenTasks={onOpenTasks} />
+                    </HoverCardContent>
+                  </HoverCard>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger render={
+                      <button
+                      onClick={() => onChange(stage)}
+                      className="flex items-center gap-1.5 shrink-0 group cursor-pointer"
+                    >
+                      <div className={cn(
+                        "h-5 w-5 rounded-full flex items-center justify-center transition-all duration-150",
+                        isPast || isActive
+                          ? "bg-primary-foreground group-hover:scale-110 group-hover:bg-primary-foreground/80"
+                          : "bg-transparent border-2 border-primary-foreground/30 group-hover:border-primary-foreground/70 group-hover:bg-primary-foreground/15",
+                      )}>
+                        {isPast   && <Check className="h-2.5 w-2.5 text-primary" />}
+                        {isActive && <div className="h-2 w-2 rounded-full bg-primary" />}
+                        {open > 0 && <Lock className="h-2.5 w-2.5 text-primary-foreground/70" />}
+                      </div>
+                      <span className={cn(
+                        "text-xs font-semibold whitespace-nowrap transition-colors duration-150",
+                        isPast || isActive
+                          ? "text-primary-foreground group-hover:text-primary-foreground/80"
+                          : "text-primary-foreground/40 group-hover:text-primary-foreground/75",
+                      )}>
+                        {stage}
                       </span>
-                    </TooltipContent>
-                  ) : (
+                    </button>
+                    } />
                     <TooltipContent side="bottom" className="text-xs font-medium">
                       {tooltipLabel}
                     </TooltipContent>
-                  )}
-                </Tooltip>
+                  </Tooltip>
+                )}
               </React.Fragment>
             )
           })}
@@ -220,13 +253,16 @@ function delta(actual: number, budget: number): { dir: "up" | "down" | "flat"; p
   return { dir: p > 0 ? "up" : "down", pct: `${p > 0 ? "+" : ""}${p.toFixed(1)}%` }
 }
 
-function FinancialBar({ deal, stageIdx, onShowTasks }: { deal: Deal; stageIdx: number; onShowTasks?: () => void }) {
+function FinancialBar({ deal, stageIdx, onShowTasks, missing, tasks, onEdit }: { deal: Deal; stageIdx: number; onShowTasks?: () => void; missing: string[]; tasks: number; onEdit: () => void }) {
   const nerDelta = delta(deal.ner, deal.budgetNer)
   const tlv = deal.ner && deal.term ? (deal.ner * deal.sf * (deal.term / 12) / 1_000_000) : null
   const tiCost = stageIdx >= 2 ? deal.sf * 80 : null
   const stage = ALL_STAGES[stageIdx] ?? "Inquiry"
   const health = getDealHealth(deal.id, stage)
+  const eng = marketEngagement(deal)
   const [healthPopoverOpen, setHealthPopoverOpen] = React.useState(false)
+  const [requiredOpen, setRequiredOpen] = React.useState(false)
+  const requiredCount = missing.length + tasks
 
   const kpis = [
     {
@@ -283,6 +319,26 @@ function FinancialBar({ deal, stageIdx, onShowTasks }: { deal: Deal; stageIdx: n
       ),
       subtitle: health.context,
     },
+    {
+      label: "Required items",
+      value: String(requiredCount),
+      valueNode: requiredCount > 0 ? (
+        <Popover open={requiredOpen} onOpenChange={setRequiredOpen}>
+          {/* The same trigger as the design system's KPI breakdown: ghost pill, tint and indigo chevron on hover and while open. */}
+          <PopoverTrigger render={<Button variant="ghost" className="-mx-1.5 -my-0.5 flex h-auto w-fit gap-1 border-0 px-1.5 py-0.5 text-xl font-semibold tracking-tight text-warning hover:text-warning aria-expanded:text-warning tabular-nums has-data-[icon=inline-end]:pe-1.5" />}>
+            <AlertTriangle className="size-4 shrink-0" />
+            {requiredCount}
+            <ChevronDown data-icon="inline-end" className="text-muted-foreground group-hover/button:text-primary group-aria-expanded/button:text-primary" />
+            <span className="sr-only"> Break down required items</span>
+          </PopoverTrigger>
+          <PopoverContent side="bottom" align="start" className="w-96 p-3">
+            <RequiredItemsCard missing={missing} tasks={tasks} onClose={() => setRequiredOpen(false)}
+              onEdit={() => { setRequiredOpen(false); onEdit() }} onOpenTasks={() => { setRequiredOpen(false); onShowTasks?.() }} />
+          </PopoverContent>
+        </Popover>
+      ) : undefined,
+      subtitle: requiredCount > 0 ? "To progress the deal" : "Nothing blocking",
+    },
     ...(deal.budgetNer > 0 ? [{
       label: "NER",
       value: deal.ner ? `$${deal.ner.toFixed(2)}` : "—",
@@ -291,6 +347,8 @@ function FinancialBar({ deal, stageIdx, onShowTasks }: { deal: Deal; stageIdx: n
     }] : []),
     ...(tlv ? [{ label: "Total lease value", value: `$${tlv.toFixed(1)}M`, subtitle: `${deal.term} months`, cellClassName: "hidden sm:block" }] : []),
     ...(tiCost ? [{ label: "TI investment", value: `$${(tiCost / 1_000_000).toFixed(2)}M`, subtitle: "$80/sf est.", cellClassName: "hidden lg:block" }] : []),
+    { label: "Listing views", value: String(eng.views), subtitle: "On the listing", cellClassName: "hidden xl:block" },
+    { label: "Inquiries", value: String(eng.inquiries), subtitle: "Received", cellClassName: "hidden xl:block" },
   ]
 
   return <KpiBar kpis={kpis} />
@@ -365,12 +423,12 @@ export function DealHealthPopover({
 
 export function FieldRow({ icon: Icon, label, children }: { icon?: React.ElementType; label: string; children?: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 py-2.5 border-b border-border/50 last:border-0">
-      <div className="w-4 shrink-0 mt-0.5">
+    <div className="flex items-start gap-2 py-1.5 border-b border-border/50 last:border-0">
+      <div className="w-4 shrink-0 min-h-7 flex items-center">
         {Icon && <Icon className="h-3.5 w-3.5 text-muted-foreground" />}
       </div>
-      <span className="text-xs text-muted-foreground w-24 shrink-0 pt-px">{label}</span>
-      <div className="text-sm text-foreground font-medium flex-1">
+      <span className="text-xs text-muted-foreground w-24 shrink-0 min-h-7 flex items-center">{label}</span>
+      <div className="text-sm text-foreground font-medium flex-1 min-w-0 min-h-7 flex items-center">
         {children ?? <span className="text-muted-foreground/40 font-normal">—</span>}
       </div>
     </div>
@@ -381,39 +439,20 @@ export function FieldRow({ icon: Icon, label, children }: { icon?: React.Element
 
 
 
-function OverviewTab({ deal, stageIdx }: { deal: Deal; stageIdx: number }) {
-  const firmOverrides = useDealFirms()
+function OverviewTab({ deal, stageIdx, meta, patch, spaceSf, onEdit }: { deal: Deal; stageIdx: number; meta: DealMeta; patch: (p: Partial<DealMeta>) => void; spaceSf: number; onEdit: (focusId?: string) => void }) {
   const emailUpdates = useDealEmailUpdates().filter(u => u.dealId === deal.id)
-  const tenantLeases = LEASES.filter(l => l.tenant === deal.tenant && l.leaseStatus === "In Place")
-  const current = [...tenantLeases].sort((a, b) => b.sf - a.sf)[0]
-  const tenantSf = tenantLeases.reduce((t, l) => t + l.sf, 0)
-  const tenantRent = tenantLeases.reduce((t, l) => t + l.annualRent, 0)
-  const walt = tenantSf > 0 ? tenantLeases.reduce((t, l) => t + l.remaining * l.sf, 0) / tenantSf / 12 : 0
-  const otherDeals = DEALS.filter(d => d.tenant === deal.tenant && d.id !== deal.id && d.status !== "executed" && d.stage !== "Executed").length
   return (
     <div>
-        <FieldRow icon={User}      label="Tenant">{deal.tenant}</FieldRow>
-        <FieldRow icon={Building2} label="Asset">{deal.asset}</FieldRow>
-        <FieldRow icon={MapPin}    label="Space">{deal.space}</FieldRow>
-        <FieldRow icon={Ruler}     label="Size">{deal.sf.toLocaleString()} sf</FieldRow>
-        <FieldRow icon={Tag}       label="Type">{deal.dealType}</FieldRow>
-        {deal.contact && <FieldRow icon={User}      label="Contact">{deal.contact}</FieldRow>}
-        <FieldRow icon={Briefcase}  label="Broker firm">
-          <Input aria-label="Broker firm" className="h-7 w-48" placeholder="Add a firm" value={firmOverrides[deal.id] ?? deal.contact?.split("·")[1]?.trim() ?? ""} onChange={e => setDealFirm(deal.id, e.target.value)} />
-        </FieldRow>
-        <FieldRow icon={Layers}     label="Industry">Technology</FieldRow>
-        <FieldRow icon={Globe}      label="City / submarket">Midtown Manhattan</FieldRow>
-        {deal.term && <FieldRow icon={Calendar} label="Term">{deal.term} months ({(deal.term / 12).toFixed(0)} yrs)</FieldRow>}
-        <FieldRow icon={Mail}       label="Source">Email inbound</FieldRow>
+        <SectionTitle>Highlights</SectionTitle>
+        <HighlightsTop deal={deal} meta={meta} />
+        <DealHighlights deal={deal} stage={ALL_STAGES[stageIdx]} meta={meta} spaceSf={spaceSf} onEdit={onEdit} />
 
-        <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Requirements</p></div>
-        <FieldRow icon={Ruler}      label="Size range">16,000 – 20,000 sf</FieldRow>
-        <FieldRow icon={User}       label="Size (desks)" />
-        <FieldRow icon={SquareStack}label="Floors">6th floor or above</FieldRow>
-        <FieldRow icon={DollarSign} label="Target price">Up to ${deal.budgetNer.toFixed(2)} PSF/yr</FieldRow>
-        <FieldRow icon={Calendar}   label="Target LCD" />
-        <FieldRow icon={Target}     label="Target occupancy">Q1 2027</FieldRow>
-        <FieldRow icon={Star}       label="Special">Dedicated server room · Open plan · 4:1,000 parking</FieldRow>
+        <ExclusiveBanner deal={deal} />
+        <RestrictionsCard asset={deal.asset} suite={deal.space?.replace(/^Suite\s+/i, "")} />
+
+        <AssetSection deal={deal} meta={meta} />
+        <TenantInfoSection deal={deal} meta={meta} patch={patch} onEdit={onEdit} />
+        <CompetitiveSet meta={meta} patch={patch} />
 
         {emailUpdates.length > 0 && (<>
           <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Updated from forwarded emails</p></div>
@@ -423,54 +462,6 @@ function OverviewTab({ deal, stageIdx }: { deal: Deal; stageIdx: number }) {
             </FieldRow>
           ))}
         </>)}
-
-        <RestrictionsCard asset={deal.asset} suite={deal.space?.replace(/^Suite\s+/i, "")} />
-
-        <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Tenant snapshot</p></div>
-        <FieldRow icon={Building2}  label="Leases in place">{tenantLeases.length > 0 ? `${tenantLeases.length} ${tenantLeases.length === 1 ? "lease" : "leases"} · ${tenantSf.toLocaleString()} sf` : "None with us"}</FieldRow>
-        <FieldRow icon={DollarSign} label="Annual rent">{tenantRent > 0 ? `$${Math.round(tenantRent).toLocaleString()}` : "–"}</FieldRow>
-        <FieldRow icon={Calendar}   label="WALT">{tenantLeases.length > 0 ? `${walt.toFixed(1)} yrs` : "–"}</FieldRow>
-        <FieldRow icon={Tag}        label="Other open deals">{otherDeals}</FieldRow>
-
-        <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Current lease</p></div>
-        <FieldRow icon={Home}       label="Current address">{current ? `${current.asset}, ${current.floor}, Suite ${current.suite}` : "–"}</FieldRow>
-        <FieldRow icon={Ruler}      label="Current size">{current ? `${current.sf.toLocaleString()} sf` : "–"}</FieldRow>
-        <FieldRow icon={DollarSign} label="Current rent">{current ? `$${current.baseRent.toFixed(2)} PSF/yr` : "–"}</FieldRow>
-        <FieldRow icon={Calendar}   label="Current LXD">{current ? current.lxd : "–"}</FieldRow>
-
-        {stageIdx >= 1 && (<>
-          <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Tour</p></div>
-          <FieldRow icon={Calendar}   label="Tour date">Sep 3, 2026 · 10:00 AM</FieldRow>
-          <FieldRow icon={MapPin}     label="Spaces toured">Space 0800 – Floor 8 · Space 0900 – Floor 9</FieldRow>
-        </>)}
-        {stageIdx >= 2 && (<>
-          <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Proposal</p></div>
-          <FieldRow icon={DollarSign} label="Asking rent">$98.00 PSF/yr</FieldRow>
-          <FieldRow icon={Building2}  label="TI package">$80.00 PSF</FieldRow>
-          <FieldRow icon={Calendar}   label="Free rent">4 months</FieldRow>
-          <FieldRow icon={FileText}   label="Lease term">8 years</FieldRow>
-        </>)}
-        {stageIdx >= 3 && (<>
-          <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">LOI</p></div>
-          <FieldRow icon={Calendar}   label="LOI date">Oct 15, 2026</FieldRow>
-          <FieldRow icon={FileText}   label="LOI terms">$94.00 PSF · 8 yrs · $80 TI · 4 mo free rent</FieldRow>
-          <FieldRow icon={Tag}        label="Counters">1 counter received</FieldRow>
-          <FieldRow icon={Scale}      label="Legal counsel">Skadden Arps (Tenant) · Willkie Farr (Landlord)</FieldRow>
-        </>)}
-        {stageIdx >= 4 && (<>
-          <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Legal</p></div>
-          <FieldRow icon={Calendar}   label="Execution target">Dec 1, 2026</FieldRow>
-          <FieldRow icon={AlertTriangle} label="Open items">2 redlines · 1 insurance item</FieldRow>
-        </>)}
-        {stageIdx >= 5 && (<>
-          <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Execution</p></div>
-          <FieldRow icon={Calendar}   label="Execution date">Dec 15, 2026</FieldRow>
-          <FieldRow icon={Calendar}   label="Effective date">Jan 1, 2027</FieldRow>
-          <FieldRow icon={Calendar}   label="Expiry">Dec 31, 2034</FieldRow>
-        </>)}
-
-        <div className="mt-4 mb-1"><p className="text-sm font-semibold text-foreground">Competitive set</p></div>
-        <FieldRow icon={Trophy} label="Competitive set"><span className="text-muted-foreground/50 font-normal text-sm">Not set</span></FieldRow>
     </div>
   )
 }
@@ -563,23 +554,6 @@ type CardCompare = {
 function VarianceText({ v, className }: { v: Variance | null; className?: string }) {
   if (!v) return null
   return <span className={cn("tabular-nums", FAVOR_CLS[v.favor], className)}>{v.text}</span>
-}
-
-function ProposalMarkers({ dealId, rounds }: { dealId: string; rounds: ProposalRound[] }) {
-  const flags = useProposalFlags(dealId)
-  const current = [...rounds].reverse().find(r => r.party === "landlord" || r.party === "tenant" || r.party === "agreed")
-  const dated = Object.entries(flags.validUntil).filter(([label]) => rounds.some(r => r.label === label))
-  if (!current && !flags.mostLikely) return null
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-      {current && <span className="inline-flex items-center gap-1.5"><Badge variant="info">Current</Badge>{current.label}</span>}
-      {flags.mostLikely && <span className="inline-flex items-center gap-1.5"><Badge variant="success">Most likely</Badge>{flags.mostLikely}</span>}
-      {dated.map(([label, date]) => {
-        const st = validityState(date)
-        return <span key={label} className="inline-flex items-center gap-1.5">{st !== "ok" && <Badge variant={st === "expired" ? "destructive" : "warning"}>{st === "expired" ? "Expired" : "Expires soon"}</Badge>}{label} expires {fmtDate(date)}</span>
-      })}
-    </div>
-  )
 }
 
 /** Most likely and expiry date, kept out of the way in a menu at the top right of a card or table column. */
@@ -758,11 +732,11 @@ const REFERENCE_POOL: ReferenceCardDef[] = [
   },
 ]
 
-const REF_GROUPS = Array.from(new Set(REFERENCE_POOL.map(r => r.group)))
 
 type CompareCard = { key: string; kind: "budget" | "reference" | "deal" | "proposal"; round: ProposalRound }
 
 const COMPARE_STORE = "proposals:compare"
+const REF_GROUPS = Array.from(new Set(REFERENCE_POOL.map(r => r.group)))
 const BASELINE_PERSISTABLE = new Set(["budget", "previous", "underwriting", ...REFERENCE_POOL.map(r => r.id)])
 
 function loadCompareDefaults(): { baseline: string; locked: boolean } {
@@ -789,7 +763,7 @@ function pullableDeals(deal: Deal): (CompareCard & { sub: string })[] {
   }))
 }
 
-function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetails }: { deal: Deal; stageIdx: number; rounds?: ProposalRound[]; onCashflow?: (rounds: ProposalRound[], index: number) => void; onDetails?: (round: ProposalRound) => void }) {
+function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetails, meta, patch, onBudgets }: { deal: Deal; stageIdx: number; rounds?: ProposalRound[]; onCashflow?: (rounds: ProposalRound[], index: number) => void; onDetails?: (round: ProposalRound) => void; meta: DealMeta; patch: (p: Partial<DealMeta>) => void; onBudgets: (ids: string[]) => void }) {
   const fieldPrefs = useProposalFieldPrefs()
   const [measure, setMeasure] = React.useState<ProposalMeasure>("psf-yr")
   const [sortOrder, setSortOrder] = React.useState<ProposalSort>("desc")
@@ -1000,7 +974,7 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
         <Popover open={refOpen} onOpenChange={setRefOpen}>
           <Tooltip>
             <TooltipTrigger render={<PopoverTrigger render={<Button
-              variant="outline" size="icon" aria-label="Add reference"
+              variant="outline" size="icon" aria-label="Compare against"
               className={cn("relative", ICON_BTN_CLS, selectedRefs.size > 0 && "bg-primary/10")}
             />} />}>
               <Plus className="h-3.5 w-3.5" />
@@ -1010,16 +984,19 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                 </Badge>
               )}
             </TooltipTrigger>
-            <TooltipContent>Add reference</TooltipContent>
+            <TooltipContent>Compare against</TooltipContent>
           </Tooltip>
-          <PopoverContent align="start" className="w-64 p-2">
+          <PopoverContent align="start" className="max-h-[70vh] w-80 overflow-y-auto p-2">
             <div className="flex items-center justify-between mb-1.5 px-1">
-              <span className="text-xs font-semibold text-foreground">Add reference cards</span>
+              <span className="text-xs font-semibold text-foreground">Compare against</span>
               {selectedRefs.size > 0 && (
                 <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setSelectedRefs(new Set())}>
                   Clear all
                 </Button>
               )}
+            </div>
+            <div className="mb-3">
+              <ProposalInputs deal={deal} meta={meta} patch={patch} onBudgets={onBudgets} />
             </div>
             <div className="mb-2">
               <p className="text-xxs font-semibold uppercase tracking-wider text-muted-foreground px-2 pb-1">Underwriting</p>
@@ -1300,12 +1277,12 @@ function ProposalsTab({ deal, stageIdx, rounds: roundsProp, onCashflow, onDetail
                       const cfg = PARTY_CONFIG[r.party]
                       return (
                         <TableHead key={c.key} className="sticky top-0 z-20 h-auto min-w-44 bg-muted py-3 align-top whitespace-normal">
-                          <div className="flex items-start justify-between gap-1">
-                            <div className="text-right font-semibold text-foreground">{r.label}</div>
+                          <div className="flex min-h-7 items-center justify-end">
                             {c.kind === "proposal" && (
                               <ProposalMoreMenu label={r.label} mostLikely={mostLikely === r.label} onMostLikely={() => toggleMostLikely(r.label)} validUntil={flags.validUntil[r.label]} onValidUntil={(d: string) => setValidUntil(deal.id, r.label, d)} onDraftCounter={r.party === "tenant" ? () => setCounterTarget(r) : undefined} />
                             )}
                           </div>
+                          <div className="text-right font-semibold text-foreground">{r.label}</div>
                           <div className="flex min-h-5 flex-wrap justify-end gap-1 pt-1">
                             {!r.label.toLowerCase().includes(cfg.pillText.toLowerCase()) && <Badge variant={cfg.tone}>{cfg.pillText}</Badge>}
                             {c === baselineCard && <Badge variant="neutral">Baseline</Badge>}
@@ -1453,6 +1430,10 @@ const initialDone = (stage: StageValue) => {
   return m
 }
 
+type Completion = { by: string; on: string }
+const NO_ASSIGNEES: Record<number, string> = {}
+const NO_COMPLETIONS: Record<number, Completion> = {}
+
 function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
   stage: StageValue
   status?: DealStatus
@@ -1464,10 +1445,15 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
   onLog?: (entry: { kind: FeedEntry["kind"]; message: string }) => void
 }) {
   const [hideCompleted, setHideCompleted] = React.useState(false)
+  const [assignees, setAssignees] = useDealState<Record<number, string>>(dealId ?? "tasks-local", "task-assignees", NO_ASSIGNEES)
+  const [completions, setCompletions] = useDealState<Record<number, Completion>>(dealId ?? "tasks-local", "task-completions", NO_COMPLETIONS)
 
   const toggle = (id: number) => {
     const task = ALL_STAGES.flatMap(s => STAGE_TASKS[s]).find(t => t.id === id)
+    // Required tasks that are done stay done, so the stage checks keep meaning something.
+    if (task?.required && doneMap[id]) return
     if (task) onLog?.({ kind: "update", message: `${doneMap[id] ? "Reopened" : "Completed"} task: ${task.label}.` })
+    setCompletions(prev => { const next = { ...prev }; if (doneMap[id]) delete next[id]; else next[id] = { by: ME, on: todayLabel() }; return next })
     setDoneMap(prev => ({ ...prev, [id]: !prev[id] }))
   }
   const reset = () => setDoneMap(initialDone(stage))
@@ -1560,6 +1546,7 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
                         done ? "border-border/50" : "border-border"
                       )}
                     >
+                      {done && task.required && <Tooltip><TooltipTrigger render={<span className="mt-0.5 shrink-0" />}><Lock className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger><TooltipContent side="left" className="max-w-[200px] text-xs">Required tasks cannot be reopened once completed.</TooltipContent></Tooltip>}
                       {/* Circle checkbox */}
                       <div className={cn(
                         "mt-0.5 shrink-0 h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors",
@@ -1573,7 +1560,13 @@ function TasksTab({ stage, dealId, doneMap, setDoneMap, fresh, onLog }: {
                         <p className={cn("text-sm font-medium leading-snug", done ? "line-through text-muted-foreground" : "text-foreground")}>
                           {task.label}
                         </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{task.assignee ?? "Assign task"}</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2" onClick={e => e.stopPropagation()}>
+                          <Select items={TEAM.map(t => ({ value: t, label: t }))} value={assignees[task.id] ?? (task.assignee && TEAM.includes(task.assignee) ? task.assignee : null)} onValueChange={v => { if (v) setAssignees(prev => ({ ...prev, [task.id]: v as string })) }}>
+                            <SelectTrigger aria-label={`Assignee for ${task.label}`} size="sm" className="h-6 w-auto border-0 px-1 text-xs text-muted-foreground shadow-none"><SelectValue placeholder={task.assignee ?? "Assign task"} /></SelectTrigger>
+                            <SelectContent>{TEAM.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                          </Select>
+                          {done && completions[task.id] && <span className="text-xs text-muted-foreground">Completed by {completions[task.id].by}, {completions[task.id].on}</span>}
+                        </div>
                       </div>
 
                       {fresh.has(task.id) && !done && (
@@ -1733,18 +1726,22 @@ const DOC_TYPE_TONE: Record<string, BadgeTone> = {
   "Due diligence":  "destructive",
 }
 
-function DocumentsTab({ stage }: { stage: StageValue }) {
-  return <DocumentList docs={getDocuments(stage)} />
+function DocumentsTab({ stage, dealId, onSaved }: { stage: StageValue; dealId: string; onSaved: (names: string[]) => void }) {
+  return <DocumentList docs={getDocuments(stage)} dealId={dealId} onSaved={onSaved} />
 }
 
 /** Documents grouped by type, as shown in the Docs tab of the deal and lease profiles. */
-export function DocumentList({ docs }: { docs: DocItem[] }) {
+const NO_NAMES: string[] = []
+export function DocumentList({ docs, dealId, onSaved }: { docs: DocItem[]; dealId?: string; onSaved?: (names: string[]) => void }) {
   const [added, setAdded] = React.useState<DocItem[]>([])
+  const [removed, setRemoved] = useDealState<string[]>(dealId ?? "docs-local", "deleted-docs", NO_NAMES)
+  const [toDelete, setToDelete] = React.useState<DocItem | null>(null)
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [dropped, setDropped] = React.useState<File[]>([])
   const [dragging, setDragging] = React.useState(false)
   const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-  const byType = [...added, ...docs].reduce<Record<string, DocItem[]>>((acc, d) => {
+  const visible = [...added, ...docs].filter(d => !removed.includes(d.name))
+  const byType = visible.reduce<Record<string, DocItem[]>>((acc, d) => {
     ;(acc[d.type] = acc[d.type] ?? []).push(d)
     return acc
   }, {})
@@ -1757,14 +1754,26 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
       onDrop={e => { e.preventDefault(); setDragging(false); setDropped(Array.from(e.dataTransfer.files)); setDialogOpen(true) }}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{added.length + docs.length} documents</p>
+        <p className="text-sm text-muted-foreground">{visible.length} documents</p>
         <Button variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => { setDropped([]); setDialogOpen(true) }}>
           <Upload className="h-3.5 w-3.5" />
           Upload
         </Button>
       </div>
       <DocUploadDialog open={dialogOpen} onOpenChange={setDialogOpen} initialFiles={dropped}
-        onUpload={list => setAdded(prev => [...list.map(d => ({ ...d, date })), ...prev])} />
+        onUpload={list => { setAdded(prev => [...list.map(d => ({ ...d, date })), ...prev]); onSaved?.(list.map(d => d.name)) }} />
+      <AlertDialog open={toDelete !== null} onOpenChange={o => { if (!o) setToDelete(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {toDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>The document is removed from this deal.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep document</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { if (toDelete) { const name = toDelete.name; setAdded(prev => prev.filter(d => d.name !== name)); setRemoved(prev => [...prev, name]); toast.success("Document deleted") } setToDelete(null) }}>Delete document</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {Object.entries(byType).map(([type, items]) => (
         <div key={type}>
           <p className="text-xs font-semibold text-muted-foreground mb-2">{type}</p>
@@ -1777,8 +1786,11 @@ export function DocumentList({ docs }: { docs: DocItem[] }) {
                   <p className="text-xs text-muted-foreground mt-0.5">{doc.date}</p>
                 </div>
                 <Badge variant={DOC_TYPE_TONE[doc.type] ?? "outline"} className="shrink-0">{type}</Badge>
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`Download ${doc.name}`}>
                   <Download className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground" aria-label={`Delete ${doc.name}`} onClick={() => setToDelete(doc)}>
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
             ))}
@@ -2147,14 +2159,14 @@ function stageHistory(deal: Deal, stage: StageValue, dealFeed: FeedEntry[]): Fee
   return out
 }
 
-function DealActivityFeed({ deal, stage, live }: { deal: Deal; stage: StageValue; live: FeedEntry[] }) {
+function DealActivityFeed({ deal, stage, live, lockReason, iteration, tourSpaces, onLogTour }: { deal: Deal; stage: StageValue; live: FeedEntry[]; lockReason?: string | null; iteration?: string; tourSpaces?: string[]; onLogTour?: (spaces: string[], message: string) => void }) {
   const stageFeed = getStageFeeds(stage)
   const dealFeed = DEAL_FEEDS[deal.id] ?? []
   const seen = new Set(stageFeed.map(e => e.message))
   const logged = new Set(live.map(e => e.message))
   const current = [...stageFeed, ...dealFeed.filter(e => !seen.has(e.message))].filter(e => !logged.has(e.message))
   const entries = [...live, ...current, ...stageHistory(deal, stage, dealFeed)]
-  return <ActivityFeed entries={entries} draftPrompt={`Draft a deal update for ${deal.tenant} summarizing current stage, recent activity, and next steps.`} />
+  return <ActivityFeed entries={entries} dealId={deal.id} lockReason={lockReason} iteration={iteration} tourSpaces={tourSpaces} onLogTour={onLogTour} draftPrompt={`Draft a deal update for ${deal.tenant} summarizing current stage, recent activity, and next steps.`} />
 }
 
 // ─── Deal Health system ───────────────────────────────────────────────────────
@@ -3261,9 +3273,32 @@ interface DealProfileProps {
 }
 
 export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, actionsSlot, deal: dealProp, onBack: _onBack, status: statusProp, onStatusChange, initialTab, tab: tabProp, onTabChange, rightTab: rightTabProp, onRightTabChange }: DealProfileProps) {
-  const [deal, setDeal] = React.useState<Deal>(dealProp)
+  const [baseDeal, setDeal] = React.useState<Deal>(dealProp)
   React.useEffect(() => { setDeal(dealProp) }, [dealProp])
+  const [meta, patchMeta] = useDealMeta(dealProp.id)
+  const [life, setLife] = useDealLifecycle(dealProp.id)
+  const [coordAccess, setCoordAccess] = useDealState<boolean>(GLOBAL_ID, "coordination-access", true)
+  const [approvalAccess, setApprovalAccess] = useDealState<boolean>(GLOBAL_ID, "approval-access", true)
+  const [lifeDialog, setLifeDialog] = React.useState<"complete" | "dead" | "edit-dead" | "delete" | null>(null)
+  const budgetIds = meta.budgetIds ?? DEFAULT_BUDGET_IDS
+  // The deal as the profile shows it: the budget follows the selected budgets and the size follows an override.
+  const deal = React.useMemo<Deal>(() => ({
+    ...baseDeal,
+    budgetNer: Math.round(dealProp.budgetNer * blendedFactor(budgetIds) * 100) / 100 || baseDeal.budgetNer,
+    sf: meta.sizeOverride ?? baseDeal.sf,
+  }), [baseDeal, dealProp.budgetNer, budgetIds, meta.sizeOverride])
   const [editOpen, setEditOpen] = React.useState(false)
+  const [editFocus, setEditFocus] = React.useState<string | undefined>()
+  const openEdit = (focusId?: string) => { setEditFocus(focusId); setEditOpen(true) }
+  const editInitial = infoValues(deal, meta)
+  React.useEffect(() => {
+    const onEdit = (e: Event) => {
+      const d = (e as CustomEvent<{ dealId: string; focusId?: string }>).detail
+      if (d.dealId === dealProp.id) openEdit(d.focusId)
+    }
+    window.addEventListener(EDIT_DEAL_EVENT, onEdit)
+    return () => window.removeEventListener(EDIT_DEAL_EVENT, onEdit)
+  })
   const [approval, setApproval] = React.useState<ApprovalRequest | null>(() => seedApproval(dealProp))
   const [cashflowData, setCashflowData] = React.useState<{ rounds: CashflowRound[]; index: number } | null>(null)
   const [details, setDetails] = React.useState<ProposalRound | null>(null)
@@ -3274,7 +3309,8 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   const [customRounds, setCustomRounds] = React.useState<ProposalRound[]>([])
   const [roundOverrides, setRoundOverrides] = React.useState<Record<string, ProposalRound>>({})
   const builtRounds = React.useMemo(() => buildProposals(dealProp), [dealProp])
-  const allRounds = React.useMemo(() => [...builtRounds.map(r => roundOverrides[r.label] ?? r), ...customRounds], [builtRounds, roundOverrides, customRounds])
+  const [deletedLabels, setDeletedLabels] = React.useState<string[]>([])
+  const allRounds = React.useMemo(() => [...builtRounds.map(r => roundOverrides[r.label] ?? r), ...customRounds].filter(r => !deletedLabels.includes(r.label)), [builtRounds, roundOverrides, customRounds, deletedLabels])
   const proposalFiles = useFileQueue()
   const proposalAiOpen = formKey === "proposal-ai"
   const proposalForm = React.useMemo<{ round?: ProposalRound } | null>(() => {
@@ -3331,6 +3367,8 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
           key={proposalFiles.index}
           initialFile={proposalFiles.current}
           queueLabel={proposalFiles.label}
+          priorLease={allRounds.find(r => r.party === "prior-lease") ?? null}
+          appraisalRent={allRounds.find(r => r.party === "appraisal")?.rent}
           onClose={() => { proposalFiles.clear(); openForm(undefined) }}
           onSave={res => {
             const next: ProposalRound = { label: res.label, party: res.party as ProposalRound["party"], date: res.date, rent: res.rent, ti: res.ti, freeRent: res.freeRent, term: res.term, escalation: res.escalation, options: res.options }
@@ -3365,12 +3403,27 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
     )
   }
 
+  if (life.deleted) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>This deal was deleted</EmptyTitle>
+          <EmptyDescription>The deal with {meta.undisclosed ? "an undisclosed tenant" : deal.tenant} is removed from the pipeline.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent><Button onClick={() => { setLife({ ...life, deleted: false }); toast.success("Deal restored") }}>Restore deal</Button></EmptyContent>
+      </Empty>
+    )
+  }
   const draftBlocker = draftApprovalBlocker(stageIdx)
   const proposalLock = approval?.status === "pending"
     ? "Proposals are locked while this deal is in approval. They unlock if the approval is rejected."
     : approval?.status === "approved"
       ? "This deal is approved, so its proposals are locked. Draft a new approval to make changes."
       : null
+  const executed = stage === "Executed" || Boolean(life.completedOn)
+  const editLock = executed ? "This deal is executed and locked. It cannot be edited."
+    : approval?.status === "pending" ? "This deal is in approval. Editing is locked until the approval is decided."
+    : life.dead ? "This deal is dead. Reopen it to make changes." : null
   const headerActions = (
     <>
       {approval ? <ApprovalStatusButton status={approval.status} onClick={() => setTab("approval")} /> : <Tooltip>
@@ -3381,9 +3434,23 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         </TooltipTrigger>
         {draftBlocker && <TooltipContent className="max-w-64">{draftBlocker}</TooltipContent>}
       </Tooltip>}
-      <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-        <Pencil />Edit deal
-      </Button>
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" tabIndex={editLock ? 0 : undefined} />}>
+          <Button variant="outline" size="sm" disabled={Boolean(editLock)} onClick={() => openEdit()}>
+            <Pencil />Edit deal
+          </Button>
+        </TooltipTrigger>
+        {editLock && <TooltipContent className="max-w-64">{editLock}</TooltipContent>}
+      </Tooltip>
+      <DealExportMenu deal={deal} stage={stage} meta={meta} rounds={allRounds} approval={approval}
+        openTasks={(STAGE_TASKS[stage] ?? []).filter(t => !doneMap[t.id]).map(t => t.label)} />
+      <DealActionsMenu executed={executed} dead={Boolean(life.dead)}
+        onComplete={() => setLifeDialog("complete")} onDead={() => setLifeDialog("dead")} onDelete={() => setLifeDialog("delete")}
+        settings={[
+          { label: "Hide tenant name (deal privacy)", checked: Boolean(meta.undisclosed), onChange: c => patchMeta({ undisclosed: c }) },
+          { label: "Can see tenant coordination", checked: coordAccess, onChange: setCoordAccess },
+          { label: "Can see approvals", checked: approvalAccess, onChange: setApprovalAccess },
+        ]} />
     </>
   )
   // Moving forward completes the tasks from the stages left behind and adds the new stage's tasks on top.
@@ -3409,11 +3476,40 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
   function requestStage(target: StageValue) {
     if (target !== stage) moveTo(target)
   }
+  const completeDeal = (steps: string[]) => {
+    setLife({ ...life, completedOn: todayLabel(), completedSteps: steps })
+    if (stage !== "Executed") moveTo("Executed")
+    log({ kind: "update", message: `Completed the deal.${steps.length ? ` ${steps.join(", ")}.` : ""}` })
+    toast.success("Deal completed", { description: steps.length ? `${steps.length} ${steps.length === 1 ? "update" : "updates"} applied for ${deal.tenant}.` : `No updates applied for ${deal.tenant}.` })
+  }
+  const markDead = (reasons: string[], note: string) => {
+    const editing = Boolean(life.dead)
+    setLife({ ...life, dead: { reasons, note, on: life.dead?.on ?? todayLabel() } })
+    log({ kind: "update", message: `${editing ? "Updated the reasons for the dead deal" : "Marked the deal as dead"}: ${reasons.join(", ")}.` })
+    toast.success(editing ? "Reasons updated" : "Deal marked as dead")
+  }
+  // Changing the budgets means the numbers under approval changed, so the approval starts over.
+  const changeBudgets = (ids: string[]) => {
+    patchMeta({ budgetIds: ids })
+    const names = BUDGET_OPTIONS.filter(b => ids.includes(b.id)).map(b => b.label).join(", ")
+    log({ kind: "update", message: `Budget changed to ${names}.` })
+    if (approval && approval.status !== "draft") {
+      setApproval({ ...approval, status: "draft", steps: approval.steps.map(st => ({ ...st, status: "queued", comment: undefined, reviewedAt: undefined })) })
+      toast.warning("Approval reset to draft", { description: "The budget changed, so approvers need to review again." })
+    }
+  }
+  const logTour = (spaces: string[], message: string) => {
+    patchMeta({ tours: [...(meta.tours ?? []), { id: `tour-${Date.now()}`, date: todayLabel(), spaces }] })
+    log({ kind: "update", message: `Logged a tour${spaces.length ? ` of ${spaces.join(", ")}` : ""}. ${message}` })
+    if (stageIdx === 0) { moveTo("Touring"); toast.success("Moved to Touring", { description: "Logging a tour from Inquiry moves the deal forward." }) }
+  }
   // Required tasks not done in the stages before the target.
   const openRequired = (target: StageValue) => {
     const to = ALL_STAGES.indexOf(target)
     return ALL_STAGES.slice(0, to).flatMap(s => STAGE_TASKS[s]).filter(t => t.required && !doneMap[t.id]).length
   }
+  const missingItems = checkpointItems(deal, stageIdx, meta).filter(i => !i.done).map(i => i.label)
+  const stageTasksOpen = STAGE_TASKS[stage].filter(t => t.required && !doneMap[t.id]).length
   const openCashflow = (rounds: CashflowRound[], index: number) => { setCashflowData({ rounds, index }); openForm("cashflow") }
   const rounds = allRounds
   const latest = rounds[rounds.length - 1]
@@ -3442,6 +3538,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
             rights={dealEncumbrances(deal).map(e => ({ optionType: e.optionType, holder: e.holder, suite: e.suite, expiry: e.expiry }))}
             tasks={(STAGE_TASKS[stage] ?? []).map(t => ({ label: t.label, done: Boolean(doneMap[t.id]) }))}
             onEdit={() => openForm(`proposal-edit:${encodeURIComponent(details.label)}`)}
+            onDelete={() => { setDeletedLabels(prev => [...prev, details.label]); log({ kind: "update", message: `Deleted proposal ${details.label}.` }) }}
           />
         )}
       </React.Suspense>
@@ -3449,8 +3546,10 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         open={editOpen}
         mode="edit"
         deal={deal}
+        initial={editInitial}
+        focusId={editFocus}
         onOpenChange={setEditOpen}
-        onSave={values => setDeal(prev => valuesToDeal(values, prev.id, prev))}
+        onSave={values => { setDeal(prev => valuesToDeal(values, prev.id, prev)); patchMeta(metaFromValues(values)) }}
       />
 
 
@@ -3465,12 +3564,19 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
         }}
       />
 
-      {/* Financial KPI bar */}
-      <FinancialBar deal={deal} stageIdx={stageIdx} onShowTasks={() => setRightTab("tasks")} />
-      <ProposalMarkers dealId={deal.id} rounds={allRounds} />
+      <CompleteDealDialog key={`complete-${lifeDialog === "complete"}`} open={lifeDialog === "complete"} onOpenChange={o => { if (!o) setLifeDialog(null) }} tenant={deal.tenant} onConfirm={completeDeal} />
+      <DeadDealDialog open={lifeDialog === "dead" || lifeDialog === "edit-dead"} onOpenChange={o => { if (!o) setLifeDialog(null) }} initial={lifeDialog === "edit-dead" ? life.dead : undefined} onSave={markDead} />
+      <DeleteDealDialog open={lifeDialog === "delete"} onOpenChange={o => { if (!o) setLifeDialog(null) }} tenant={deal.tenant} onConfirm={() => { setLife({ ...life, deleted: true }); setLifeDialog(null); toast.success("Deal deleted") }} />
 
-      {/* Stage journey */}
-      <StageJourneyBar currentStage={stage} onChange={requestStage} openRequired={openRequired} />
+      {life.dead && <DeadDealBanner dead={life.dead} onEdit={() => setLifeDialog("edit-dead")} onReopen={() => { setLife({ ...life, dead: undefined }); log({ kind: "update", message: "Reopened the deal." }); toast.success("Deal reopened") }} />}
+
+      {/* Financial KPI bar */}
+      <FinancialBar deal={deal} stageIdx={stageIdx} onShowTasks={() => setRightTab("tasks")} missing={missingItems} tasks={stageTasksOpen} onEdit={() => openEdit()} />
+
+      {/* Stage journey, with the data required at this stage beside it */}
+      <div className="flex flex-wrap items-stretch gap-2">
+        <StageJourneyBar currentStage={stage} onChange={requestStage} openRequired={openRequired} dead={Boolean(life.dead)} missing={missingItems} onEdit={() => openEdit()} onOpenTasks={() => setRightTab("tasks")} />
+      </div>
 
       {/* Agent strip */}
 
@@ -3486,8 +3592,9 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                 {[
                   { value: "info",         label: "Info" },
                   { value: "proposals",    label: "Proposals" },
-                  ...(approval ? [{ value: "approval", label: "Approval" }] : []),
-                  { value: "tenant-coordination", label: "Tenant coordination" },
+                  ...(approval && approvalAccess ? [{ value: "approval", label: "Approval" }] : []),
+                  ...(coordAccess ? [{ value: "tenant-coordination", label: "Tenant coordination" }] : []),
+                  { value: "market", label: "Market engagement" },
                 ].map(({ value, label }) => (
                   <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
                 ))}
@@ -3500,14 +3607,20 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                 onManual={() => { proposalFiles.clear(); openForm("proposal") }}
               />
               </div>
-              <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} /></TabsContent>
-              <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} /></TabsContent>
+              <TabsContent value="info"><OverviewTab deal={deal} stageIdx={stageIdx} meta={meta} patch={patchMeta} spaceSf={baseDeal.sf} onEdit={openEdit} /></TabsContent>
+              <TabsContent value="market"><MarketEngagementTab deal={deal} /></TabsContent>
+              <TabsContent value="proposals"><ProposalsTab deal={deal} stageIdx={stageIdx} rounds={allRounds} onCashflow={openCashflow} onDetails={setDetails} meta={meta} patch={patchMeta} onBudgets={changeBudgets} /></TabsContent>
               <TabsContent value="tenant-coordination">
                 {coordination ? (
                   <TenantCoordinationTab
                     project={coordination}
                     onChange={setCoordination}
                     onLog={message => log({ kind: "update", message })}
+                    onDelete={() => {
+                      setCoordination(null)
+                      log({ kind: "update", message: "Deleted the tenant coordination project." })
+                      toast.success("Tenant coordination project deleted")
+                    }}
                     onComplete={() => {
                       setCoordination(null)
                       log({ kind: "update", message: "Completed tenant coordination." })
@@ -3526,7 +3639,7 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                   </Empty>
                 )}
               </TabsContent>
-              {approval && (
+              {approval && approvalAccess && (
                 <TabsContent value="approval">
                   <ApprovalTab
                     deal={deal}
@@ -3582,11 +3695,15 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                   </TabsList>
               </div>
               <div className={cn(rightCollapsed && "lg:hidden")}>
-                <TabsContent value="updates"><DealActivityFeed deal={deal} stage={stage} live={liveFeed} /></TabsContent>
+                <TabsContent value="updates">
+                  <DealActivityFeed deal={deal} stage={stage} live={liveFeed} iteration={stageIdx >= 2 ? latest?.label : undefined}
+                    lockReason={executed ? "This deal is executed. Only users who can edit executed deals can post updates." : null}
+                    tourSpaces={[deal.space || `${deal.asset} space`, "Space 0800, floor 8", "Space 0900, floor 9"]} onLogTour={logTour} />
+                </TabsContent>
                 <TabsContent value="tasks"><TasksTab stage={stage} status={status} dealId={deal.id} doneMap={doneMap} setDoneMap={setDoneMap} fresh={fresh} onLog={log} /></TabsContent>
                 <TabsContent value="encumbrances"><EncumbrancesTab deal={deal} /></TabsContent>
-                <TabsContent value="documents"><DocumentsTab stage={stage} /></TabsContent>
-                <TabsContent value="reminders"><Empty><EmptyHeader><EmptyDescription>No reminders set.</EmptyDescription></EmptyHeader></Empty></TabsContent>
+                <TabsContent value="documents"><DocumentsTab stage={stage} dealId={deal.id} onSaved={names => log({ kind: "comment", message: `Saved ${names.length === 1 ? "document" : "documents"}: ${names.join(", ")}.`, iteration: stageIdx >= 2 ? latest?.label : undefined })} /></TabsContent>
+                <TabsContent value="reminders"><RemindersTab dealId={deal.id} /></TabsContent>
               </div>
             </Tabs>
           </div>

@@ -25,7 +25,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { downloadCsv } from "@/lib/export-csv"
-import { DataSourceLabel } from "@/components/data-source-label"
 import { ExecutedLeaseReport } from "@/components/executed-lease-report"
 import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/ui/data-table"
 import type { Row } from "@tanstack/react-table"
@@ -113,8 +112,6 @@ const formatDate = (d: Date) => `${String(d.getMonth() + 1).padStart(2, "0")}/${
 /** MM/DD/YYYY to a sortable YYYYMMDD string. Empty dates sort first. */
 const dateKey = (s: string) => (s ? `${s.slice(6, 10)}${s.slice(0, 2)}${s.slice(3, 5)}` : "")
 /** The data's own "today": the newest update on any lease. Activity and the chart count from here. */
-/** Most recent lastUpdate across the lease list, as MM/DD/YYYY. */
-const LATEST_LEASE_UPDATE = LEASES.reduce((latest, l) => (parseDate(l.lastUpdate) > parseDate(latest) ? l.lastUpdate : latest), LEASES[0]?.lastUpdate ?? "")
 const DATA_NOW = LEASES.reduce((latest, l) => { const d = parseDate(l.lastUpdate); return d > latest ? d : latest }, new Date(2000, 0, 1))
 const daysSince = (s: string) => Math.floor((DATA_NOW.getTime() - parseDate(s).getTime()) / 86_400_000)
 
@@ -663,7 +660,6 @@ export function LeasesPage({ onLeaseClick, assetContext, allowedAssets, initialF
         </div>
       </div>
 
-      <DataSourceLabel source="VTS entry" updated={LATEST_LEASE_UPDATE || null} />
 
       <Collapsible open={chartVisible}>
         <CollapsibleContent>

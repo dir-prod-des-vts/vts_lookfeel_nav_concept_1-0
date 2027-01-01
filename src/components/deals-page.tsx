@@ -1,5 +1,4 @@
 import * as React from "react"
-import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import { getThresholds } from "@/lib/thresholds"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
@@ -8,19 +7,24 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { clearFilterKey } from "@/components/filter-chip"
-import { FilterMenu, type FilterMenuData, type FilterMenuValue } from "@/components/blocks/filter-menu"
+import { FilterMenu, type FilterMenuData, type FilterMenuDateRange, type FilterMenuValue } from "@/components/blocks/filter-menu"
 import {
   Settings2, GripVertical, Eye, EyeOff,
   AlertTriangle, Clock,
   ChevronDown, HeartPulse, Dot, X, Plus,
-  Download, FileType2, FileSpreadsheet, Hourglass,
+  Download, FileType2, FileSpreadsheet, Hourglass, 
 } from "lucide-react"
 import { getDealHealth } from "@/components/deal-profile"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DealsTable, STAGES, daysSince, stageDays, dealProbability, PROBABILITY_BANDS } from "@/components/deals-table"
 import { addDeal, useAddedDeals } from "@/lib/add-deal"
 import { DealFormDialog, valuesToDeal, type DealFormValues } from "@/components/deal-form"
-import { dealMeta, FILTER_VALUES, type DealMeta } from "@/lib/deals-meta"
+import { dealMeta, FILTER_VALUES, hasDerivedConnection, projectedExecutionDate, type DealMeta } from "@/lib/deals-meta"
+import { setPrivacyMode, usePrivacyMode, useStarredDeals } from "@/lib/deals-list-store"
+import { useConnections } from "@/lib/tenant-connections"
+import { exportDealsCsv, exportDealsPrint, type DealsExportKind } from "@/lib/deals-export"
+import { useDealViews, createDealView, renameDealView, deleteDealView, setDefaultDealView, type DealDateRange } from "@/lib/deal-views"
+import { toast } from "sonner"
 
 const CardCtx = React.createContext(cardBase)
 
@@ -81,6 +85,12 @@ export interface Deal {
   term?: number
   /** Chance the deal closes, 0 to 100. Falls back to a stage default. */
   probability?: number
+  /** Who can see the deal. Everyone with access to the asset, unless set to the deal team. */
+  privacy?: "everyone" | "team"
+  /** Projected lease execution date, YYYY-MM-DD. */
+  projectedExecution?: string
+  /** Target commencement date, YYYY-MM-DD. */
+  commencement?: string
 }
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
@@ -290,13 +300,27 @@ export const DEALS: Deal[] = [
 const isOpenDeal = (d: Deal) => d.stage !== "Executed"
 
 const SEARCH_ID = "_search"
+const ACTIVITY_ID = "activityDate"
+const PROJECTED_ID = "projectedExecution"
+const DATE_RANGE_IDS = [ACTIVITY_ID, PROJECTED_ID]
+
+function inDateRange(iso: string | null, range: DealDateRange | undefined) {
+  if (!range || range.preset === "all-time") return true
+  if (!iso) return false
+  const day = iso.slice(0, 10)
+  if (range.from && day < range.from) return false
+  if (range.to && day > range.to) return false
+  return true
+}
+
+const isDateRange = (v: unknown): v is FilterMenuDateRange => Boolean(v) && typeof v === "object" && !Array.isArray(v) && "preset" in (v as object)
 
 const choice = (id: string, label: string) => ({ id, label })
 const plain = (values: string[]) => values.map(v => choice(v, v))
 const options = (id: string, label: string, values: { id: string; label: string }[], pinned = false) =>
   ({ type: "options" as const, id, label, options: values, pinned })
 
-const SINGLE_SELECT = new Set(["approval", "lastUpdated", "stageUpdate", "inactivity"])
+const SINGLE_SELECT = new Set(["approval", "lastUpdated", "stageUpdate", "inactivity", "starred", "connection"])
 
 const APPROVAL_OPTIONS = [
   choice("Your approval", "Pending me"),
@@ -353,6 +377,10 @@ function filterData(deals: Deal[]): FilterMenuData {
           options("lastUpdated", "Last updated", LAST_UPDATED_BUCKETS.map(b => choice(b.id, b.label)), true),
           options("stageUpdate", "Stage update", STAGE_UPDATE_OPTIONS.map(o => choice(o.id, o.label))),
           options("probability", "Probability", PROBABILITY_BANDS.map(b => choice(b.id, b.label)), true),
+          options("starred", "Starred", [choice("starred", "Starred"), choice("not-starred", "Not starred")]),
+          options("connection", "Connection", [choice("connected", "Has a connection"), choice("none", "No connection")]),
+          { type: "date-range" as const, id: ACTIVITY_ID, label: "Activity date" },
+          { type: "date-range" as const, id: PROJECTED_ID, label: "Projected execution date" },
           options("dealType", "Deal type", plain(["New Deal", "Renewal", "Expansion", "Termination", "Assignment", "Sublease"])),
           options("inquiry", "Inquiry type", plain(FILTER_VALUES.inquiry)),
           options("lead", "Deal lead", plain(FILTER_VALUES.lead)),
@@ -601,21 +629,33 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
   const card = cardBase
   const [search, setSearch] = React.useState("")
   const [activeFilters, setActiveFilters] = React.useState<Record<string, string[]>>(initialFilters ?? {})
+  const [dateRanges, setDateRanges] = React.useState<Record<string, DealDateRange>>({})
+  const starredIds = useStarredDeals()
+  const manualConnections = useConnections()
+  const privacy = usePrivacyMode()
   const added = useAddedDeals()
   const [edits, setEdits] = React.useState<Record<string, Deal>>({})
   const [form, setForm] = React.useState<{ mode: "add" | "edit"; deal?: Deal } | null>(null)
   const tenantNames = React.useMemo(() => DEALS.map(d => d.tenant), [])
   const leaseNames = React.useMemo(() => DEALS.map(d => `${d.tenant}, ${d.asset}`), [])
   const data = React.useMemo(() => filterData(DEALS), [])
+  const viewsForMenu = useDealViews()
+  const viewData = React.useMemo(() => ({ ...data, savedViews: viewsForMenu.map(v => ({ id: v.id, label: v.name, isDefault: v.isDefault })) }), [data, viewsForMenu])
   const pinnedFields = React.useMemo(
     () => data.groups.flatMap(g => g.fields).filter(f => f.type === "keyword" || ("pinned" in f && f.pinned)).map(f => f.id),
     [data],
   )
   // The keyword lives beside the other filter values in the menu, and apart from them here.
-  const filterValue = React.useMemo<FilterMenuValue>(() => ({ ...activeFilters, [SEARCH_ID]: search }), [activeFilters, search])
+  const filterValue = React.useMemo<FilterMenuValue>(() => ({ ...activeFilters, ...dateRanges, [SEARCH_ID]: search }), [activeFilters, dateRanges, search])
   function onFilterValueChange(next: FilterMenuValue) {
     const { [SEARCH_ID]: keyword, ...rest } = next
     setSearch(typeof keyword === "string" ? keyword : "")
+    const ranges: Record<string, DealDateRange> = {}
+    for (const id of DATE_RANGE_IDS) {
+      const v = rest[id]
+      if (isDateRange(v) && v.preset !== "all-time") ranges[id] = v
+    }
+    setDateRanges(ranges)
     setActiveFilters(prev => {
       const out: Record<string, string[]> = {}
       for (const [key, v] of Object.entries(rest)) {
@@ -649,9 +689,17 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
 
   const applyFilters = React.useCallback((skip?: string) => {
     let r = [...scopedDeals]
+    const connectedTenants = new Set(manualConnections.map(c => c.tenant))
+    const rangeFor = (id: string) => dateRanges[id]
+    if (rangeFor(ACTIVITY_ID)) r = r.filter(d => inDateRange(d.lastUpdated, rangeFor(ACTIVITY_ID)))
+    if (rangeFor(PROJECTED_ID)) r = r.filter(d => inDateRange(projectedExecutionDate(d), rangeFor(PROJECTED_ID)))
     for (const [key, values] of Object.entries(activeFilters)) {
       if (!values.length || key === skip) continue
-      if (key === "lastUpdated") {
+      if (key === "starred") {
+        r = r.filter(d => values.includes(starredIds.includes(d.id) ? "starred" : "not-starred"))
+      } else if (key === "connection") {
+        r = r.filter(d => values.includes(hasDerivedConnection(d) || connectedTenants.has(d.tenant) ? "connected" : "none"))
+      } else if (key === "lastUpdated") {
         r = r.filter(d => isOpenDeal(d) && LAST_UPDATED_BUCKETS.some(b => values.includes(b.id) && b.test(daysSince(d.lastUpdated))))
       } else if (key === "probability") {
         r = r.filter(d => PROBABILITY_BANDS.some(b => values.includes(b.id) && b.test(dealProbability(d))))
@@ -672,45 +720,82 @@ export function DealsPage({ onDealClick, assetContext, allowedAssets, onAddPropo
     }
     if (search.trim()) r = r.filter(x => matchesSearch(x, search))
     return r
-  }, [activeFilters, scopedDeals, search])
+  }, [activeFilters, dateRanges, scopedDeals, search, starredIds, manualConnections])
   const filtered = React.useMemo(() => applyFilters(), [applyFilters])
   const stageTabDeals = React.useMemo(() => applyFilters("stage"), [applyFilters])
   const selectedStages = activeFilters.stage ?? []
+
+  function runExport(kind: DealsExportKind, format: "csv" | "pdf") {
+    const id = toast.loading(`Exporting ${filtered.length} deals`)
+    window.setTimeout(() => {
+      if (format === "csv") { exportDealsCsv(kind, filtered); toast.success("Export ready", { id, description: "Your download has started." }) }
+      else if (exportDealsPrint(kind, filtered)) toast.success("Export ready", { id, description: "Print the page or save it as PDF." })
+      else toast.error("Pop-ups are blocked", { id, description: "Allow pop-ups for this page and try again." })
+    }, 600)
+  }
+
+  const views = useDealViews()
+  const [activeViewId, setActiveViewId] = React.useState<string | undefined>(() => views.find(v => v.isDefault)?.id)
+  const appliedDefault = React.useRef(false)
+  React.useEffect(() => {
+    if (appliedDefault.current || initialFilters) return
+    appliedDefault.current = true
+    const d = views.find(v => v.isDefault)
+    if (d) { setActiveFilters(d.filters); setSearch(d.search); setDateRanges(d.dateRanges ?? {}) }
+  }, [views, initialFilters])
+  function selectView(id: string) {
+    const v = views.find(x => x.id === id)
+    if (!v) return
+    setActiveViewId(id); setActiveFilters(v.filters); setSearch(v.search); setDateRanges(v.dateRanges ?? {})
+  }
 
   return (
     <>
     <CardCtx.Provider value={card}>
     <div className="space-y-4">
-      <KpiSummary deals={scopedDeals} active={activeFilters} onSelect={f => setActiveFilters(f ? { [f.key]: f.values } : {})} />
+      <KpiSummary deals={scopedDeals} active={activeFilters} onSelect={f => { setDateRanges({}); setActiveFilters(f ? { [f.key]: f.values } : {}) }} />
 
       {/* Filters and actions */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="@container min-w-full flex-1 *:min-w-0 *:flex-1 md:min-w-0">
-          <FilterMenu data={data} value={filterValue} onValueChange={onFilterValueChange} pinnedFields={pinnedFields} />
+          <FilterMenu
+            data={viewData}
+            value={filterValue}
+            onValueChange={v => { setActiveViewId(undefined); onFilterValueChange(v) }}
+            pinnedFields={pinnedFields}
+            activeViewId={activeViewId}
+            onSelectView={selectView}
+            onCreateView={name => setActiveViewId(createDealView(name, activeFilters, search, dateRanges))}
+            onRenameView={renameDealView}
+            onDeleteView={id => { deleteDealView(id); if (id === activeViewId) setActiveViewId(undefined) }}
+            onSetDefaultView={setDefaultDealView}
+          />
         </div>
         <div className="ml-auto flex items-center gap-2 shrink-0">
+          <Button variant={privacy ? "secondary" : "outline"} aria-pressed={privacy} onClick={() => setPrivacyMode(!privacy)}>
+            {privacy ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}Privacy mode
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <Download className="h-3.5 w-3.5" />Export<ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Leasing activity (PDF)</DropdownMenuItem>
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Leasing activity (Excel)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("leasing-activity", "pdf")}><FileType2 className="h-3.5 w-3.5 mr-2" />Leasing activity (PDF)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("leasing-activity", "csv")}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Leasing activity (Excel)</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Portfolio data</DropdownMenuItem>
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Tenancy schedule</DropdownMenuItem>
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Tour activity</DropdownMenuItem>
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Approval audit</DropdownMenuItem>
-              <DropdownMenuItem><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Retail sales</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("portfolio", "csv")}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Portfolio data</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("tenancy", "csv")}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Tenancy schedule</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("tour", "csv")}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Tour activity</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("approval", "csv")}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Approval audit</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("retail", "csv")}><FileSpreadsheet className="h-3.5 w-3.5 mr-2" />Retail sales</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem><FileType2 className="h-3.5 w-3.5 mr-2" />Custom PDF activity</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("leasing-activity", "pdf")}><FileType2 className="h-3.5 w-3.5 mr-2" />Custom PDF activity</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button onClick={() => setForm({ mode: "add" })}><Plus className="h-3.5 w-3.5" />Add deal</Button>
         </div>
       </div>
 
-      <DataSourceLabel source="VTS entry" updated={latestUpdate(DEALS.map(d => d.lastUpdated))} />
 
       {/* Deals table */}
       <div className={cn(card, "min-w-0 overflow-hidden")}>

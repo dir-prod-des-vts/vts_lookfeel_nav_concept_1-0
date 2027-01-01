@@ -6,7 +6,6 @@ import { Settings2Icon, DownloadIcon, ChevronDownIcon, ConstructionIcon, Handsha
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
-import { KpiBar } from "@/components/kpi-bar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { downloadCsv } from "@/lib/export-csv"
 import { ToggleGroup, ToggleGroupItem } from "@/components/proto/toggle-group"
@@ -15,8 +14,6 @@ import { FilterBar, toggleFilterValue, clearFilterKey, type FilterDef, FILTER_TA
 import { AgentBtn } from "@/components/agent-btn"
 import { SpaceFlyout } from "@/components/space-flyout"
 import { ClearingPanel, clearablesFor, openItems, spaceScope, useClearing } from "@/components/encumbrance-clearing"
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import { SpaceHoverBody } from "@/components/space-hover"
 import { TenantMark } from "@/components/tenant-mark"
 import { rentStepFor, rentStepLabel } from "@/lib/rent-steps"
 import { ASSETS } from "@/App"
@@ -672,30 +669,6 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
     return { label, key, sf, pct }
   })
 
-  // Property summary metrics, as in the legacy stacking plan header: rentable area, occupancy, vacancy, base rent and WALT.
-  const allSpaces = resolvedFloors.flatMap((f) => f.spaces)
-  const occupiedSpaces = allSpaces.filter((sp) => !!sp.tenant && sp.expBucket !== "vacant" && sp.expBucket !== "available")
-  const occupiedSf = occupiedSpaces.reduce((a, sp) => a + sp.sf, 0)
-  const vacantSf = allSpaces.filter((sp) => sp.expBucket === "vacant" || sp.expBucket === "available").reduce((a, sp) => a + sp.sf, 0)
-  const rentedSpaces = occupiedSpaces.filter((sp) => (sp.baseRent ?? 0) > 0)
-  const rentedSf = rentedSpaces.reduce((a, sp) => a + sp.sf, 0)
-  const avgBaseRent = rentedSf > 0 ? rentedSpaces.reduce((a, sp) => a + (sp.baseRent ?? 0) * sp.sf, 0) / rentedSf : 0
-  const yearsLeft = (lxd?: string) => {
-    if (!lxd) return null
-    let d: Date
-    if (/^\d{4}-\d{2}-\d{2}$/.test(lxd)) d = new Date(lxd)
-    else {
-      const [m, day, y] = lxd.split("/")
-      d = y ? new Date(Number(y.length === 2 ? `20${y}` : y), Number(m) - 1, Number(day)) : new Date(NaN)
-    }
-    const ms = d.getTime() - Date.now()
-    return Number.isNaN(ms) ? null : Math.max(0, ms / (365.25 * 24 * 3600 * 1000))
-  }
-  const waltParts = occupiedSpaces.map((sp) => ({ sf: sp.sf, yrs: yearsLeft(sp.lxd) })).filter((x): x is { sf: number; yrs: number } => x.yrs !== null)
-  const waltSf = waltParts.reduce((a, x) => a + x.sf, 0)
-  const walt = waltSf > 0 ? waltParts.reduce((a, x) => a + x.yrs * x.sf, 0) / waltSf : 0
-  const pctOf = (n: number) => (totalSf > 0 ? `${((n / totalSf) * 100).toFixed(1)}%` : "0.0%")
-
   function exportSpaces() {
     downloadCsv("stacking-plan.csv",
       ["Floor", "Suite", "SF", "Tenant", "Industry", "Base rent/sf/yr", "Commencement", "Expiration", "Expiration bucket", "Listed", "Active deals"],
@@ -704,16 +677,6 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
 
   return (
     <div className="flex flex-col flex-1 bg-card/70 dark:bg-card/80 backdrop-blur-md border border-border/70 rounded-xl overflow-hidden mt-4">
-
-      <div className="border-b border-border p-3">
-        <KpiBar kpis={[
-          { label: "Rentable area", value: `${Math.round(totalSf).toLocaleString()} sf` },
-          { label: "Occupancy", value: pctOf(occupiedSf) },
-          { label: "Vacancy", value: pctOf(vacantSf) },
-          { label: "Avg in-place base rent", value: avgBaseRent > 0 ? `$${avgBaseRent.toFixed(2)}/sf` : "Not set" },
-          { label: "WALT", value: walt > 0 ? `${walt.toFixed(1)} years` : "Not set" },
-        ]} />
-      </div>
 
       {/* Filter bar */}
       <div className="px-3 py-3 border-b border-border">
@@ -843,8 +806,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
 
                   const spaceLabel = buildSpaceLabel(space, floor.number)
                   return (
-                    <HoverCard key={space.suite}>
-                    <HoverCardTrigger delay={300} render={<div
+                    <div key={space.suite}
                       className={cn("group/space relative flex flex-col justify-between border-r border-foreground/10 dark:border-foreground/5 last:border-r-0 overflow-hidden", "cursor-pointer")}
                       onClick={isVisible ? () => setOpenSpace({ space, floor: floor.number }) : undefined}
                       style={{
@@ -861,7 +823,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                             : undefined,
                         opacity: isDimmed ? 0.45 : isVisible ? 1 : 0,
                         transition: "width 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.25s ease, padding 0.35s ease, box-shadow 0.15s ease",
-                      }} />}>
+                      }}>
 
                       {/* hover overlay — avoids CSS filter which breaks popover z-index */}
                       <div className="absolute inset-0 pointer-events-none opacity-0 group-hover/space:opacity-100 transition-opacity duration-150 bg-foreground/10" />
@@ -1006,13 +968,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                       </div>
 
 
-                    </HoverCardTrigger>
-                    {isVisible && (
-                      <HoverCardContent side="right" align="start" className="w-72">
-                        <SpaceHoverBody space={space} location={`Floor ${floor.number}`} />
-                      </HoverCardContent>
-                    )}
-                    </HoverCard>
+                    </div>
                   )
                 })}
               </div>

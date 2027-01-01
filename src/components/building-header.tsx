@@ -16,7 +16,10 @@ interface BuildingHeaderProps {
   name: React.ReactNode
   /** Rendered after the name as "| pageName", in muted text. */
   pageName?: string
-  address?: string
+  /** Rendered right after the page name, for a control that belongs to it. */
+  pageNameSuffix?: React.ReactNode
+  /** A line under the name. A node can lead with badges. */
+  address?: React.ReactNode
   /** No longer shown: headers carry no eyebrow. Kept so existing callers still compile. */
   city?: string
   badges?: React.ReactNode
@@ -28,7 +31,7 @@ interface BuildingHeaderProps {
   suggestions?: string[]
 }
 
-function BuildingHeader({ image, name, pageName, address, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
+function BuildingHeader({ image, name, pageName, pageNameSuffix, address, badges, actions, className, onCommand, commandSuggestions, suggestions }: BuildingHeaderProps) {
   const { pattern, openChat, pageContext } = useChatPattern()
   // A page that registers its own chat (Doc vault, Abstraction, the abstract) supplies the quick actions.
   const chatCommands = commandSuggestions ?? pageContext?.commandSuggestions
@@ -45,7 +48,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
 
   // The design-system header takes plain strings and a logo URL. Pages that pass nodes (a tenant
   // logo, badges, a custom title) keep the legacy layout.
-  const useDsHeader = typeof name === "string" && !badges && (image === undefined || typeof image === "string")
+  const useDsHeader = typeof name === "string" && !badges && !pageNameSuffix && (address === undefined || typeof address === "string") && (image === undefined || typeof image === "string")
 
   // Ask and search sit together as one grouped unit; each does its own job.
   const ai = useAiControls()
@@ -64,7 +67,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
       <div className="flex flex-wrap items-stretch gap-x-4 gap-y-2 py-3 sm:flex-nowrap">
         {useDsHeader ? (
           <div className="min-w-0 flex-1 basis-56">
-            <PageHeader data={{ type: "default", title: name as string, pageName, subtitle: address || undefined, logoSrc: image as string | undefined }} />
+            <PageHeader data={{ type: "default", title: name as string, pageName, subtitle: typeof address === "string" ? address || undefined : undefined, logoSrc: image as string | undefined }} />
           </div>
         ) : (
           <>
@@ -81,6 +84,7 @@ function BuildingHeader({ image, name, pageName, address, badges, actions, class
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-medium text-foreground leading-tight min-w-0 break-words">
                   <span className="font-semibold">{name}</span>
                   {pageName && <>{" "}<span className="text-muted-foreground font-light whitespace-nowrap">| {pageName}</span></>}
+                  {pageNameSuffix}
                 </h1>
               </div>
               <div className="flex flex-col gap-1">

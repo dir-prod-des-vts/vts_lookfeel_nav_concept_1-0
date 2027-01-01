@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/badge"
-import { DataSourceLabel } from "@/components/data-source-label"
 import * as React from "react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import {
@@ -1066,7 +1065,6 @@ export function CompsPage({ cityFilter, ownedMarkets }: { cityFilter?: string[];
       </div>
       </div>
 
-      <DataSourceLabel source="VTS entry" updated={null} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable

@@ -1,7 +1,7 @@
 import * as React from "react"
 import type { Row, Table as TanTable } from "@tanstack/react-table"
 import {
-  Bell, BellRing, ChevronDown, Info, Sparkle, Lock, MoreHorizontal, Star, X,
+  ChevronDown, Eye, EyeOff, Info, Sparkle, Lock, MoreHorizontal, Star, UsersRound, X,
 } from "lucide-react"
 import { cn, agentIconBtn } from "@/lib/utils"
 import { DealTypeBadge } from "@/components/deal-type-badge"
@@ -27,8 +27,14 @@ import { DataTable, DataTableColumnHeader, type ColumnDef } from "@/components/u
 import { TenantAvatar } from "@/components/tenant-avatar"
 import { AgentBtn } from "@/components/agent-btn"
 import { getLatestHumanUpdate } from "@/components/deal-profile"
-import { dealMeta, dealTerms, rentMetrics } from "@/lib/deals-meta"
-import { TENANT_PARENT } from "@/lib/tenant-meta"
+import { dealMeta, dealTours, marketBenchmark, marketEngagement, rentMetrics, standardizedTenantName } from "@/lib/deals-meta"
+import { relationshipFor, TenantRelationshipLink } from "@/components/tenant-relationship"
+import { DealTermsRow } from "@/components/deals-list-terms"
+import { ReminderPopover } from "@/components/deals-list-reminders"
+import { StageChangeDialog, DEAD_STAGE, type StageChange } from "@/components/deals-list-stage-dialog"
+import {
+  addDealActivity, getDealsTablePrefs, toggleStarredDeal, updateDealsTablePrefs, useDealActivity, useDealsTablePrefs, usePrivacyMode, useStarredDeals,
+} from "@/lib/deals-list-store"
 import type { Deal } from "@/components/deals-page"
 import { staleLimitFor } from "@/lib/thresholds"
 
@@ -39,6 +45,7 @@ import { staleLimitFor } from "@/lib/thresholds"
 export type Stage = Deal["stage"]
 export const STAGES: Stage[] = ["Inquiry", "Touring", "Proposal", "LOI", "Legal", "Lease Out", "Executed"]
 const LOCKED_STAGE: Stage = "Executed"
+const HIDDEN = "Hidden"
 
 export function daysSince(iso: string) {
   const now = new Date("2026-07-16")
@@ -98,6 +105,7 @@ export function fmtSf(n: number) {
   return n >= 1000 ? `${(n / 1000).toFixed(0)}K sf` : `${n} sf`
 }
 
+const relationshipCount = (d: Deal) => Math.max(0, relationshipFor(d).others)
 const usd = (n: number) => `$${n.toFixed(2)}`
 const stageIndex = (s: Stage) => STAGES.indexOf(s)
 
@@ -118,6 +126,7 @@ function NumCell({ children }: { children: React.ReactNode }) {
 const COLUMN_LABELS: Record<string, string> = {
   tenant: "Tenant", dealType: "Deal type", space: "Space", seekingSf: "Requirement size", sf: "Total size", asset: "Asset", stage: "Stage", ner: "NER/size/yr",
   contact: "Contact", update: "Comment", lastUpdated: "Last updated", nudge: "Follow up", star: "Starred",
+  probability: "Probability", daysInStage: "Days in stage", relationship: "Tenant relationship", views: "Company views", potential: "Potential tenants", vsSubmarket: "Vs submarket", vsMarket: "Vs market",
 }
 
 function numHeader<T = Deal>(title: string): ColumnDef<T>["header"] {
@@ -131,11 +140,13 @@ function textHeader<T = Deal>(title: string): ColumnDef<T>["header"] {
 // ── Cells ──────────────────────────────────────────────────────────────────────
 
 function UpdateCell({ deal, extra, onPost }: { deal: Deal; extra: Entry[]; onPost: (id: string, message: string) => void }) {
+  const tours = dealTours(deal)
   const [open, setOpen] = React.useState(false)
   const [draft, setDraft] = React.useState("")
   const latest = getLatestHumanUpdate(deal.id, deal.stage)
   const entries: Entry[] = [
     ...extra,
+    ...tours,
     ...(latest ? [latest] : []),
     { message: `Deal moved to ${deal.stage}`, name: "System", timestamp: `${Math.max(daysSince(deal.lastUpdated), 1)}d ago` },
   ]
@@ -190,72 +201,27 @@ function UpdateCell({ deal, extra, onPost }: { deal: Deal; extra: Entry[]; onPos
   )
 }
 
-interface TermsEntry { id: string; baseRent: string; freeRent: string; escalation: string; term: string; variance: number | null }
-
-const TERMS_FEATURES = { globalFilter: false, columnVisibility: false, columnFilters: false, pagination: false }
-
-/** What opens under a deal: its terms, in a table of their own like the doc sets in Abstraction. */
-function TermsRow({ deal }: { deal: Deal }) {
-  const t = dealTerms(deal)
-  const locked = deal.stage === LOCKED_STAGE
-  const rows: TermsEntry[] = [{
-    id: deal.id,
-    baseRent: t.baseRent > 0 ? `${usd(t.baseRent)}/sf/yr` : "Not set",
-    freeRent: t.baseRent > 0 ? `${t.freeRentMonths} months` : "Not set",
-    escalation: t.escalation,
-    term: t.term,
-    variance: t.variance,
-  }]
-  const columns = React.useMemo<ColumnDef<TermsEntry, unknown>[]>(() => [
-    { id: "baseRent", accessorKey: "baseRent", header: textHeader("Base rent"), cell: ({ row }) => <span className="tabular-nums">{row.original.baseRent}</span> },
-    { id: "freeRent", accessorKey: "freeRent", header: textHeader("Free rent") },
-    { id: "escalation", accessorKey: "escalation", header: textHeader("Escalation") },
-    { id: "term", accessorKey: "term", header: textHeader("Term") },
-    {
-      id: "variance",
-      accessorFn: r => r.variance ?? 0,
-      header: numHeader("Variance to budget"),
-      cell: ({ row }) => {
-        const v = row.original.variance
-        if (v === null) return <NumCell><Dash /></NumCell>
-        return <NumCell><span className={cn("text-sm font-medium", v >= 0 ? "text-success" : "text-destructive")}>{v >= 0 ? "+" : ""}{v.toFixed(1)}%</span></NumCell>
-      },
-    },
-    {
-      id: "actions",
-      header: () => null,
-      enableSorting: false,
-      cell: () => (
-        <div className="flex items-center justify-end gap-2">
-          {locked && (
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex items-center gap-1 text-xs text-muted-foreground" />}>
-                <Lock className="h-3.5 w-3.5" />Locked
-              </TooltipTrigger>
-              <TooltipContent>Terms are locked after the deal is executed.</TooltipContent>
-            </Tooltip>
-          )}
-          <Button variant="outline" size="sm" disabled={locked}>New terms</Button>
-          <Button variant="outline" size="sm" disabled={locked}>Edit</Button>
-          <Button variant="outline" size="sm" disabled={locked}>Delete</Button>
-        </div>
-      ),
-    },
-  ], [locked])
-  return <DataTable data={{ columns, rows, getRowId: r => r.id, emptyMessage: "No terms.", features: TERMS_FEATURES }} />
-}
-
 // ── Bulk action bar ────────────────────────────────────────────────────────────
 
 function BulkBar({ table, onOpen }: { table: TanTable<Deal>; onOpen: (kind: NonNullable<Dialogs>["kind"], ids: string[]) => void }) {
-  const ids = table.getSelectedRowModel().rows.map(r => r.original.id)
+  const rows = table.getSelectedRowModel().rows
+  const ids = rows.map(r => r.original.id)
   if (ids.length === 0) return null
+  const anyLocked = rows.some(r => r.original.stage === LOCKED_STAGE)
+  const lockedTip = "A selected deal is executed, so its stage is locked. Clear it from the selection to continue."
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => table.resetRowSelection()}>
         {ids.length} selected<X className="h-3.5 w-3.5 text-muted-foreground" />
       </Button>
-      <Button variant="outline" size="sm" onClick={() => onOpen("stage", ids)}>Change stage</Button>
+      {anyLocked ? (
+        <Tooltip>
+          <TooltipTrigger render={<span tabIndex={0} />}><Button variant="outline" size="sm" disabled>Change stage</Button></TooltipTrigger>
+          <TooltipContent className="max-w-56">{lockedTip}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => onOpen("stage", ids)}>Change stage</Button>
+      )}
       <Button variant="outline" size="sm" onClick={() => onOpen("comment", ids)}>Comment</Button>
       <Button variant="outline" size="sm" onClick={() => onOpen("requirement", ids)}>Add requirement</Button>
       <DropdownMenu>
@@ -266,7 +232,7 @@ function BulkBar({ table, onOpen }: { table: TanTable<Deal>; onOpen: (kind: NonN
           <DropdownMenuItem onClick={() => onOpen("tim", ids)}>Add to TIM list</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onOpen("complete", ids)}>Complete deals</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => onOpen("dead", ids)}>Move to dead</DropdownMenuItem>
+          <DropdownMenuItem disabled={anyLocked} onClick={() => onOpen("dead", ids)}>Move to dead{anyLocked ? " (a selected deal is locked)" : ""}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -322,21 +288,35 @@ function RentMetricOptions({ value, onChange }: { value: RentMetricKey; onChange
 const TIM_LISTS = ["Q1 tour targets", "Large block prospects", "Renewal watch list"]
 const REQUIREMENT_TYPES = ["Office", "Retail", "Coworking", "Storage"]
 
+/** Settings the user last chose: hidden columns and page size. Read once, when the table first renders. */
+function savedTableState() {
+  const prefs = getDealsTablePrefs()
+  return {
+    // The columns and order of the VTS deals table, then Follow up. Requirement size, Follow up and Vs market start hidden.
+    columnOrder: ["__select__", "__expand__", "star", "tenant", "relationship", "dealType", "seekingSf", "sf", "asset", "space", "stage", "daysInStage", "probability", "ner", "vsSubmarket", "vsMarket", "views", "potential", "contact", "update", "lastUpdated", "nudge", "actions"],
+    columnVisibility: { seekingSf: false, nudge: false, vsSubmarket: false, vsMarket: false, ...prefs.columnVisibility },
+    pagination: { pageIndex: 0, pageSize: prefs.pageSize },
+  }
+}
+
 export function DealsTable({ deals, onDealClick, onEdit }: {
   deals: Deal[]
   onDealClick?: (deal: Deal, initialTab?: string) => void
   onEdit?: (deal: Deal) => void
 }) {
-  const [rentKey, setRentKey] = React.useState<RentMetricKey>(DEFAULT_RENT_METRIC)
+  const [initialState] = React.useState(savedTableState)
+  const prefs = useDealsTablePrefs()
+  const rentKey = (RENT_METRICS.some(m => m.key === prefs.rentKey) ? prefs.rentKey : DEFAULT_RENT_METRIC) as RentMetricKey
   const rentMetric = RENT_METRICS.find(m => m.key === rentKey) ?? RENT_METRICS[0]
-  const [starred, setStarred] = React.useState<Set<string>>(new Set())
-  const [reminders, setReminders] = React.useState<Set<string>>(new Set())
+  const privacy = usePrivacyMode()
+  const starredList = useStarredDeals()
+  const starred = React.useMemo(() => new Set(starredList), [starredList])
+  const comments = useDealActivity()
   const [stageOverrides, setStageOverrides] = React.useState<Record<string, Stage>>({})
-  const [comments, setComments] = React.useState<Record<string, Entry[]>>({})
   const [dead, setDead] = React.useState<Set<string>>(new Set())
   const [dialog, setDialog] = React.useState<Dialogs>(null)
   const [nudgeFor, setNudgeFor] = React.useState<Deal | null>(null)
-  const [pickedStage, setPickedStage] = React.useState<Stage>("Proposal")
+  const [dialogStage, setDialogStage] = React.useState<string>("Proposal")
   const [pickedList, setPickedList] = React.useState(TIM_LISTS[0])
   const [pickedReq, setPickedReq] = React.useState(REQUIREMENT_TYPES[0])
   const [reqSf, setReqSf] = React.useState("")
@@ -346,15 +326,25 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
   const stageOf = React.useCallback((d: Deal): Stage => stageOverrides[d.id] ?? d.stage, [stageOverrides])
   const rows = React.useMemo(() => deals.filter(d => !dead.has(d.id)).map(d => ({ ...d, stage: stageOf(d) })), [deals, dead, stageOf])
 
-  function toggle(setter: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) {
-    setter(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  }
-  function postComment(id: string, message: string) {
-    setComments(prev => ({ ...prev, [id]: [{ message, name: "You", timestamp: "Just now" }, ...(prev[id] ?? [])] }))
-  }
-  function openDialog(kind: NonNullable<Dialogs>["kind"], ids: string[]) {
+  function postComment(id: string, message: string) { addDealActivity(id, message) }
+  function openDialog(kind: NonNullable<Dialogs>["kind"], ids: string[], stage?: string) {
     setCommentDraft(""); setReqSf("")
+    if (kind === "stage" || kind === "dead") setDialogStage(kind === "dead" ? DEAD_STAGE : (stage ?? "Proposal"))
     setDialog({ kind, ids })
+  }
+  function applyStageChange(change: StageChange) {
+    const targets = dialogDeals.filter(d => stageOf(d) !== LOCKED_STAGE)
+    const isDead = change.stage === DEAD_STAGE
+    if (isDead) setDead(prev => { const n = new Set(prev); targets.forEach(d => n.add(d.id)); return n })
+    else setStageOverrides(prev => { const n = { ...prev }; targets.forEach(d => { n[d.id] = change.stage as Stage }); return n })
+    targets.forEach(d => {
+      const parts = [`Stage changed from ${stageOf(d)} to ${change.stage}.`]
+      if (change.reasons.length) parts.push(`Reasons: ${change.reasons.join(", ")}.`)
+      if (change.comment) parts.push(change.comment)
+      if (change.files.length) parts.push(`Attached ${change.files.length === 1 ? change.files[0] : `${change.files.length} files`}.`)
+      addDealActivity(d.id, parts.join(" "))
+    })
+    closeDialog(true)
   }
   function closeDialog(clearSelection = false) {
     setDialog(null)
@@ -363,6 +353,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
 
   const dialogDeals = dialog ? deals.filter(d => dialog.ids.includes(d.id)) : []
   const lockedCount = dialogDeals.filter(d => stageOf(d) === LOCKED_STAGE).length
+  const dialogDealsStaged = dialogDeals.map(d => ({ ...d, stage: stageOf(d) }))
 
   const columns = React.useMemo<ColumnDef<Deal>[]>(() => {
     const defs: ColumnDef<Deal>[] = [
@@ -384,7 +375,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
               className="-mx-1 size-6 text-muted-foreground"
               aria-label={isStarred ? `Unstar ${d.tenant} deal` : `Star ${d.tenant} deal`}
               aria-pressed={isStarred}
-              onClick={e => { e.stopPropagation(); toggle(setStarred, d.id) }}
+              onClick={e => { e.stopPropagation(); toggleStarredDeal(d.id) }}
             >
               <Star className={cn("h-3.5 w-3.5", isStarred && "fill-current text-warning")} />
             </Button>
@@ -396,24 +387,18 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         accessorFn: d => d.tenant.toLowerCase(),
         header: textHeader("Tenant"),
         enableHiding: false,
-        size: 240,
+        size: 208,
         cell: ({ row }: { row: Row<Deal> }) => {
           const d = row.original
-          const standardized = TENANT_PARENT[d.tenant]
+          const standardized = standardizedTenantName(d.tenant)
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <TenantAvatar name={d.tenant} />
+              {privacy
+                ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground ring-1 ring-border/30"><EyeOff className="h-3.5 w-3.5" /></span>
+                : <TenantAvatar name={d.tenant} />}
               <div className="flex min-w-0 flex-col">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium text-foreground">{d.tenant}</span>
-                  {reminders.has(d.id) && (
-                    <Tooltip>
-                      <TooltipTrigger render={<span className="inline-flex shrink-0 text-primary" aria-label="Reminder set" />}><BellRing className="h-3.5 w-3.5" /></TooltipTrigger>
-                      <TooltipContent>Reminder set</TooltipContent>
-                    </Tooltip>
-                  )}
-                </span>
-                {standardized && standardized !== d.tenant && (
+                <span className="truncate text-sm font-medium text-foreground">{privacy ? HIDDEN : d.tenant}</span>
+                {!privacy && standardized && (
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <span className="truncate">{standardized}</span>
                     <Tooltip>
@@ -428,11 +413,50 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         },
       },
       {
+        id: "relationship",
+        accessorFn: d => relationshipCount(d),
+        header: textHeader("Tenant relationship"),
+        size: 176,
+        cell: ({ row }) => privacy ? <Dash /> : <TenantRelationshipLink deal={row.original} />,
+      },
+      {
+        id: "views",
+        accessorFn: d => marketEngagement(d).companyViews,
+        header: numHeader("Company views"),
+        size: 156,
+        cell: ({ row }) => (
+          <NumCell>
+            <Tooltip>
+              <TooltipTrigger render={<span className="inline-flex cursor-default items-center gap-1.5 text-sm text-foreground" />}>
+                <Eye className="size-3.5 text-muted-foreground" aria-hidden />{marketEngagement(row.original).companyViews}
+              </TooltipTrigger>
+              <TooltipContent>{marketEngagement(row.original).companyViews} company views in the market</TooltipContent>
+            </Tooltip>
+          </NumCell>
+        ),
+      },
+      {
+        id: "potential",
+        accessorFn: d => marketEngagement(d).potentialTenants,
+        header: numHeader("Potential tenants"),
+        size: 164,
+        cell: ({ row }) => (
+          <NumCell>
+            <Tooltip>
+              <TooltipTrigger render={<span className="inline-flex cursor-default items-center gap-1.5 text-sm text-foreground" />}>
+                <UsersRound className="size-3.5 text-muted-foreground" aria-hidden />{marketEngagement(row.original).potentialTenants}
+              </TooltipTrigger>
+              <TooltipContent>{marketEngagement(row.original).potentialTenants} potential tenants in the market</TooltipContent>
+            </Tooltip>
+          </NumCell>
+        ),
+      },
+      {
         id: "stage",
         accessorFn: d => stageIndex(d.stage),
         header: textHeader("Stage"),
         enableHiding: false,
-        size: 150,
+        size: 144,
         cell: ({ row }) => {
           const d = row.original
           const locked = d.stage === LOCKED_STAGE
@@ -454,7 +478,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-36">
                 {STAGES.filter(s => s !== LOCKED_STAGE).map(s => (
-                  <DropdownMenuItem key={s} className={cn(d.stage === s && "font-medium text-primary")} onClick={() => setStageOverrides(prev => ({ ...prev, [d.id]: s }))}>
+                  <DropdownMenuItem key={s} className={cn(d.stage === s && "font-medium text-primary")} onClick={() => openDialog("stage", [d.id], s)}>
                     {s}
                   </DropdownMenuItem>
                 ))}
@@ -483,14 +507,14 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         id: "probability",
         accessorFn: d => dealProbability(d),
         header: numHeader("Probability"),
-        size: 110,
+        size: 124,
         cell: ({ row }) => <span className="tabular-nums text-sm text-foreground/80">{dealProbability(row.original)}%</span>,
       },
       {
         id: "daysInStage",
         accessorFn: d => stageDays(d),
         header: numHeader("Days in stage"),
-        size: 120,
+        size: 140,
         cell: ({ row }) => {
           const n = stageDays(row.original)
           const limit = staleLimitFor(row.original.stage)
@@ -512,6 +536,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           const days = daysSince(row.original.lastUpdated)
           return <span className="whitespace-nowrap text-sm text-foreground/80">{days <= 0 ? "Today" : days === 1 ? "1 day ago" : days < 7 ? `${days} days ago` : new Date(`${row.original.lastUpdated}T12:00:00`).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" })}</span>
         },
+        size: 140,
       },
       {
         id: "contact",
@@ -534,13 +559,14 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
             </Tooltip>
           )
         },
+        size: 128,
       },
       {
         id: "asset",
         accessorFn: d => d.asset.toLowerCase(),
         header: textHeader("Asset"),
         enableHiding: false,
-        size: 200,
+        size: 224,
         cell: ({ row }) => <span className="block truncate text-sm text-foreground/80">{row.original.asset}</span>,
       },
       {
@@ -548,7 +574,7 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         accessorFn: d => d.dealType,
         header: textHeader("Deal type"),
         enableHiding: false,
-        size: 130,
+        size: 116,
         cell: ({ row }) => <DealTypeBadge dealType={row.original.dealType} />,
       },
       {
@@ -556,9 +582,10 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         accessorFn: d => [d.floor, d.space].filter(Boolean).join(", "),
         header: textHeader("Space"),
         enableHiding: false,
-        size: 160,
+        size: 96,
         cell: ({ row }) => {
           const space = [row.original.floor, row.original.space].filter(Boolean).join(", ")
+          if (privacy) return <span className="block truncate text-sm text-muted-foreground">{HIDDEN}</span>
           return space ? <span className="block truncate text-sm text-muted-foreground">{space}</span> : <Dash />
         },
       },
@@ -566,13 +593,14 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         id: "seekingSf",
         accessorFn: d => dealMeta(d).seekingSf,
         header: numHeader("Requirement size"),
-        cell: ({ row }) => <NumCell>{fmtSf(dealMeta(row.original).seekingSf)}</NumCell>,
+        cell: ({ row }) => <NumCell>{privacy ? "•••" : fmtSf(dealMeta(row.original).seekingSf)}</NumCell>,
       },
       {
         id: "sf",
         accessorFn: d => d.sf,
         header: numHeader("Total size"),
-        cell: ({ row }) => <NumCell><span className="font-medium text-foreground">{fmtSf(row.original.sf)}</span></NumCell>,
+        cell: ({ row }) => <NumCell><span className="font-medium text-foreground">{privacy ? "•••" : fmtSf(row.original.sf)}</span></NumCell>,
+        size: 112,
       },
       {
         id: "ner",
@@ -592,26 +620,45 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
           const v = rentMetric.value(row.original)
           return <NumCell>{v > 0 ? <span className="font-medium text-foreground">{fmtRent(v, rentMetric.whole)}</span> : <Dash />}</NumCell>
         },
+        size: 164,
       },
+      ...(["submarket", "market"] as const).map((basis): ColumnDef<Deal> => ({
+        id: basis === "market" ? "vsMarket" : "vsSubmarket",
+        accessorFn: d => { const b = marketBenchmark(d, basis); return b > 0 && d.ner > 0 ? ((d.ner - b) / b) * 100 : 0 },
+        header: numHeader(basis === "market" ? "Vs market" : "Vs submarket"),
+        size: 144,
+        cell: ({ row }) => {
+          const d = row.original
+          const b = marketBenchmark(d, basis)
+          if (b <= 0 || d.ner <= 0) return <NumCell><Dash /></NumCell>
+          const v = ((d.ner - b) / b) * 100
+          return (
+            <NumCell>
+              <Tooltip>
+                <TooltipTrigger render={<span className={cn("cursor-default text-sm font-medium", v >= 0 ? "text-success" : "text-destructive")} />}>{v >= 0 ? "+" : ""}{v.toFixed(1)}%</TooltipTrigger>
+                <TooltipContent>NER {usd(d.ner)} against a sample {basis} benchmark of {usd(b)}</TooltipContent>
+              </Tooltip>
+            </NumCell>
+          )
+        },
+      })),
       {
         id: "actions",
         header: () => null,
         enableSorting: false,
         enableHiding: false,
-        size: 72,
+        size: 104,
         cell: ({ row }) => {
           const d = row.original
           return (
             <div className="flex items-center justify-end gap-0.5">
+              <ReminderPopover deal={d} />
               <AgentBtn entity="Deal" label={`${d.tenant}, ${d.dealType}, ${d.sf.toLocaleString()} sf, ${d.space} at ${d.asset}, stage: ${d.stage}${d.note ? `, ${d.note}` : ""}`} />
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={`Actions for ${d.tenant}`} />}>
                   <MoreHorizontal className="h-4 w-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => toggle(setReminders, d.id)}>
-                    {reminders.has(d.id) ? <><Bell className="mr-2 h-3.5 w-3.5" />Clear reminder</> : <><BellRing className="mr-2 h-3.5 w-3.5" />Set reminder</>}
-                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onEdit?.(d)}>Edit</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => openDialog("tim", [d.id])}>Add to TIM list</DropdownMenuItem>
                   <DropdownMenuItem disabled={d.stage === LOCKED_STAGE} onClick={() => openDialog("complete", [d.id])}>Complete deal</DropdownMenuItem>
@@ -626,69 +673,44 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
     ]
     return defs.map(c => ({ ...c, meta: { label: COLUMN_LABELS[c.id ?? ""] } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [starred, reminders, comments, onDealClick, onEdit, rentMetric])
+  }, [starred, comments, onDealClick, onEdit, rentMetric, privacy])
 
   const dialogTitle = dialog?.ids.length === 1 ? "this deal" : `${dialog?.ids.length ?? 0} deals`
 
   return (
     <>
       <DataTable
-        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "lastUpdated", desc: true }], pageSize: 25, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState: {
-          // The columns and order of the VTS deals table, then Follow up. Requirement size and Follow up start hidden.
-          columnOrder: ["__select__", "__expand__", "star", "tenant", "dealType", "seekingSf", "sf", "asset", "space", "stage", "daysInStage", "probability", "ner", "contact", "update", "lastUpdated", "nudge", "actions"],
-          columnVisibility: { seekingSf: false, nudge: false },
-        } }}
+        data={{ columns, rows, getRowId: d => d.id, initialSorting: [{ id: "lastUpdated", desc: true }], pageSize: initialState.pagination?.pageSize, pageSizeOptions: [10, 25, 50], emptyMessage: "No deals match your filters.", features: { columnResizing: true, globalFilter: false, rowSelection: true, expanding: true, columnFilters: false, columnOrdering: true }, initialState }}
         getRowCanExpand={row => Boolean(row.original.term)}
-        renderSubComponent={({ row }) => <TermsRow deal={row.original} />}
+        renderSubComponent={({ row }) => <DealTermsRow deal={row.original} />}
         onRowClick={d => onDealClick?.(d, undefined)}
-        getRowLabel={d => `Open ${d.tenant} deal at ${d.asset}`}
-        columnMenuExtra={<RentMetricOptions value={rentKey} onChange={setRentKey} />}
+        getRowLabel={d => (privacy ? `Open deal at ${d.asset}` : `Open ${d.tenant} deal at ${d.asset}`)}
+        columnMenuExtra={<RentMetricOptions value={rentKey} onChange={key => updateDealsTablePrefs({ rentKey: key })} />}
+        onStateChange={st => {
+          const size = st.pagination.pageSize
+          const vis = st.columnVisibility
+          const cur = getDealsTablePrefs()
+          if (size !== cur.pageSize || JSON.stringify(vis) !== JSON.stringify(cur.columnVisibility)) updateDealsTablePrefs({ pageSize: size, columnVisibility: vis })
+        }}
         toolbar={table => {
           tableRef.current = table
-          return <BulkBar table={table} onOpen={openDialog} />
+          return (
+            <>
+              <BulkBar table={table} onOpen={openDialog} />
+            </>
+          )
         }}
       />
 
-      <Dialog open={dialog?.kind === "stage"} onOpenChange={o => { if (!o) closeDialog() }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Change stage</DialogTitle>
-            <DialogDescription>Move {dialogTitle} to a new stage.</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label>New stage</Label>
-              <Select value={pickedStage} onValueChange={v => { if (v) setPickedStage(v as Stage) }}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {STAGES.filter(s => s !== LOCKED_STAGE).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {lockedCount > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {lockedCount === 1 ? "1 selected deal is locked and will not change." : `${lockedCount} selected deals are locked and will not change.`}
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => closeDialog()}>Cancel</Button>
-            <Button
-              disabled={lockedCount === dialogDeals.length}
-              onClick={() => {
-                setStageOverrides(prev => {
-                  const next = { ...prev }
-                  dialogDeals.filter(d => stageOf(d) !== LOCKED_STAGE).forEach(d => { next[d.id] = pickedStage })
-                  return next
-                })
-                closeDialog(true)
-              }}
-            >
-              Change stage
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <StageChangeDialog
+        open={dialog?.kind === "stage" || dialog?.kind === "dead"}
+        deals={dialogDealsStaged}
+        stages={STAGES.filter(st => st !== LOCKED_STAGE)}
+        initialStage={dialogStage}
+        lockedCount={lockedCount}
+        onCancel={() => closeDialog()}
+        onConfirm={applyStageChange}
+      />
 
       <Dialog open={dialog?.kind === "comment"} onOpenChange={o => { if (!o) closeDialog() }}>
         <DialogContent className="sm:max-w-md">
@@ -775,21 +797,6 @@ export function DealsTable({ deals, onDealClick, onEdit }: {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={dialog?.kind === "dead"} onOpenChange={o => { if (!o) closeDialog() }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Move {dialogTitle} to dead?</AlertDialogTitle>
-            <AlertDialogDescription>Dead deals leave the active pipeline. You can reopen them from the deal profile.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => {
-              setDead(prev => { const n = new Set(prev); dialogDeals.forEach(d => n.add(d.id)); return n })
-              closeDialog(true)
-            }}>Move to dead</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <DraftUpdateDialog
         open={nudgeFor !== null}
         tenant={nudgeFor?.tenant}

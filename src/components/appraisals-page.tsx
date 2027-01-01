@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/badge"
-import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import * as React from "react"
 import type { Table as TanTable } from "@tanstack/react-table"
 import { cn, cardBase } from "@/lib/utils"
@@ -442,7 +441,6 @@ export function AppraisalsPage({ assetFilter }: { assetFilter?: string[] }) {
 
       <KpiBar kpis={kpis} />
 
-      <DataSourceLabel source="VTS entry" updated={latestUpdate(APPRAISALS.map(a => a.dateEntered))} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable

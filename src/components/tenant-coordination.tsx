@@ -1,6 +1,6 @@
 import * as React from "react"
 import { toast } from "sonner"
-import { FileText, Plus } from "lucide-react"
+import { FileText, Plus, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { DocUploadDialog } from "@/components/doc-upload-dialog"
 
 // Tenant coordination on a deal, after the legacy app: start it with a milestone setting, then track milestones
@@ -88,9 +89,10 @@ const SETTINGS: Record<string, { category: string; items: Seed[] }[]> = {
 export const MILESTONE_SETTINGS = Object.keys(SETTINGS)
 
 /** Creates a project from a milestone setting. The lease is treated as executed two weeks ago. */
+export const BLANK_TEMPLATE = "Blank project"
 export function startProject(setting: string): CoordinationProject {
   let id = 1
-  const categories = SETTINGS[setting].map((c, ci) => ({
+  const categories = (SETTINGS[setting] ?? [{ category: "General", items: [] }]).map((c, ci) => ({
     id: ci + 1,
     description: c.category,
     milestones: c.items.map(([description, anchor, value, unit]): Milestone => ({
@@ -139,19 +141,19 @@ export function StartTenantCoordinationDialog({ open, onOpenChange, onStart }: {
   onStart: (project: CoordinationProject) => void
 }) {
   const [setting, setSetting] = React.useState(MILESTONE_SETTINGS[0])
-  const items = MILESTONE_SETTINGS.map(s => ({ label: s, value: s }))
-  const preview = SETTINGS[setting]
+  const items = [...MILESTONE_SETTINGS, BLANK_TEMPLATE].map(s => ({ label: s, value: s }))
+  const preview = SETTINGS[setting] ?? [{ category: "General", items: [] }]
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Start tenant coordination</DialogTitle>
-          <DialogDescription>Choose the milestone setting for this deal. You can add and change milestones after it starts.</DialogDescription>
+          <DialogDescription>Start from a template, or from a blank project. You can add, change and remove milestones after it starts.</DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel>Milestone setting</FieldLabel>
+          <FieldLabel>Template</FieldLabel>
           <Select items={items} value={setting} onValueChange={v => { if (v) setSetting(v as string) }}>
-            <SelectTrigger aria-label="Milestone setting"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Template"><SelectValue /></SelectTrigger>
             <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
@@ -324,14 +326,17 @@ function RcdDialog({ project, onSave, onClose }: {
 
 // ─── Tab ──────────────────────────────────────────────────────────────────────
 
-export function TenantCoordinationTab({ project, onChange, onComplete, onLog }: {
+export function TenantCoordinationTab({ project, onChange, onComplete, onDelete, onLog }: {
   project: CoordinationProject
   onChange: (next: CoordinationProject) => void
   onComplete: () => void
+  /** Removes the project without completing it. */
+  onDelete?: () => void
   onLog?: (message: string) => void
 }) {
   const [editing, setEditing] = React.useState<{ categoryId: number; milestone: Milestone | null } | null>(null)
   const [rcdOpen, setRcdOpen] = React.useState(false)
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
 
   const milestones = allMilestones(project)
   const done = milestones.filter(m => m.completedAt).length
@@ -366,6 +371,7 @@ export function TenantCoordinationTab({ project, onChange, onComplete, onLog }: 
           <CardAction className="flex items-center gap-2">
             {status === "none" && <Button size="sm" onClick={() => setRcdOpen(true)}>Set RCD</Button>}
             <Button size="sm" variant="outline" onClick={onComplete}>Complete project</Button>
+            {onDelete && <Button size="sm" variant="outline" onClick={() => setDeleteOpen(true)}><Trash2 />Delete project</Button>}
           </CardAction>
         </CardHeader>
         <CardContent>
@@ -446,6 +452,18 @@ export function TenantCoordinationTab({ project, onChange, onComplete, onLog }: 
         </Card>
       ))}
 
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this project?</AlertDialogTitle>
+            <AlertDialogDescription>All milestones, dates and notes are removed. This does not complete the project.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep project</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => onDelete?.()}>Delete project</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {editing && <MilestoneDialog project={project} milestone={editing.milestone} onSave={save} onClose={() => setEditing(null)} />}
       {rcdOpen && (
         <RcdDialog

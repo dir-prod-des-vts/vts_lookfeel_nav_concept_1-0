@@ -87,3 +87,15 @@ export function useRouteParam(key: string): [string | null, (value: string | nul
   const set = React.useCallback((v: string | null, opts?: { replace?: boolean }) => setRouteParam(key, v, opts), [key])
   return [value, set]
 }
+
+/** The address of a tenant's profile, on the asset the user is looking at now. */
+export function tenantHash(name: string): string {
+  const asset = window.location.hash.replace(/^#\//, "").split("?")[0].split("/")[1] || "vts-tower"
+  return `#/tenants/${asset}?tenant=${encodeURIComponent(name)}`
+}
+
+/** Opens a tenant's profile from anywhere. The app shell reads the address on `hashchange`, which `navigate` does not fire, so this fires it. */
+export function openTenant(name: string) {
+  navigate(tenantHash(name))
+  window.dispatchEvent(new HashChangeEvent("hashchange"))
+}

@@ -12,6 +12,8 @@ import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-c
 import { calculateCashFlow, type CashFlowInput } from "@/lib/budget-profile-data"
 import type { Deal } from "@/components/deals-page"
 import { CommissionCalculatorDialog } from "@/components/commission-calculator-dialog"
+import { buildBudget } from "@/lib/proposal-form-build"
+import { currencySymbol, currentOf, isObligationTerm, loadSnapshot, termLabel as formTermLabel, pos } from "@/lib/proposal-form-model"
 
 // Full screen cash flow for one proposal. Page chrome follows the budget form; the content follows the
 // Legacy cash flow page: deal term select with the primary metric, deal terms,
@@ -35,15 +37,7 @@ const MARGIN = { top: 8, right: 8, bottom: 0, left: 0 }
 const RADIUS: [number, number, number, number] = [4, 4, 0, 0]
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-const usd = (n: number) => {
-  const r = Math.round(n)
-  return r < 0 ? `($${Math.abs(r).toLocaleString()})` : `$${(r === 0 ? 0 : r).toLocaleString()}`
-}
-const usd2 = (n: number) => {
-  const r = Math.round(n * 100) / 100
-  return r < 0 ? `($${Math.abs(r).toFixed(2)})` : `$${(r === 0 ? 0 : r).toFixed(2)}`
-}
-const compact = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n) >= 1_000_000 ? `${(Math.abs(n) / 1_000_000).toFixed(1)}M` : `${Math.round(Math.abs(n) / 1000)}K`}`
+const compact = (n: number, sym = "$") => `${n < 0 ? "-" : ""}${sym}${Math.abs(n) >= 1_000_000 ? `${(Math.abs(n) / 1_000_000).toFixed(1)}M` : `${Math.round(Math.abs(n) / 1000)}K`}`
 const longDate = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
 const addMonths = (d: Date, m: number) => new Date(d.getFullYear(), d.getMonth() + m, d.getDate())
 
@@ -95,55 +89,78 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
   const [basis, setBasis] = React.useState<"total" | "area">("total")
   const [calcOpen, setCalcOpen] = React.useState(false)
   const round = rounds[selected]
-  const input = React.useMemo(() => roundToInput(round, deal.sf), [round, deal.sf])
+  // A proposal saved from the proposal form carries its own terms, currency and area unit. Older ones use the headline terms.
+  const snap = React.useMemo(() => loadSnapshot(deal.id, round.label), [deal.id, round.label])
+  const [termIdx, setTermIdx] = React.useState(0)
+  const idx = snap ? Math.min(termIdx, snap.terms.length - 1) : 0
+  const cv = snap ? currentOf(snap, idx) : null
+  const area = cv && pos(cv.rentableArea) ? pos(cv.rentableArea) : deal.sf
+  const termMonths = cv && pos(cv.term) ? Math.round(pos(cv.term)) : round.term
+  const sym = cv ? currencySymbol(cv.currency) : "$"
+  const au = cv?.areaUnit ?? "sf"
+  const commencement = cv?.commencementDate ?? COMMENCEMENT
+  const discountRate = snap && snap.discountRate.trim() && Number.isFinite(Number(snap.discountRate)) ? Number(snap.discountRate) : DISCOUNT_RATE
+  const built = React.useMemo(() => (cv && !isObligationTerm(cv) && pos(cv.baseRents[0]?.rent ?? "") && termMonths ? buildBudget(cv, area, termMonths, discountRate) : null), [cv, area, termMonths, discountRate])
+  const input = React.useMemo(() => built?.cashFlow ?? roundToInput(round, deal.sf), [built, round, deal.sf])
   const result = React.useMemo(() => calculateCashFlow(input), [input])
+  const usd = React.useCallback((n: number) => { const r = Math.round(n); return r < 0 ? `(${sym}${Math.abs(r).toLocaleString()})` : `${sym}${(r === 0 ? 0 : r).toLocaleString()}` }, [sym])
+  const usd2 = React.useCallback((n: number) => { const r = Math.round(n * 100) / 100; return r < 0 ? `(${sym}${Math.abs(r).toFixed(2)})` : `${sym}${(r === 0 ? 0 : r).toFixed(2)}` }, [sym])
+  const override = snap && snap.nerOverride.trim() && Number.isFinite(Number(snap.nerOverride)) ? Number(snap.nerOverride) : null
   const commissionDeal = React.useMemo(() => ({
-    sf: deal.sf, termMonths: round.term, rentPsf: round.rent, escalationPct: parseFloat(round.escalation) || 3,
+    sf: area, termMonths, rentPsf: round.rent, escalationPct: parseFloat(round.escalation) || 3,
     tiPsf: round.ti, freeRentMonths: round.freeRent,
-  }), [deal.sf, round])
-  const recoveryShare = OPEX_PSF / (OPEX_PSF + TAX_PSF)
+  }), [area, termMonths, round])
+  // Split recoveries between opex and taxes by what the expenses say. Without them, the standard split.
+  const recoveryShare = React.useMemo(() => {
+    if (!cv || !cv.expenses.length) return OPEX_PSF / (OPEX_PSF + TAX_PSF)
+    const taxes = cv.expenses.filter(e => /tax/i.test(e.type)).reduce((x, e) => x + pos(e.amount), 0)
+    const all = cv.expenses.reduce((x, e) => x + pos(e.amount), 0)
+    return all ? 1 - taxes / all : 1
+  }, [cv])
 
-  const toPeriod = React.useCallback((r: { baseRent: number; freeRent: number; concessions: number; recoveries: number; otherRevenue: number; net: number }, label: string, start: string, hasFirstMonth: boolean): Period => {
-    const ti = hasFirstMonth ? -input.tiTotal : 0
+  const toPeriod = React.useCallback((r: { baseRent: number; freeRent: number; concessions: number; recoveries: number; otherRevenue: number; net: number }, label: string, start: string, range: [number, number]): Period => {
+    const ti = input.costs
+      ? -input.costs.filter(c => c.category === "ti" && c.month >= range[0] && c.month <= range[1]).reduce((x, c) => x + c.amount, 0)
+      : range[0] === 1 ? -input.tiTotal : 0
     const capital = -r.concessions
     return {
       label, start, baseRent: r.baseRent, abated: -r.freeRent, opex: r.recoveries * recoveryShare, taxes: r.recoveries * (1 - recoveryShare),
       income: r.baseRent - r.freeRent + r.recoveries + r.otherRevenue, ti, commissions: capital - ti, capital, net: r.net,
     }
-  }, [input.tiTotal, recoveryShare])
+  }, [input.tiTotal, input.costs, recoveryShare])
 
-  const years = React.useMemo(() => result.years.map(y => toPeriod(y, `Year ${y.year}`, `${MONTHS[COMMENCEMENT.getMonth()]} ${COMMENCEMENT.getFullYear() + y.year - 1}`, y.year === 1)), [result, toPeriod])
+  const years = React.useMemo(() => result.years.map(y => toPeriod(y, `Year ${y.year}`, `${MONTHS[commencement.getMonth()]} ${commencement.getFullYear() + y.year - 1}`, [(y.year - 1) * 12 + 1, y.year * 12])), [result, toPeriod, commencement])
   const months = React.useMemo(() => result.months.map(m => {
-    const d = addMonths(COMMENCEMENT, m.month - 1)
-    return toPeriod(m, `Month ${m.month}`, `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, m.month === 1)
-  }), [result, toPeriod])
+    const d = addMonths(commencement, m.month - 1)
+    return toPeriod(m, `Month ${m.month}`, `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, [m.month, m.month])
+  }), [result, toPeriod, commencement])
   const periods = frequency === "yearly" ? years : months
 
-  const scale = basis === "area" ? 1 / deal.sf : 1
+  const scale = basis === "area" ? 1 / area : 1
   const fmt = (n: number) => (basis === "area" ? usd2(n * scale) : usd(n))
   const totalOf = (k: keyof Period) => years.reduce((s, y) => s + (y[k] as number), 0)
-  const npvOf = (k: keyof Period) => years.reduce((s, y, i) => s + (y[k] as number) / Math.pow(1 + DISCOUNT_RATE / 100, i + 1), 0)
+  const npvOf = (k: keyof Period) => years.reduce((s, y, i) => s + (y[k] as number) / Math.pow(1 + discountRate / 100, i + 1), 0)
 
   const chartRows = periods.map(p => ({ label: p.label, net: p.net }))
-  const expiration = addMonths(COMMENCEMENT, round.term)
+  const expiration = addMonths(commencement, termMonths)
   const termRows = [
     [
-      { label: "Rentable area", value: `${deal.sf.toLocaleString()} sf` },
-      { label: "Commencement", value: longDate(COMMENCEMENT) },
-      { label: "Lease type", value: "Full service" },
+      { label: "Rentable area", value: `${area.toLocaleString()} ${au}` },
+      { label: "Commencement", value: longDate(commencement) },
+      { label: "Lease type", value: snap ? ({ "full service": "Full service gross", "modified gross": "Modified gross", "triple net": "Triple net" } as Record<string, string>)[snap.leaseStructure] : "Full service" },
       { label: "Free rent", value: `${round.freeRent} months` },
       { label: "Building improvements", value: usd(0) },
       { label: "Tenant commissions", value: usd(Math.abs(totalOf("commissions")) * 0.5) },
-      { label: "Real estate taxes", value: `${usd2(TAX_PSF)}/sf` },
+      { label: "Real estate taxes", value: snap ? (cv?.expenses.find(e => /tax/i.test(e.type)) ? `${usd2(pos(cv.expenses.find(e => /tax/i.test(e.type))!.amount))}/${au}` : "None") : `${usd2(TAX_PSF)}/sf` },
     ],
     [
-      { label: "Lease term", value: `${round.term} months` },
+      { label: "Lease term", value: `${termMonths} months` },
       { label: "Expiration", value: longDate(expiration) },
-      { label: "Base rent", value: `${usd2(round.rent)}/sf/yr` },
-      { label: "Tenant improvements", value: usd(round.ti * deal.sf) },
+      { label: "Base rent", value: `${usd2(round.rent)}/${au}/yr` },
+      { label: "Tenant improvements", value: usd(built ? Math.abs(result.totals.ti) : round.ti * deal.sf) },
       { label: "Other fees", value: usd(0) },
       { label: "Landlord commissions", value: usd(Math.abs(totalOf("commissions")) * 0.5) },
-      { label: "Opex", value: `${usd2(OPEX_PSF)}/sf` },
+      { label: "Opex", value: snap ? (cv?.expenses.find(e => /operating/i.test(e.type)) ? `${usd2(pos(cv.expenses.find(e => /operating/i.test(e.type))!.amount))}/${au}` : "None") : `${usd2(OPEX_PSF)}/sf` },
     ],
   ]
 
@@ -171,9 +188,15 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
           <SelectTrigger className="w-72" aria-label="Deal term"><SelectValue /></SelectTrigger>
           <SelectContent>{rounds.map((r, i) => <SelectItem key={`${r.label}-${i}`} value={String(i)}>{r.label}</SelectItem>)}</SelectContent>
         </Select>
+        {snap && snap.terms.length > 1 && (
+          <Select items={snap.terms.map((t, i) => ({ value: String(i), label: formTermLabel(t, i) }))} value={String(idx)} onValueChange={v => { if (v !== null) setTermIdx(Number(v)) }}>
+            <SelectTrigger className="w-56" aria-label="Term of the proposal"><SelectValue /></SelectTrigger>
+            <SelectContent>{snap.terms.map((t, i) => <SelectItem key={i} value={String(i)}>{formTermLabel(t, i)}</SelectItem>)}</SelectContent>
+          </Select>
+        )}
         <div className="flex flex-col items-end gap-0.5">
-          <p className="eyebrow text-xs text-muted-foreground">NER/sf/yr</p>
-          <p className="text-3xl font-medium tabular-nums text-foreground">{usd2(result.ner)}</p>
+          <p className="eyebrow text-xs text-muted-foreground">{override === null ? `NER/${au}/yr` : `NER/${au}/yr, override`}</p>
+          <p className="text-3xl font-medium tabular-nums text-foreground">{usd2(override ?? result.ner)}</p>
         </div>
       </div>
 
@@ -200,7 +223,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
             <BarChart data={chartRows} margin={MARGIN}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} minTickGap={12} />
-              <YAxis tickFormatter={compact} width={56} tickLine={false} axisLine={false} />
+              <YAxis tickFormatter={n => compact(Number(n), sym)} width={56} tickLine={false} axisLine={false} />
               <ReferenceLine y={0} stroke="var(--color-border)" />
               <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator formatter={x => usd(Number(x))} />} />
               <Bar dataKey="net" fill="var(--color-net)" radius={RADIUS} maxBarSize={frequency === "yearly" ? 40 : 10} />
@@ -215,7 +238,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
           <div className="flex flex-wrap items-center gap-2">
             <ToggleGroup type="single" value={basis} onValueChange={v => { if (typeof v === "string" && v) setBasis(v as "total" | "area") }} className={FILTER_TAB_GROUP_CLS} aria-label="Show amounts as">
               <ToggleGroupItem value="total" size="sm" className={FILTER_TAB_ITEM_CLS}>Total</ToggleGroupItem>
-              <ToggleGroupItem value="area" size="sm" className={FILTER_TAB_ITEM_CLS}>Per sf</ToggleGroupItem>
+              <ToggleGroupItem value="area" size="sm" className={FILTER_TAB_ITEM_CLS}>{`Per ${au}`}</ToggleGroupItem>
             </ToggleGroup>
             <ToggleGroup type="single" value={frequency} onValueChange={v => { if (typeof v === "string" && v) setFrequency(v as "yearly" | "monthly") }} className={FILTER_TAB_GROUP_CLS} aria-label="Period">
               <ToggleGroupItem value="monthly" size="sm" className={FILTER_TAB_ITEM_CLS}>Monthly</ToggleGroupItem>
@@ -229,7 +252,7 @@ export function CashflowPage({ deal, rounds, selected, onSelect, onClose }: {
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead className="sticky left-0 z-10 min-w-48 bg-muted">Line item</TableHead>
-                <TableHead className="min-w-32 border-l border-border/60 text-right">NPV ({DISCOUNT_RATE}%)</TableHead>
+                <TableHead className="min-w-32 border-l border-border/60 text-right">NPV ({discountRate}%)</TableHead>
                 <TableHead className="min-w-32 text-right">Total</TableHead>
                 {periods.map(p => (
                   <TableHead key={p.label} className="min-w-28 whitespace-nowrap text-right">

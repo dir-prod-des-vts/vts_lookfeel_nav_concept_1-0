@@ -1,5 +1,4 @@
 import * as React from "react"
-import { DataSourceLabel } from "@/components/data-source-label"
 import { cn, cardBase } from "@/lib/utils"
 import { matchesSearch } from "@/lib/search"
 import { getSpaceEncumbranceCount } from "@/components/deal-profile"
@@ -782,7 +781,6 @@ export function SpacesPage({ assets, onSpaceClick, initialFilters }: { assets?: 
 
       <SpacesKpi spaces={kpiSpaces} />
 
-      <DataSourceLabel source="VTS entry" updated={null} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <DataTable

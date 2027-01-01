@@ -37,3 +37,12 @@ export function latestUpdate(dates: (string | null | undefined)[]): string | nul
   const p2 = (n: number) => String(n).padStart(2, "0")
   return `${p2(best.getMonth() + 1)}/${p2(best.getDate())}/${best.getFullYear()}`
 }
+
+// One record's provenance: when it last changed and, only when the data records one, where it came from.
+// Unlike the old list captions this sits on a single record's page, so the date is that record's own.
+export function RecordProvenance({ updated, source, className }: { updated?: string | null; source?: string | null; className?: string }) {
+  const date = latestUpdate([updated])
+  if (!date && !source) return null
+  const parts = [date ? `Last updated ${date}` : null, source ? `Source: ${source}` : null].filter(Boolean)
+  return <p className={cn("w-fit text-xs text-muted-foreground", className)}>{parts.join(" · ")}</p>
+}

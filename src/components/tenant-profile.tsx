@@ -1,4 +1,5 @@
 import * as React from "react"
+import { RecordProvenance } from "@/components/data-source-label"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { PanelErrorBoundary } from "@/components/panel-error-boundary"
 import { toast } from "sonner"
@@ -422,6 +423,7 @@ export const TenantProfile = React.forwardRef<TenantProfileHandle, TenantProfile
     <div className="flex flex-1 flex-col gap-4">
       <FamilyStrip family={family} selection={selection} scopeLeases={scopeLeases} place={place} onSelect={onSelect} onShowAllAssets={onShowAllAssets} />
 
+      {leases.length + deals.length > 0 && <RecordProvenance updated={dataAnchor} source="derived from leases and deals" />}
       {leases.length > 0 && <KpiBar kpis={tenantKpis(signals, place, leases)} />}
 
       <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:flex-1">

@@ -1,6 +1,7 @@
 import { ASSET_KPIS } from "@/lib/asset-kpis"
 import type { Deal } from "@/components/deals-page"
 import { ASSET_ATTRS } from "@/lib/asset-attrs"
+import { TENANT_PARENT } from "@/lib/tenant-meta"
 
 // Extra deal attributes used by the deals list filters, contact tooltip, proposal cell and terms row.
 // The mock deals only carry a handful of fields, so everything here is derived from the deal id and asset.
@@ -175,4 +176,98 @@ export function assetStats(assetNames: string[]) {
     available += rsf * (1 - k.occupancy / 100)
   }
   return { buildings: names.length, size, available, vacancy: size > 0 ? (available / size) * 100 : 0 }
+}
+
+// ── Derived extras for the deals list ──────────────────────────────────────────
+
+const dealIndex = (deal: Deal) => idx(deal) + deal.tenant.length
+
+/** How much the market is looking at this deal. Stable per deal, so the numbers do not jump between renders. */
+export function marketEngagement(deal: Deal) {
+  const i = dealIndex(deal)
+  const early = ["Inquiry", "Touring", "Proposal"].includes(deal.stage)
+  return {
+    potentialTenants: (i * 7) % 11 + (early ? 3 : 0),
+    companyViews: (i * 13) % 37 + (early ? 8 : 0),
+  }
+}
+
+/** Whether anyone on the team knows someone at this tenant. Manual connections are added by the caller. */
+export const hasDerivedConnection = (deal: Deal) => (idx(deal) * 5 + deal.tenant.length) % 3 === 0
+
+/** Date the lease is expected to execute, YYYY-MM-DD. A deal can carry its own. Inquiries have none yet. */
+export function projectedExecutionDate(deal: Deal): string | null {
+  if (deal.projectedExecution) return deal.projectedExecution
+  if (deal.stage === "Inquiry") return null
+  if (deal.stage === "Executed") return deal.lastUpdated
+  const d = new Date("2026-07-16T12:00:00")
+  d.setDate(d.getDate() + 20 + ((idx(deal) * 11) % 150))
+  return d.toISOString().slice(0, 10)
+}
+
+export type MarketBasis = "submarket" | "market"
+
+/** Sample NER benchmark for the submarket or market the deal sits in, $/sf/yr. */
+export function marketBenchmark(deal: Deal, basis: MarketBasis) {
+  const base = deal.budgetNer > 0 ? deal.budgetNer : deal.ner
+  if (base <= 0) return 0
+  const i = dealIndex(deal)
+  const tilt = basis === "submarket" ? 0.97 + (i % 7) * 0.01 : 0.94 + (i % 9) * 0.01
+  return base * tilt
+}
+
+/** Tours logged against a deal, newest first. Deals before the Touring stage have none. */
+export function dealTours(deal: Deal): { message: string; name: string; timestamp: string }[] {
+  if (deal.stage === "Inquiry") return []
+  const place = [deal.floor, deal.space].filter(Boolean).join(", ") || deal.asset
+  const m = dealMeta(deal)
+  const done = deal.stage !== "Touring"
+  const days = 10 + (idx(deal) % 20)
+  return [{
+    message: done ? `Tour completed at ${place} with ${m.lead}.` : `Tour scheduled at ${place} with ${m.lead}.`,
+    name: "Tour",
+    timestamp: done ? `${days}d ago` : `In ${3 + (idx(deal) % 9)}d`,
+  }]
+}
+
+/** Stages where the file normally needs a document before it can move on. */
+export const DOC_STAGES = ["LOI", "Legal", "Lease Out"]
+
+export const DEAD_REASONS = [
+  "Lost to a competing building", "Tenant changed requirements", "Budget or rent too high", "Tenant went dark", "Space not available", "Other",
+]
+
+/** People who can be mentioned in a deal comment. */
+export const TEAM_MEMBERS = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Dana Ruiz", "Eli Foster"]
+
+/** Standardized company names for tenants that deals list under a shorter or informal name. */
+const DEAL_STANDARDIZED_NAME: Record<string, string> = {
+  "Amazon.com": "Amazon.com, Inc.",
+  "TJ Maxx": "The TJX Companies, Inc.",
+  "HomeGoods": "The TJX Companies, Inc.",
+  "Marshalls": "The TJX Companies, Inc.",
+  "Google LLC": "Alphabet Inc.",
+  "Home Depot": "The Home Depot, Inc.",
+  "Dick's Sporting Goods": "Dick's Sporting Goods, Inc.",
+  "Goldman Sachs": "The Goldman Sachs Group, Inc.",
+  "JPMorgan Chase": "JPMorgan Chase & Co.",
+  "Wells Fargo": "Wells Fargo & Company",
+  "Dunkin'": "Inspire Brands, Inc.",
+  "Deloitte LLP": "Deloitte Touche Tohmatsu Limited",
+  "PwC": "PricewaterhouseCoopers International Limited",
+  "Ernst & Young": "Ernst & Young Global Limited",
+  "KPMG": "KPMG International Limited",
+  "Accenture": "Accenture plc",
+  "Adobe Systems": "Adobe Inc.",
+  "Twitter/X": "X Corp.",
+  "Levi Strauss": "Levi Strauss & Co.",
+  "Best Buy": "Best Buy Co., Inc.",
+  "Nordstrom": "Nordstrom, Inc.",
+  "Delta Air Lines": "Delta Air Lines, Inc.",
+}
+
+/** The standardized name for a deal's tenant, or null when it already matches. */
+export function standardizedTenantName(tenant: string): string | null {
+  const name = TENANT_PARENT[tenant] ?? DEAL_STANDARDIZED_NAME[tenant]
+  return name && name !== tenant ? name : null
 }

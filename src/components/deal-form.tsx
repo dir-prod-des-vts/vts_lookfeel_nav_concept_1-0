@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
@@ -9,7 +9,9 @@ import { Label } from "@/components/ui/label"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxInput,
@@ -17,7 +19,7 @@ import {
 } from "@/components/ui/combobox"
 import { DateField } from "@/components/date-field"
 import { TENANT_DOMAIN } from "@/lib/tenant-data"
-import { ASSET_NAMES, FILTER_VALUES, dealMeta } from "@/lib/deals-meta"
+import { ASSET_NAMES, FILTER_VALUES, TEAM_MEMBERS, dealMeta } from "@/lib/deals-meta"
 import { STAGES, type Stage } from "@/components/deals-table"
 import type { Deal } from "@/components/deals-page"
 
@@ -31,6 +33,8 @@ const RETAIL_DEAL_TYPES = ["Lease", "Sublease", "Renewal", "Expansion"]
 const TIM_LISTS = ["Q1 tour targets", "Large block prospects", "Renewal watch list"]
 const CONTACTS = ["Sarah Okonkwo, CBRE", "Dana Ruiz, JLL", "Ken Ortiz, Cushman", "Priya Nair", "Mark Torres", "Laura Kim", "Tom Reyes"]
 const TODAY = new Date(2026, 6, 16)
+const SF_PER_DESK = 150
+const UNKNOWN_INDUSTRY = "Unknown"
 const TOUR_SKIPPING: Stage[] = ["Proposal", "LOI", "Legal", "Lease Out", "Executed"]
 
 export interface DealFormValues {
@@ -65,15 +69,29 @@ export interface DealFormValues {
   spaces: string[]
   availableOnly: boolean
   comment: string
+  /** Who can see the deal. */
+  privacy: "everyone" | "team"
+  /** People on the deal team, when privacy is team. */
+  teamMembers: string[]
+  /** Size the requirement in square feet or in desks. */
+  sizeBy: "sf" | "desks"
+  desksFrom: string
+  desksTo: string
 }
 
-type Errors = Partial<Record<"tenant" | "industry" | "contacts" | "assets" | "reqFrom" | "reqTo" | "projectedExecution", string>>
+type Errors = Partial<Record<"tenant" | "industry" | "contacts" | "assets" | "spaces" | "reqFrom" | "reqTo" | "projectedExecution" | "desks", string>>
+
+const spaceBelongs = (space: string, assets: string[]) => assets.some(a => space.endsWith(`(${a})`))
+const isKnownIndustry = (i: string) => FILTER_VALUES.industry.includes(i)
+/** Industry carried over from the tenant directory. A tenant that is not in it has no known industry. */
+const industryFor = (tenant: string) => (tenant in TENANT_DOMAIN ? FILTER_VALUES.industry[Array.from(tenant).reduce((a, c) => a + c.charCodeAt(0), 0) % FILTER_VALUES.industry.length] : UNKNOWN_INDUSTRY)
 
 export const EMPTY_VALUES: DealFormValues = {
   dealType: "New Deal", logDate: TODAY, previousLease: "", stage: "Inquiry", probability: "", tourDate: null, leads: [],
   tenant: "", undisclosed: false, industry: "", contacts: [], address: "", leaseExpiration: null, currentSf: "", currentRent: "", notes: "",
   reqFrom: "", reqTo: "", requirementType: "", retailDealType: "", priceFrom: "", priceTo: "", commencement: null, projectedExecution: null,
   timList: "", submarkets: [], inquiry: "", assets: [], spaces: [], availableOnly: false, comment: "",
+  privacy: "everyone", teamMembers: [], sizeBy: "sf", desksFrom: "", desksTo: "",
 }
 
 export function dealToValues(deal: Deal): DealFormValues {
@@ -96,9 +114,13 @@ export function dealToValues(deal: Deal): DealFormValues {
     assets: [deal.asset],
     spaces: deal.space ? [`${deal.space} (${deal.asset})`] : [],
     comment: deal.note ?? "",
+    privacy: deal.privacy ?? "everyone",
+    teamMembers: deal.privacy === "team" ? [m.lead] : [],
     logDate: null,
   }
 }
+
+const toIsoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 
 export function valuesToDeal(v: DealFormValues, id: string, base?: Deal): Deal {
   const sf = Number(v.reqTo || v.reqFrom) || base?.sf || 0
@@ -115,6 +137,9 @@ export function valuesToDeal(v: DealFormValues, id: string, base?: Deal): Deal {
     lastUpdated: "2026-07-16",
     contact: v.contacts[0],
     note: v.comment || base?.note,
+    privacy: v.privacy,
+    projectedExecution: v.projectedExecution ? toIsoDate(v.projectedExecution) : base?.projectedExecution,
+    commencement: v.commencement ? toIsoDate(v.commencement) : base?.commencement,
   }
 }
 
@@ -122,12 +147,17 @@ function validate(v: DealFormValues, initialProjected: Date | null): Errors {
   const e: Errors = {}
   const required = "This field is required."
   if (!v.undisclosed && !v.tenant) e.tenant = required
-  if (!v.industry) e.industry = v.undisclosed ? "Choose an industry for an undisclosed tenant." : required
+  if (!v.industry || !isKnownIndustry(v.industry)) e.industry = v.undisclosed ? "Choose an industry for an undisclosed tenant." : required
+  if (v.spaces.some(sp => !spaceBelongs(sp, v.assets))) e.spaces = "Remove the spaces that do not belong to the selected assets."
   if (v.undisclosed && v.contacts.length === 0) e.contacts = "Add a contact for an undisclosed tenant."
   if (v.assets.length === 0) e.assets = required
   const size = (n: string) => n === "" || (/^\d+$/.test(n) && Number(n) > 0)
   if (!size(v.reqFrom)) e.reqFrom = "Enter a positive whole number."
   if (!size(v.reqTo)) e.reqTo = "Enter a positive whole number."
+  if (v.sizeBy === "desks") {
+    if (!size(v.desksFrom) || !size(v.desksTo)) e.desks = "Enter a positive whole number of desks."
+    else if (v.desksFrom && v.desksTo && Number(v.desksFrom) > Number(v.desksTo)) e.desks = "The minimum cannot be above the maximum."
+  }
   if (v.projectedExecution && v.projectedExecution < TODAY && v.projectedExecution.getTime() !== initialProjected?.getTime()) {
     e.projectedExecution = "The projected execution date cannot be in the past."
   }
@@ -245,7 +275,7 @@ function spacesFor(assets: string[], availableOnly: boolean) {
 
 // ── Dialog ─────────────────────────────────────────────────────────────────────
 
-export function DealFormDialog({ open, mode, deal, tenants, leases, onOpenChange, onSave }: {
+export function DealFormDialog({ open, mode, deal, tenants, leases, initial, focusId, onOpenChange, onSave }: {
   open: boolean
   mode: "add" | "edit"
   deal?: Deal | null
@@ -253,6 +283,10 @@ export function DealFormDialog({ open, mode, deal, tenants, leases, onOpenChange
   tenants?: string[]
   /** Existing leases to pick from when renewing or expanding. */
   leases?: string[]
+  /** Values that replace the ones read from the deal, for details kept outside it. */
+  initial?: Partial<DealFormValues>
+  /** Field to scroll to and focus when the form opens. */
+  focusId?: string
   onOpenChange: (open: boolean) => void
   onSave: (values: DealFormValues, opts: { addProposal: boolean }) => void
 }) {
@@ -262,21 +296,31 @@ export function DealFormDialog({ open, mode, deal, tenants, leases, onOpenChange
   const [moreTenant, setMoreTenant] = React.useState(false)
   const [moreReq, setMoreReq] = React.useState(false)
   const initialProjected = React.useRef<Date | null>(null)
+  const initialRef = React.useRef(initial)
+  initialRef.current = initial
 
   React.useEffect(() => {
     if (!open) return
-    const start = isEdit && deal ? dealToValues(deal) : EMPTY_VALUES
+    const start = isEdit && deal ? { ...dealToValues(deal), ...initialRef.current } : EMPTY_VALUES
     setV(start)
     setErrors({})
-    setMoreTenant(false)
-    setMoreReq(false)
+    setMoreTenant(Boolean(focusId && ["address", "lease-exp", "current-sf", "current-rent", "notes"].includes(focusId)))
+    setMoreReq(Boolean(focusId && ["submarkets", "inquiry"].includes(focusId)))
     initialProjected.current = start.projectedExecution
-  }, [open, isEdit, deal])
+    if (!focusId) return
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(focusId)
+      el?.scrollIntoView({ block: "center" })
+      el?.focus()
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [open, isEdit, deal, focusId])
 
   const set = <K extends keyof DealFormValues>(key: K, value: DealFormValues[K]) => setV(prev => ({ ...prev, [key]: value }))
   const showPrevLease = v.dealType !== "New Deal"
   const showTour = !isEdit && v.dealType === "New Deal" && TOUR_SKIPPING.includes(v.stage)
   const showRetail = v.requirementType === "Retail"
+  const mismatched = v.spaces.filter(sp => !spaceBelongs(sp, v.assets))
   const spaceOptions = React.useMemo(() => spacesFor(v.assets, v.availableOnly), [v.assets, v.availableOnly])
   const tenantOptions = React.useMemo(() => Array.from(new Set([...Object.keys(TENANT_DOMAIN), ...(tenants ?? []), ...(deal ? [deal.tenant] : [])])).sort(), [tenants, deal])
   const leaseOptions = React.useMemo(() => Array.from(new Set(leases ?? [])).sort(), [leases])
@@ -337,14 +381,20 @@ export function DealFormDialog({ open, mode, deal, tenants, leases, onOpenChange
           <Section title="Tenant">
             <FieldGroup className={GRID}>
               <Row id="tenant" label="Tenant" required={!v.undisclosed} error={errors.tenant} className="sm:col-span-2">
-                <Search id="tenant" items={tenantOptions} value={v.tenant} onChange={x => set("tenant", x)} placeholder="Search tenants" invalid={Boolean(errors.tenant)} />
+                <Search id="tenant" items={tenantOptions} value={v.tenant} onChange={x => setV(prev => ({ ...prev, tenant: x, industry: x && (!prev.industry || prev.industry === UNKNOWN_INDUSTRY) ? industryFor(x) : prev.industry }))} placeholder="Search tenants" invalid={Boolean(errors.tenant)} />
                 <div className="flex items-center gap-2 pt-1">
                   <Checkbox id="undisclosed" checked={v.undisclosed} onCheckedChange={c => setV(prev => ({ ...prev, undisclosed: Boolean(c), tenant: c ? "" : prev.tenant }))} />
                   <Label htmlFor="undisclosed" className="font-normal">Undisclosed tenant</Label>
                 </div>
               </Row>
               <Row id="industry" label="Industry" required error={errors.industry}>
-                <Pick id="industry" items={FILTER_VALUES.industry} value={v.industry} onChange={x => set("industry", x)} />
+                <Pick id="industry" items={FILTER_VALUES.industry} value={isKnownIndustry(v.industry) ? v.industry : ""} onChange={x => set("industry", x)} invalid={Boolean(errors.industry)} />
+                {v.industry !== "" && !isKnownIndustry(v.industry) && (
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    We could not match an industry for this tenant.
+                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => set("industry", "")}>Reset</Button>
+                  </p>
+                )}
               </Row>
               <Row id="contacts" label={v.undisclosed ? "Tenant rep contacts" : "Contacts"} required={v.undisclosed} error={errors.contacts}>
                 <Multi id="contacts" items={CONTACTS} value={v.contacts} onChange={x => set("contacts", x)} placeholder="Add contacts" invalid={Boolean(errors.contacts)} />
@@ -379,12 +429,28 @@ export function DealFormDialog({ open, mode, deal, tenants, leases, onOpenChange
 
           <Section title="Requirement">
             <FieldGroup className={GRID}>
-              <Row id="req-from" label="Requirement size" error={errors.reqFrom ?? errors.reqTo} className="sm:col-span-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <Num id="req-from" value={v.reqFrom} onChange={x => set("reqFrom", x)} suffix="sf min" invalid={Boolean(errors.reqFrom)} />
-                  <Num id="req-to" value={v.reqTo} onChange={x => set("reqTo", x)} suffix="sf max" invalid={Boolean(errors.reqTo)} />
-                </div>
-              </Row>
+              <FieldSet className="sm:col-span-2">
+                <FieldLegend variant="label">Size the requirement by</FieldLegend>
+                <RadioGroup value={v.sizeBy} onValueChange={x => set("sizeBy", x as "sf" | "desks")} className="flex w-auto gap-4" aria-label="Size the requirement by">
+                  <div className="flex items-center gap-2"><RadioGroupItem value="sf" id="size-by-sf" /><Label htmlFor="size-by-sf" className="font-normal">Square feet</Label></div>
+                  <div className="flex items-center gap-2"><RadioGroupItem value="desks" id="size-by-desks" /><Label htmlFor="size-by-desks" className="font-normal">Desks</Label></div>
+                </RadioGroup>
+              </FieldSet>
+              {v.sizeBy === "desks" ? (
+                <Row id="desks-from" label="Desk count" error={errors.desks ?? errors.reqFrom ?? errors.reqTo} hint={`Estimated at ${SF_PER_DESK} sf per desk${v.reqTo ? `, about ${Number(v.reqTo).toLocaleString("en-US")} sf at the maximum.` : "."}`} className="sm:col-span-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Num id="desks-from" value={v.desksFrom} onChange={x => setV(prev => ({ ...prev, desksFrom: x, reqFrom: x ? String(Math.round(Number(x) * SF_PER_DESK)) : "" }))} suffix="desks min" invalid={Boolean(errors.desks)} />
+                    <Num id="desks-to" value={v.desksTo} onChange={x => setV(prev => ({ ...prev, desksTo: x, reqTo: x ? String(Math.round(Number(x) * SF_PER_DESK)) : "" }))} suffix="desks max" invalid={Boolean(errors.desks)} />
+                  </div>
+                </Row>
+              ) : (
+                <Row id="req-from" label="Requirement size" error={errors.reqFrom ?? errors.reqTo} className="sm:col-span-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Num id="req-from" value={v.reqFrom} onChange={x => set("reqFrom", x)} suffix="sf min" invalid={Boolean(errors.reqFrom)} />
+                    <Num id="req-to" value={v.reqTo} onChange={x => set("reqTo", x)} suffix="sf max" invalid={Boolean(errors.reqTo)} />
+                  </div>
+                </Row>
+              )}
               <Row id="req-type" label="Requirement type">
                 <Pick id="req-type" items={REQUIREMENT_TYPES} value={v.requirementType} onChange={x => set("requirementType", x)} />
               </Row>
@@ -430,16 +496,53 @@ export function DealFormDialog({ open, mode, deal, tenants, leases, onOpenChange
           <Section title="Asset and space">
             <FieldGroup>
               <Row id="assets" label="Assets" required error={errors.assets}>
-                <Multi id="assets" items={ASSET_NAMES} value={v.assets} onChange={x => setV(prev => ({ ...prev, assets: x, spaces: prev.spaces.filter(s => x.some(a => s.endsWith(`(${a})`))) }))} placeholder="Add assets" invalid={Boolean(errors.assets)} />
+                <Multi id="assets" items={ASSET_NAMES} value={v.assets} onChange={x => set("assets", x)} placeholder="Add assets" invalid={Boolean(errors.assets)} />
               </Row>
               <div className="flex items-center gap-2">
                 <Switch id="available-only" checked={v.availableOnly} onCheckedChange={c => set("availableOnly", Boolean(c))} />
                 <Label htmlFor="available-only" className="font-normal">Show available spaces only</Label>
               </div>
-              <Row id="spaces" label="Spaces" hint={v.assets.length === 0 ? "Choose an asset to see its spaces." : undefined}>
-                <Multi id="spaces" items={spaceOptions} value={v.spaces} onChange={x => set("spaces", x)} placeholder={v.assets.length ? "Add spaces" : "Choose an asset first"} />
+              <Row id="spaces" label="Spaces" error={errors.spaces} hint={v.assets.length === 0 ? "Choose an asset to see its spaces." : undefined}>
+                <Multi id="spaces" items={spaceOptions} value={v.spaces} onChange={x => set("spaces", x)} placeholder={v.assets.length ? "Add spaces" : "Choose an asset first"} invalid={Boolean(errors.spaces)} />
               </Row>
+              {mismatched.length > 0 && (
+                <Alert variant="destructive">
+                  <TriangleAlert />
+                  <AlertTitle>{mismatched.length === 1 ? "A space is not in the selected assets" : `${mismatched.length} spaces are not in the selected assets`}</AlertTitle>
+                  <AlertDescription>{mismatched.join(", ")}</AlertDescription>
+                  <AlertAction>
+                    <Button type="button" variant="outline" size="sm" onClick={() => set("spaces", v.spaces.filter(sp => spaceBelongs(sp, v.assets)))}>Remove</Button>
+                  </AlertAction>
+                </Alert>
+              )}
             </FieldGroup>
+          </Section>
+
+          <Section title="Deal privacy">
+            <FieldSet>
+              <FieldLegend variant="label">Who can see this deal</FieldLegend>
+              <RadioGroup value={v.privacy} onValueChange={x => set("privacy", x as "everyone" | "team")} aria-label="Who can see this deal">
+                <div className="flex items-start gap-2">
+                  <RadioGroupItem value="everyone" id="privacy-everyone" className="mt-0.5" />
+                  <div className="flex flex-col">
+                    <Label htmlFor="privacy-everyone" className="font-normal">Everyone with access to the asset</Label>
+                    <span className="text-xs text-muted-foreground">The default. Anyone who can see the asset can see the deal.</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <RadioGroupItem value="team" id="privacy-team" className="mt-0.5" />
+                  <div className="flex flex-col">
+                    <Label htmlFor="privacy-team" className="font-normal">Deal team only</Label>
+                    <span className="text-xs text-muted-foreground">Only the deal leads and the people you add below can see the deal.</span>
+                  </div>
+                </div>
+              </RadioGroup>
+            </FieldSet>
+            {v.privacy === "team" && (
+              <Row id="team-members" label="Deal team">
+                <Multi id="team-members" items={TEAM_MEMBERS} value={v.teamMembers} onChange={x => set("teamMembers", x)} placeholder="Add people" />
+              </Row>
+            )}
           </Section>
 
           <Section title="Comment">

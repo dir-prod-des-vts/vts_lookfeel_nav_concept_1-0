@@ -21,7 +21,10 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { FILTER_TAB_GROUP_CLS, FILTER_TAB_ITEM_CLS } from "@/components/filter-chip"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import type { Deal } from "@/components/deals-page"
+import { useDealState, GLOBAL_ID } from "@/lib/deal-profile-store"
+import { downloadCsv } from "@/lib/export-csv"
 
 // Approval tab for the deal profile. Modeled on the legacy approval tab:
 // status bar with actions, approval chain, approvers modal, response form, share modal, deal highlights,
@@ -112,7 +115,7 @@ export function seedApproval(deal: Deal): ApprovalRequest | null {
   if (["Legal", "Lease Out", "Executed"].includes(deal.stage)) {
     return {
       ...base, status: "approved", recommendation, documents, tenantFinancials,
-      steps: DEFAULT_APPROVERS.map((id, i) => ({ id: `${id}-${i}`, approver: person(id), status: "approved" as StepStatus, comment: i === 0 ? "Approved." : undefined, reviewedAt: `Jul ${10 + i}, 2026 at 10:${10 + i}0 AM` })),
+      steps: DEFAULT_APPROVERS.map((id, i) => ({ id: `${id}-${i}`, approver: person(id), status: "approved" as StepStatus, comment: i === 0 ? "Approved." : undefined, reviewedAt: `Jul ${10 + i}, 2026 at 10:${String(10 + i * 5).padStart(2, "0")} AM` })),
     }
   }
   return null
@@ -399,15 +402,15 @@ function TextDialog({ open, title, description, label, initial, onOpenChange, on
   )
 }
 
-function FinancialsDialog({ open, onOpenChange, onSave }: { open: boolean; onOpenChange: (o: boolean) => void; onSave: (f: Omit<TenantFinancial, "id">) => void }) {
+function FinancialsDialog({ open, onOpenChange, onSave, initial }: { open: boolean; onOpenChange: (o: boolean) => void; onSave: (f: Omit<TenantFinancial, "id">) => void; initial?: TenantFinancial | null }) {
   const [type, setType] = React.useState("")
   const [amount, setAmount] = React.useState("")
   const [error, setError] = React.useState("")
-  React.useEffect(() => { if (open) { setType(""); setAmount(""); setError("") } }, [open])
+  React.useEffect(() => { if (open) { setType(initial?.securityType ?? ""); setAmount(initial ? String(initial.amount) : ""); setError("") } }, [open, initial])
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Add tenant financials</DialogTitle><DialogDescription>Record the security the tenant is providing for this deal.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{initial ? "Edit tenant financials" : "Add tenant financials"}</DialogTitle><DialogDescription>Record the security the tenant is providing for this deal.</DialogDescription></DialogHeader>
         <FieldGroup>
           <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor="security-type">Security type</FieldLabel>
@@ -427,7 +430,67 @@ function FinancialsDialog({ open, onOpenChange, onSave }: { open: boolean; onOpe
           <Button onClick={() => {
             if (!type || !amount) { setError("Choose a security type and enter an amount."); return }
             onSave({ securityType: type, amount: Number(amount) }); onOpenChange(false)
-          }}>Add</Button>
+          }}>{initial ? "Save" : "Add"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Approval settings and audit ────────────────────────────────────────────────
+
+/** When an approval is required. A deal that meets any limit needs one. Saved for the whole prototype. */
+export interface ApprovalThresholds { minSf: number; maxBelowBudgetPct: number; minTlvMillions: number }
+const DEFAULT_APPROVAL_THRESHOLDS: ApprovalThresholds = { minSf: 25000, maxBelowBudgetPct: 5, minTlvMillions: 10 }
+
+export function thresholdReasons(deal: Deal, t: ApprovalThresholds): string[] {
+  const out: string[] = []
+  if (deal.sf >= t.minSf) out.push(`Size is ${deal.sf.toLocaleString()} sf, at or above ${t.minSf.toLocaleString()} sf`)
+  if (deal.ner > 0 && deal.budgetNer > 0) {
+    const below = ((deal.budgetNer - deal.ner) / deal.budgetNer) * 100
+    if (below > t.maxBelowBudgetPct) out.push(`Net effective rent is ${below.toFixed(1)}% below budget, over the ${t.maxBelowBudgetPct}% limit`)
+  }
+  if (deal.ner > 0 && deal.term) {
+    const tlv = (deal.ner * deal.sf * (deal.term / 12)) / 1_000_000
+    if (tlv >= t.minTlvMillions) out.push(`Total lease value is $${tlv.toFixed(1)}M, at or above $${t.minTlvMillions}M`)
+  }
+  return out
+}
+
+/** Rows for the approval audit export: every approver step in order, with who responded, when and what they said. */
+export function approvalAuditRows(approval: ApprovalRequest): (string | number)[][] {
+  const head = [["Request", approval.approvalType ?? "Business terms", approval.status, approval.requester.name, approval.requestedAt ?? "", approval.requesterComment ?? ""]]
+  return [...head, ...approval.steps.map((s, i) => [`Step ${i + 1}`, s.approver.name, s.status, s.approver.title, s.reviewedAt ?? "", s.comment ?? ""])]
+}
+export const APPROVAL_AUDIT_HEADER = ["Item", "Person", "Status", "Title or requester", "Date", "Comment"]
+export function exportApprovalAudit(approval: ApprovalRequest, tenant: string) {
+  downloadCsv(`approval-audit-${tenant.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`, APPROVAL_AUDIT_HEADER, approvalAuditRows(approval))
+}
+
+function ApprovalSettingsDialog({ open, onOpenChange, value, onSave }: { open: boolean; onOpenChange: (o: boolean) => void; value: ApprovalThresholds; onSave: (v: ApprovalThresholds) => void }) {
+  const [draft, setDraft] = React.useState({ minSf: String(value.minSf), maxBelowBudgetPct: String(value.maxBelowBudgetPct), minTlvMillions: String(value.minTlvMillions) })
+  React.useEffect(() => { if (open) setDraft({ minSf: String(value.minSf), maxBelowBudgetPct: String(value.maxBelowBudgetPct), minTlvMillions: String(value.minTlvMillions) }) }, [open, value])
+  const rows: { key: keyof typeof draft; label: string; hint: string }[] = [
+    { key: "minSf", label: "Deal size at or above (sf)", hint: "Larger deals need an approval." },
+    { key: "maxBelowBudgetPct", label: "Net effective rent below budget by more than (%)", hint: "Deals priced under budget need an approval." },
+    { key: "minTlvMillions", label: "Total lease value at or above ($M)", hint: "High value deals need an approval." },
+  ]
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Approval settings</DialogTitle><DialogDescription>A deal that meets any limit needs an approval. These limits apply to every deal.</DialogDescription></DialogHeader>
+        <FieldGroup>
+          {rows.map(r => (
+            <Field key={r.key}>
+              <FieldLabel htmlFor={`threshold-${r.key}`}>{r.label}</FieldLabel>
+              <Input id={`threshold-${r.key}`} inputMode="decimal" value={draft[r.key]} onChange={e => setDraft(prev => ({ ...prev, [r.key]: e.target.value.replace(/[^\d.]/g, "") }))} />
+              <FieldDescription>{r.hint}</FieldDescription>
+            </Field>
+          ))}
+        </FieldGroup>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={() => { onSave({ minSf: Number(draft.minSf) || 0, maxBelowBudgetPct: Number(draft.maxBelowBudgetPct) || 0, minTlvMillions: Number(draft.minTlvMillions) || 0 }); onOpenChange(false) }}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -446,7 +509,10 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
   proposalSlot: React.ReactNode
   rights: ApprovalRight[]
 }) {
-  const [dialog, setDialog] = React.useState<"send" | "edit" | "respond" | "share" | "recommendation" | "financials" | "cancel" | null>(null)
+  const [dialog, setDialog] = React.useState<"send" | "edit" | "respond" | "share" | "recommendation" | "financials" | "cancel" | "settings" | null>(null)
+  const [editingFin, setEditingFin] = React.useState<TenantFinancial | null>(null)
+  const [hasAccess] = useDealState<boolean>(GLOBAL_ID, "approval-access", true)
+  const [thresholds, setThresholds] = useDealState<ApprovalThresholds>(GLOBAL_ID, "approval-thresholds", DEFAULT_APPROVAL_THRESHOLDS)
   const fileRef = React.useRef<HTMLInputElement>(null)
   const set = (patch: Partial<ApprovalRequest>) => onChange({ ...approval, ...patch })
   const meta = STATUS_COPY[approval.status]
@@ -526,6 +592,17 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
     toast.success(added.length === 1 ? "Document uploaded" : `${added.length} documents uploaded`)
   }
 
+  if (!hasAccess) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Approval details are restricted</EmptyTitle>
+          <EmptyDescription>Your role cannot see approvals on this deal. Ask an admin for approval access, or turn it on in the deal menu under prototype settings.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {/* Status */}
@@ -600,7 +677,7 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
           </ul>}
       </Section>
 
-      <Section title="Tenant risk summary" action={<Button variant="outline" size="xs" className="h-7 px-2.5" onClick={() => setDialog("financials")}><Plus />Add financials</Button>}>
+      <Section title="Tenant risk summary" action={<Button variant="outline" size="xs" className="h-7 px-2.5" onClick={() => { setEditingFin(null); setDialog("financials") }}><Plus />Add financials</Button>}>
         {approval.tenantFinancials.length === 0
           ? <p className="text-sm text-muted-foreground">No tenant financials yet. Add the security the tenant is providing.</p>
           : <>
@@ -613,6 +690,7 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
                 <li key={f.id} className="flex items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0">
                   <span className="text-foreground">{f.securityType}</span>
                   <span className="flex items-center gap-2 tabular-nums text-foreground">{usd(f.amount)}
+                    <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={`Edit ${f.securityType}`} onClick={() => { setEditingFin(f); setDialog("financials") }}><Pencil className="h-3.5 w-3.5" /></Button>
                     <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={`Delete ${f.securityType}`} onClick={() => set({ tenantFinancials: approval.tenantFinancials.filter(x => x.id !== f.id) })}><Trash2 className="h-3.5 w-3.5" /></Button>
                   </span>
                 </li>
@@ -655,7 +733,9 @@ export function ApprovalTab({ deal, approval, onChange, highlights, proposalSlot
       <ResponseDialog open={dialog === "respond"} onOpenChange={o => { if (!o) setDialog(null) }} onRespond={respond} />
       <ShareDialog open={dialog === "share"} onOpenChange={o => { if (!o) setDialog(null) }} onShare={emails => { set({ sharedWith: [...approval.sharedWith, ...emails] }); toast.success(`Shared with ${emails.length} ${emails.length === 1 ? "person" : "people"}`) }} />
       <TextDialog open={dialog === "recommendation"} title="Edit recommendation" description={`Explain why ${deal.tenant} should be approved.`} label="Recommendation" initial={approval.recommendation} onOpenChange={o => { if (!o) setDialog(null) }} onSave={v => set({ recommendation: v })} />
-      <FinancialsDialog open={dialog === "financials"} onOpenChange={o => { if (!o) setDialog(null) }} onSave={f => set({ tenantFinancials: [...approval.tenantFinancials, { id: `tf-${Date.now()}`, ...f }] })} />
+      <FinancialsDialog open={dialog === "financials"} initial={editingFin} onOpenChange={o => { if (!o) { setDialog(null); setEditingFin(null) } }}
+        onSave={f => set({ tenantFinancials: editingFin ? approval.tenantFinancials.map(x => (x.id === editingFin.id ? { ...x, ...f } : x)) : [...approval.tenantFinancials, { id: `tf-${Date.now()}`, ...f }] })} />
+      <ApprovalSettingsDialog open={dialog === "settings"} onOpenChange={o => { if (!o) setDialog(null) }} value={thresholds} onSave={setThresholds} />
       <AlertDialog open={dialog === "cancel"} onOpenChange={o => { if (!o) setDialog(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Cancel this draft?</AlertDialogTitle><AlertDialogDescription>The draft approval, recommendation and documents will be removed.</AlertDialogDescription></AlertDialogHeader>

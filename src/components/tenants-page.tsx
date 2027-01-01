@@ -1,5 +1,4 @@
 import * as React from "react"
-import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { type ColumnDef } from "@tanstack/react-table"
 import {
@@ -459,7 +458,6 @@ export function TenantsPage({ assetContext, allowedAssets, onTenantClick }: { as
       </CollapsibleContent>
       </Collapsible>
 
-      <DataSourceLabel source="VTS entry" updated={latestUpdate(rows.map(r => r.lastUpdate))} />
 
       <div className={cn(cardBase, "min-w-0")}>
         <h2 className="text-xl font-semibold text-foreground mb-4">All tenants</h2>

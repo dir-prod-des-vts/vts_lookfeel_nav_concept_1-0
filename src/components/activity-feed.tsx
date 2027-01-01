@@ -7,7 +7,11 @@ import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AGENT_ICON_MAP } from "@/components/agents-page"
+import { TEAM, useDealState } from "@/lib/deal-profile-store"
 
 export type FeedSentiment = "positive" | "neutral" | "negative"
 
@@ -27,6 +31,22 @@ export interface FeedEntry {
   meta?: FeedMeta
   date?: string
   email?: { direction: "sent" | "received"; subject: string; counterpart: string }
+  /** The proposal iteration this comment was written against, for example "Landlord counter 2". */
+  iteration?: string
+}
+
+const entryKey = (e: FeedEntry) => `${e.kind}-${e.name}-${e.timestamp}-${e.message.slice(0, 40)}`
+
+/** Message text with @mentions of team members picked out. */
+function MessageText({ text }: { text: string }) {
+  const pattern = new RegExp(`(@(?:${TEAM.join("|")}))`, "g")
+  return <>{text.split(pattern).map((part, i) => (part.startsWith("@") && TEAM.includes(part.slice(1)) ? <span key={i} className="font-medium text-primary">{part}</span> : <React.Fragment key={i}>{part}</React.Fragment>))}</>
+}
+
+/** Suggestions for the @mention being typed at the end of the text, or null. */
+function mentionQuery(text: string): string | null {
+  const m = /(?:^|\s)@([A-Za-z]*)$/.exec(text)
+  return m ? m[1] : null
 }
 
 const REACTIONS = ["👍", "👏", "🎉", "❤️"]
@@ -84,8 +104,10 @@ function FeedFooterMeta({ meta }: { meta: FeedMeta }) {
   )
 }
 
-export function UpdateCard({ entry }: { entry: FeedEntry }) {
+export function UpdateCard({ entry, onEdit, onDelete }: { entry: FeedEntry; onEdit?: (message: string) => void; onDelete?: () => void }) {
   const [reactions, setReactions] = React.useState<Record<string, number>>({})
+  const [editing, setEditing] = React.useState(false)
+  const [editText, setEditText] = React.useState(entry.message)
   const toggle = (r: string) => setReactions(prev => ({ ...prev, [r]: (prev[r] ?? 0) === 1 ? 0 : 1 }))
 
   if (entry.kind === "email" && entry.email) {
@@ -146,7 +168,16 @@ export function UpdateCard({ entry }: { entry: FeedEntry }) {
           </div>
         </div>
       </div>
-      <p className="text-sm text-foreground leading-relaxed">{entry.message}</p>
+      {editing ? (
+        <div className="flex flex-col gap-2">
+          <Textarea aria-label="Edit update" rows={3} value={editText} onChange={e => setEditText(e.target.value)} className="text-sm" />
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => { setEditing(false); setEditText(entry.message) }}>Cancel</Button>
+            <Button size="sm" disabled={!editText.trim()} onClick={() => { onEdit?.(editText.trim()); setEditing(false) }}>Save</Button>
+          </div>
+        </div>
+      ) : <p className="text-sm text-foreground leading-relaxed"><MessageText text={entry.message} /></p>}
+      {entry.iteration && <div><Badge variant="neutral">On {entry.iteration}</Badge></div>}
       {meta && <FeedFooterMeta meta={meta} />}
       <div className="flex items-center gap-1.5 pt-1 border-t border-border/50">
         {REACTIONS.filter(r => reactions[r]).map(r => (
@@ -171,8 +202,8 @@ export function UpdateCard({ entry }: { entry: FeedEntry }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-36">
             <DropdownMenuItem>Share</DropdownMenuItem>
-            {!isSystem && <DropdownMenuItem>Edit</DropdownMenuItem>}
-            {!isSystem && <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>}
+            {!isSystem && <DropdownMenuItem onClick={() => { setEditText(entry.message); setEditing(true) }}>Edit</DropdownMenuItem>}
+            {!isSystem && <DropdownMenuItem variant="destructive" onClick={() => onDelete?.()}>Delete</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -189,16 +220,33 @@ export function UpdateCard({ entry }: { entry: FeedEntry }) {
 /** Legacy tenant update types. */
 export const TENANT_UPDATE_TYPES = ["Email", "Phone call", "Meeting", "Event or entertainment", "Rent relief", "Renewal discussion", "Sustainability conversation", "Other"]
 
-export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateTypes }: {
+const NO_ENTRIES: FeedEntry[] = []
+const NO_KEYS: string[] = []
+const NO_EDITS: Record<string, string> = {}
+
+export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateTypes, dealId, lockReason, iteration, tourSpaces, onLogTour }: {
   entries: FeedEntry[]
   draftPrompt: string
   showLogTour?: boolean
   /** When set, the composer lets the author pick what kind of update it is. */
   updateTypes?: string[]
+  /** With a deal id, posted updates, edits and deletes are saved for that deal. */
+  dealId?: string
+  /** When set, the composer is disabled and shows this reason. */
+  lockReason?: string | null
+  /** The latest proposal iteration, shown as a chip on new comments. */
+  iteration?: string
+  /** Spaces that can be picked when logging a tour. */
+  tourSpaces?: string[]
+  onLogTour?: (spaces: string[], message: string) => void
 }) {
   const [updateType, setUpdateType] = React.useState("")
   const [draft, setDraft] = React.useState("")
-  const [posted, setPosted] = React.useState<FeedEntry[]>([])
+  const storeId = dealId ?? "feed-local"
+  const [posted, setPosted] = useDealState<FeedEntry[]>(storeId, "posted-comments", NO_ENTRIES)
+  const [deletedKeys, setDeletedKeys] = useDealState<string[]>(storeId, "deleted-feed", NO_KEYS)
+  const [edits, setEdits] = useDealState<Record<string, string>>(storeId, "edited-feed", NO_EDITS)
+  const [toured, setToured] = React.useState<Set<string>>(new Set())
   const [logAsTour, setLogAsTour] = React.useState(false)
   const today = new Date().toISOString().slice(0, 10)
   const [updateDate, setUpdateDate] = React.useState(today)
@@ -206,7 +254,11 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateT
   const dateRef = React.useRef<HTMLInputElement>(null)
   const [sentiment, setSentiment] = React.useState<FeedSentiment | undefined>()
   const SentimentIcon = sentiment ? SENTIMENT_ICON[sentiment] : SmilePlus
-  const feed = [...posted, ...entries]
+  const feed = [...posted, ...entries].filter(e => !deletedKeys.includes(entryKey(e))).map(e => ({ key: entryKey(e), entry: edits[entryKey(e)] ? { ...e, message: edits[entryKey(e)] } : e }))
+  const mention = mentionQuery(draft)
+  const suggestions = mention === null ? [] : TEAM.filter(n => n.toLowerCase().startsWith(mention.toLowerCase())).slice(0, 5)
+  const pickMention = (name: string) => setDraft(prev => prev.replace(/@[A-Za-z]*$/, `@${name} `))
+  const locked = Boolean(lockReason)
 
   function post() {
     const message = draft.trim()
@@ -214,8 +266,11 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateT
     const meta: FeedMeta | undefined = sentiment || logAsTour || updateType
       ? { type: logAsTour ? "Tour" : updateType || "Update", date: "Just now", sentiment }
       : undefined
-    setPosted(prev => [{ initials: "ES", name: "You", timestamp: "Just now", message, kind: "comment", meta }, ...prev])
+    if (logAsTour) onLogTour?.([...toured], message)
+    setPosted(prev => [{ initials: "ES", name: "You", timestamp: "Just now", message, kind: "comment", meta, iteration: logAsTour ? undefined : iteration }, ...prev])
     setDraft("")
+    setLogAsTour(false)
+    setToured(new Set())
     setSentiment(undefined)
     setUpdateType("")
   }
@@ -224,13 +279,32 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateT
     <div className="flex flex-col gap-0">
       <div className="flex flex-col gap-3">
         <div className="rounded-xl border border-primary/30 bg-card p-3 flex flex-col gap-2">
-          <Textarea value={draft} onChange={e => setDraft(e.target.value)}
-            placeholder={logAsTour ? "Describe the tour…" : "Post an update…"}
+          {locked && <Alert><AlertDescription>{lockReason}</AlertDescription></Alert>}
+          <Textarea value={draft} onChange={e => setDraft(e.target.value)} disabled={locked} aria-label="Post an update"
+            placeholder={logAsTour ? "Describe the tour…" : "Post an update, @ to mention a teammate…"}
             className="resize-none text-sm min-h-24 border-0 bg-transparent p-0 focus-visible:ring-0 shadow-none"
             rows={3}
           />
+          {suggestions.length > 0 && (
+            <div role="listbox" aria-label="Mention a teammate" className="flex flex-col rounded-lg border border-border bg-popover p-1">
+              {suggestions.map(n => (
+                <Button key={n} role="option" variant="ghost" size="sm" className="justify-start" onClick={() => pickMention(n)}>@{n}</Button>
+              ))}
+            </div>
+          )}
+          {logAsTour && tourSpaces && tourSpaces.length > 0 && (
+            <div className="flex flex-col gap-1.5 rounded-lg border border-border p-2.5">
+              <p className="text-xs font-medium text-muted-foreground">Spaces toured</p>
+              {tourSpaces.map(sp => (
+                <div key={sp} className="flex items-center gap-2">
+                  <Checkbox id={`tour-${sp}`} checked={toured.has(sp)} onCheckedChange={() => setToured(prev => { const n = new Set(prev); if (n.has(sp)) n.delete(sp); else n.add(sp); return n })} />
+                  <Label htmlFor={`tour-${sp}`}>{sp}</Label>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" variant="outline" className="gap-1.5 text-primary border-primary/30 hover:bg-primary/5"
+            <Button size="sm" variant="outline" disabled={locked} className="gap-1.5 text-primary border-primary/30 hover:bg-primary/5"
               onClick={() => setDraft(draftPrompt)}>
               <Zap className="h-3.5 w-3.5" />
               Draft
@@ -296,7 +370,7 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateT
                 Log tour
               </Button>
             )}
-            <Button size="sm" disabled={!draft.trim()} className="gap-1.5 ml-auto" onClick={post}>
+            <Button size="sm" disabled={locked || !draft.trim()} className="gap-1.5 ml-auto" onClick={post}>
               <Send className="h-3.5 w-3.5" />
               Post
             </Button>
@@ -305,7 +379,11 @@ export function ActivityFeed({ entries, draftPrompt, showLogTour = true, updateT
 
         {feed.length === 0
           ? <p className="text-sm text-muted-foreground py-4 text-center">No updates yet.</p>
-          : feed.map(e => <UpdateCard key={`${e.kind}-${e.name}-${e.timestamp}-${e.message.slice(0, 40)}`} entry={e} />)
+          : feed.map(({ key, entry }) => (
+            <UpdateCard key={key} entry={entry}
+              onEdit={message => { if (posted.some(p => entryKey(p) === key)) setPosted(prev => prev.map(p => (entryKey(p) === key ? { ...p, message } : p))); else setEdits(prev => ({ ...prev, [key]: message })) }}
+              onDelete={() => { if (posted.some(p => entryKey(p) === key)) setPosted(prev => prev.filter(p => entryKey(p) !== key)); else setDeletedKeys(prev => [...prev, key]) }} />
+          ))
         }
       </div>
     </div>

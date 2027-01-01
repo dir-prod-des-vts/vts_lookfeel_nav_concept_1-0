@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/badge"
-import { DataSourceLabel, latestUpdate } from "@/components/data-source-label"
 import * as React from "react"
 import { type BudgetInputs } from "@/lib/budget-profile-data"
 import { cardBase } from "@/lib/utils"
@@ -351,7 +350,6 @@ export function BudgetsPage({ assetFilter, onBudgetClick, onBudgetsAi, extraBudg
         </div>
       </div>
 
-      <DataSourceLabel source="VTS entry" updated={latestUpdate(baseBudgets.map(b => b.dateEntered))} />
 
       <div className={cardBase}>
         <DataTable
