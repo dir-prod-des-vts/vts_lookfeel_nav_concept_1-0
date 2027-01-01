@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/input-group.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/input-group.tsx). Edit only to fix imports.
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

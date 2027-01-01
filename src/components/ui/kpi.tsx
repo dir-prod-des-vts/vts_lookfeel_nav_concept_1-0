@@ -1,5 +1,5 @@
-// Synced from reimagined @ 7a5b8816 (design-system/src/ui/kpi.tsx). Edit only to fix imports.
-// Source: VTS, added 2026-11-18. Modified: kpi-label uses the prototype eyebrow style (uppercase, tracked) to match card eyebrows.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/kpi.tsx). Edit only to fix imports.
+// Source: VTS, added 2026-11-18.
 // KPIs: one figure, a ruled strip of them, and a set of them that filters.
 //
 // `Kpi` is a single figure: a label, a value and optional context, including a breakdown. Give it

@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/item.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/item.tsx). Edit only to fix imports.
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { Separator } from "@/components/ui/separator";

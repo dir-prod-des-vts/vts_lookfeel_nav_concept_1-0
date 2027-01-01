@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/avatar.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/avatar.tsx). Edit only to fix imports.
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
 import { cn } from "@/lib/utils";
 // Source: shadcn/ui "avatar" (base-nova), added 2026-10-26. Modified: none.

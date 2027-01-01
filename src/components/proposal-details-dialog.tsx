@@ -39,7 +39,7 @@ export interface DetailsRound {
 }
 
 const PARTY_LABEL: Record<string, string> = {
-  landlord: "Landlord", tenant: "Tenant", agreed: "Agreed", prior: "Budget", comp: "Market comp", "prior-lease": "Prior lease", appraisal: "Appraisal",
+  landlord: "Landlord", tenant: "Tenant", agreed: "Agreed", prior: "Budget", comp: "Market comp", "prior-lease": "Prior lease", appraisal: "Appraisal", lease: "Lease", requirement: "Requirement",
 }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const COMMENCEMENT = new Date(2027, 0, 1)

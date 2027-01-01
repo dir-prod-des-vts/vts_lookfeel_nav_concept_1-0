@@ -64,7 +64,7 @@ const CHAT_PATTERNS: { id: ChatPattern; label: string; active: boolean }[] = [
 ]
 
 export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onClose }: LogoMenuContentProps) {
-  const { pattern, setPattern, agentsView, setAgentsView, showMarket, setShowMarket, showInsights, setShowInsights } = useChatPattern()
+  const { pattern, setPattern, agentsView, setAgentsView, showMarket, setShowMarket, showInsights, setShowInsights, showCompare, setShowCompare } = useChatPattern()
 
   const navigate = (hash: string) => {
     if (onNavigate) { onNavigate(hash) } else { window.location.hash = hash }
@@ -140,6 +140,10 @@ export function LogoMenuContent({ isDark = false, onToggleDark, onNavigate, onCl
               <div className="flex items-center justify-between px-2.5">
                 <Label htmlFor="show-insights" className="font-normal">Insights</Label>
                 <Switch id="show-insights" size="sm" checked={showInsights} onCheckedChange={c => setShowInsights(Boolean(c))} />
+              </div>
+              <div className="flex items-center justify-between px-2.5">
+                <Label htmlFor="show-compare" className="font-normal">Compare</Label>
+                <Switch id="show-compare" size="sm" checked={showCompare} onCheckedChange={c => setShowCompare(Boolean(c))} />
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/sidebar.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/sidebar.tsx). Edit only to fix imports.
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import {
@@ -35,7 +35,6 @@ const MESSAGES = defineMessages("sidebar", {
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
@@ -221,12 +220,11 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as React.CSSProperties
-          }
+          // A drawer, not full screen: the sheet's default `w-3/4` (capped at `sm:max-w-sm`)
+          // leaves the page visible beside the menu.
+          className="bg-sidebar text-sidebar-foreground p-0"
+          // No close button: the menu closes from the scrim, a swipe or Escape.
+          showCloseButton={false}
           side={side}
         >
           <SheetHeader className="sr-only">

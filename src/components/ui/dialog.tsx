@@ -1,5 +1,5 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/dialog.tsx). Edit only to fix imports.
-// Source: shadcn/ui "dialog" (base-nova), added 2026-10-26. Modified: tracking, localized copy via VtsProvider.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/dialog.tsx). Edit only to fix imports.
+// Source: shadcn/ui "dialog" (base-nova), added 2026-10-26. Modified: tracking, localized copy via VtsProvider, footer has a shadow instead of a gray bar.
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -118,7 +118,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "relative -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl p-4 shadow-[0_-4px_8px_-4px_var(--color-border)] sm:flex-row sm:justify-end",
         className,
       )}
       {...props}

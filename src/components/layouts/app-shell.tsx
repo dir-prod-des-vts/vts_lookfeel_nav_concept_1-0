@@ -1,14 +1,14 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/layouts/app-shell.tsx). Edit only to fix imports. Modified: nav logo centered and larger, no solid page background so the body gradient shows (variant requests for the design system), 24px gap between logo and asset selector, renderLogo prop to wrap the logo, tooltip on the nav toggle.
+// Synced from reimagined @ 6cb94c6e (design-system/src/layouts/app-shell.tsx). Edit only to fix imports. Modified: nav logo centered and larger, no solid page background so the body gradient shows (variant requests for the design system), 24px gap between logo and asset selector, renderLogo prop to wrap the logo, tooltip on the nav toggle.
 import { type TrackingId } from "@/components/analytics/interaction-tracking";
 import { Logo, LogoMark } from "@/components/foundations/logo";
 import { defineMessages, useMessages } from "@/components/foundations/vts-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Button } from "@/components/ui/button";
 import { useDirection } from "@/components/ui/direction";
+import { MobileHeader } from "@/components/ui/mobile-header";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sidebar, SidebarHeader, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
-import { ChevronLeftIcon, MenuIcon } from "lucide-react";
+import { ChevronLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 // Fixed UI copy; the app translates it through VtsProvider.
@@ -17,7 +17,6 @@ const MESSAGES = defineMessages("app_shell", {
   toggle_nav: "Navigation",
   collapse_nav: "Collapse navigation",
   expand_nav: "Expand navigation",
-  open_nav: "Open navigation",
 });
 
 // The aside is controlled, so it needs a handler or its sheet can't close.
@@ -102,26 +101,14 @@ export function AppShell({
           // Wider outer gutter; the icon rail keeps `p-2` so its buttons fit.
           className="py-4 ps-4 group-data-[collapsible=icon]:ps-2"
         >
-          <SidebarHeader className="pb-4">
-            <div className="flex h-10 items-center justify-center">
-              {(renderLogo ?? ((logo: ReactNode) => logo))(
-                <>
-                  <Logo className="h-5 w-auto group-data-[collapsible=icon]:hidden" />
-                  <LogoMark className="hidden size-6 group-data-[collapsible=icon]:block" />
-                </>,
-              )}
-            </div>
-            {/* The logo row's spare height, the header's `gap-2` and `pt-1.5` make the gap
-                above the selector 24px, matching the gap below it before the nav items. */}
-            {navHeader ? <div className="pt-1.5">{navHeader}</div> : null}
-          </SidebarHeader>
+          <AppShellNavHeader renderLogo={renderLogo}>{navHeader}</AppShellNavHeader>
           {nav}
           <NavToggle />
         </Sidebar>
       ) : null}
 
       <div className="flex h-svh min-w-0 flex-1 flex-col">
-        {nav ? <MobileBar /> : null}
+        {nav ? <MobileNavBar /> : null}
 
         <div className="flex min-h-0 flex-1">
           <main className="@container min-w-0 flex-1 overflow-y-auto">{children}</main>
@@ -153,6 +140,44 @@ export function AppShell({
     </SidebarProvider>
   );
 }
+/*
+ * One place for the header's vertical rhythm. Change a value on the
+ * `SidebarHeader` and both gaps follow:
+ * - Above the selector: the logo row centers the logo in `--logo-row`, so
+ *   (row - logo) / 2 is spare under it. The selector wrapper's top padding
+ *   subtracts that, leaving `--selector-gap` from logo to selector.
+ * - Below the selector: the header's bottom padding subtracts the 0.5rem
+ *   (`p-2`) the nav's first group adds, leaving `--selector-gap` to the
+ *   first item.
+ * The header's own `gap` is zeroed so it can't add to either.
+ */
+export function AppShellNavHeader({
+  children,
+  renderLogo,
+}: {
+  children?: ReactNode;
+  renderLogo?: (logo: ReactNode) => ReactNode;
+}) {
+  const logo = (
+    <>
+      <Logo className="h-(--logo-h) w-auto group-data-[collapsible=icon]:hidden" />
+      <LogoMark className="hidden size-6 group-data-[collapsible=icon]:block" />
+    </>
+  );
+  return (
+    <SidebarHeader className="gap-0 pb-[calc(var(--selector-gap)-0.5rem)] [--logo-h:1.25rem] [--logo-row:2.5rem] [--selector-gap:1.5rem]">
+      <div className="relative flex h-(--logo-row) items-center justify-center">
+        {renderLogo ? renderLogo(logo) : logo}
+      </div>
+      {children ? (
+        <div className="pt-[calc(var(--selector-gap)-(var(--logo-row)-var(--logo-h))/2)]">
+          {children}
+        </div>
+      ) : null}
+    </SidebarHeader>
+  );
+}
+
 // Round button on the nav's edge; desktop only, the mobile nav is a sheet.
 function NavToggle() {
   const { open, toggleSidebar, isMobile } = useSidebar();
@@ -184,22 +209,7 @@ function NavToggle() {
 }
 
 // Below `md` the nav is a sheet; this bar opens it.
-function MobileBar() {
+function MobileNavBar() {
   const { toggleSidebar } = useSidebar();
-  const m = useMessages(MESSAGES);
-
-  return (
-    <div className="bg-sidebar text-sidebar-foreground border-sidebar-border flex h-14 shrink-0 items-center justify-between border-b px-4 md:hidden">
-      <Logo className="h-4 w-auto" />
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={m("open_nav")}
-        className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        onClick={toggleSidebar}
-      >
-        <MenuIcon />
-      </Button>
-    </div>
-  );
+  return <MobileHeader className="md:hidden" onOpenNav={toggleSidebar} />;
 }

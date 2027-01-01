@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/blocks/app-nav.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/blocks/app-nav.tsx). Edit only to fix imports.
 // Local change: a group opens when its own page is active, sub-items take an optional icon, and an open group stays visible as icons in the collapsed rail.
 import { defineMessages, useMessages, VtsLink } from "@/components/foundations/vts-provider";
 import {
@@ -358,7 +358,9 @@ export function AppNav({ data, activeId, onNavigate }: AppNavProps) {
 
       {data.footer?.length ? (
         <SidebarFooter>
-          <SidebarSeparator className="mx-0" />
+          {/* Edge to edge on mobile, where the footer pads its content by `p-2`. `Separator` sets
+              `data-horizontal:w-full`, so the width needs the same variant to stretch. */}
+          <SidebarSeparator className={cn("mx-0", isMobile && "-mx-2 data-horizontal:w-auto")} />
           <SidebarMenu className="gap-0.5">
             {data.footer.map((item) => renderItem(item, "sm"))}
           </SidebarMenu>

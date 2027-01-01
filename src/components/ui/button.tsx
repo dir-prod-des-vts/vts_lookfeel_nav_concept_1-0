@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/button.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/button.tsx). Edit only to fix imports.
 // Source: shadcn/ui "button" (base-nova), added 2026-10-20. Modified: outline, secondary and ghost use primary text (outline also a
 // primary border and clear background) per design (TS-55079); a `shape` variant
 // (`pill`) makes any button fully rounded; `chip`/`icon-chip` for filter UI;

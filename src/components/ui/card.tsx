@@ -1,19 +1,27 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/card.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/card.tsx). Edit only to fix imports.
 import { cn } from "@/lib/utils";
-// Source: shadcn/ui "card" (base-nova), added 2026-10-26. Modified: none.
+// Source: shadcn/ui "card" (base-nova), added 2026-10-26. Modified: surface variant.
 import * as React from "react";
 
 function Card({
   className,
   size = "default",
+  variant = "default",
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & {
+  size?: "default" | "sm";
+  /** `surface` groups a full-width page region, such as a table with its toolbar and pagination. */
+  variant?: "default" | "surface";
+}) {
   return (
     <div
       data-slot="card"
       data-size={size}
+      data-variant={variant}
       className={cn(
         "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        variant === "surface" &&
+          "overflow-visible rounded-2xl border border-border/70 bg-card/70 p-5 ring-0 backdrop-blur-md",
         className,
       )}
       {...props}

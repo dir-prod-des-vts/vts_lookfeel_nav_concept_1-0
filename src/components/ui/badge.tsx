@@ -1,6 +1,5 @@
-// Synced from reimagined @ 99ae65e7 (design-system/src/ui/badge.tsx, PR #54883).
-// Source: shadcn/ui "badge" (base-nova), added 2026-10-26. Modified (in reimagined): status tone variants (success, info, warning, declined, neutral, faded), destructive text uses the destructive-text token.
-// Prototype only, pending upstream: fuchsia and destructive-solid variants, and a size variant (default, sm, lg, icon). Usage guide: src/lib/badge-guide.ts.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/badge.tsx). Edit only to fix imports.
+// Source: shadcn/ui "badge" (base-nova), added 2026-10-26. Modified: status tone variants (success, info, warning, declined, fuchsia, neutral, faded), fuchsia and destructive-solid variants, size variant (default, sm, lg, icon), destructive text uses the destructive-text token.
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -43,7 +42,10 @@ const badgeVariants = cva(
 );
 
 /** The variants that name a status or a category color. Pick by meaning: success = live or good, info = in progress, warning = needs attention, destructive = overdue, at risk or failed (destructive-solid is the same meaning with a solid fill, for use over photos), neutral = inactive, faded = archived. */
-export type BadgeTone = Exclude<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, "default" | "secondary" | "outline" | "ghost" | "link">
+export type BadgeTone = Exclude<
+  NonNullable<VariantProps<typeof badgeVariants>["variant"]>,
+  "default" | "secondary" | "outline" | "ghost" | "link"
+>;
 
 function Badge({
   className,

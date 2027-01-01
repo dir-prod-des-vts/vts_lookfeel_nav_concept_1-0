@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/menubar.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/menubar.tsx). Edit only to fix imports.
 // Source: shadcn/ui "menubar" (base-nova), added 2026-10-26. Modified: none.
 "use client";
 

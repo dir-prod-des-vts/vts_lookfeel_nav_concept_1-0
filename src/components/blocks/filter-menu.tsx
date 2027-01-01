@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/blocks/filter-menu.tsx). Edit only to fix imports. Modified: the Filters button shows no applied count on desktop (only the mobile button does; filter pills still do); added Sort (sort prop) and view management (activeViewId, onRenameView, onDeleteView, onSetDefaultView).
+// Synced from reimagined @ 6cb94c6e (design-system/src/blocks/filter-menu.tsx). Edit only to fix imports. Modified: the Filters button shows no applied count on desktop (only the mobile button does; filter pills still do); added Sort (sort prop) and view management (activeViewId, onRenameView, onDeleteView, onSetDefaultView).
 import {
   defineMessages,
   useMessages,
@@ -31,6 +31,13 @@ import {
 import { Item } from "@/components/ui/item";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RangeFilter } from "@/components/ui/range-filter";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -54,7 +61,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 const MESSAGES = defineMessages("filter_menu", {
   filters: "Filters",
-  filters_count: "Filters {{ count }}",
   saved_views: "Saved views",
   view: "View:",
   manage_views: "Manage views",
@@ -220,6 +226,8 @@ export interface FilterMenuProps {
   data: FilterMenuData;
   value: FilterMenuValue;
   onValueChange: (value: FilterMenuValue) => void;
+  /** "Clear all" calls this instead of `onValueChange({})`, for filters that must survive it. */
+  onClearAll?: () => void;
   /** Omit, with `onCreateView`, to hide Saved views. */
   onSelectView?: (id: string) => void;
   /** Omit to hide "Create view". Receives the view name and the filter labels to save. */
@@ -430,19 +438,20 @@ function DatePickerButton({
     <Popover open={open} onOpenChange={setOpen} modal={false}>
       <PopoverTrigger
         render={
-          <button
+          <Button
             type="button"
+            variant="outline"
             aria-label={label}
-            className="border-input focus-visible:ring-ring/50 focus-visible:border-ring flex h-8 w-full min-w-0 cursor-pointer items-center justify-between rounded-lg border bg-transparent px-2.5 text-sm outline-none focus-visible:ring-3"
+            className="w-full min-w-0 justify-between font-normal"
           />
         }
       >
         <span className={cn(!value && "text-muted-foreground")}>
           {value ? formatDateString(value) : m("pick_date")}
         </span>
-        <CalendarIcon className="text-muted-foreground size-4 shrink-0" />
+        <CalendarIcon className="text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
+      <PopoverContent align="end" className="w-auto p-0">
         <Calendar mode="single" selected={selected} onSelect={handleSelect} />
       </PopoverContent>
     </Popover>
@@ -495,31 +504,22 @@ function DateRangeFilter({
     <div className="flex flex-col gap-3 p-3">
       <div className="flex flex-col gap-1.5">
         <span className="text-muted-foreground text-xs">{m("show_results_for")}</span>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger
-            render={
-              <button
-                type="button"
-                aria-label={m("date_preset")}
-                className="border-input focus-visible:ring-ring/50 focus-visible:border-ring flex h-8 w-full min-w-0 cursor-pointer items-center justify-between rounded-lg border bg-transparent px-2.5 py-1 text-sm outline-none focus-visible:ring-3"
-              />
-            }
-          >
-            {m(DATE_PRESETS.find((p) => p.id === preset)?.key ?? "preset_custom")}
-            <ChevronDown className="text-muted-foreground size-4 shrink-0" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-52">
+        <Select
+          value={preset}
+          items={DATE_PRESETS.map((p) => ({ value: p.id, label: m(p.key) }))}
+          onValueChange={(v) => v && handlePresetChange(v)}
+        >
+          <SelectTrigger aria-label={m("date_preset")} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
             {DATE_PRESETS.map((p) => (
-              <DropdownMenuItem
-                key={p.id}
-                className="py-1.5"
-                onClick={() => handlePresetChange(p.id)}
-              >
+              <SelectItem key={p.id} value={p.id}>
                 {m(p.key)}
-              </DropdownMenuItem>
+              </SelectItem>
             ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </SelectContent>
+        </Select>
       </div>
       {preset !== "all-time" && (
         <div className="flex items-end gap-2">
@@ -805,6 +805,10 @@ interface MegaMenuProps {
 // and hover plus the active field drive the background instead.
 const MEGA_MENU_ITEM =
   "data-selected:bg-transparent data-selected:text-foreground hover:bg-primary/10 hover:text-foreground";
+/** Pills pinned by default (`field.pinned`) when the app doesn't control `pinnedFields`. */
+const DEFAULT_MAX_PINNED = 4;
+
+const MEGA_MENU_SCROLL = "min-h-0 flex-1 overflow-y-auto";
 
 /** Field list plus the active field's values. Shared by Filters and "+N more". */
 function FilterMegaMenuContent({
@@ -824,74 +828,80 @@ function FilterMegaMenuContent({
   return (
     <PopoverContent
       align="start"
-      className="flex w-auto flex-row items-stretch gap-0 overflow-hidden rounded-xl p-0"
+      // Never fall back to the side: a long option list would move the menu off its trigger.
+      collisionAvoidance={{ side: "flip", fallbackAxisSide: "none" }}
+      // Capped like DropdownMenu; each pane scrolls on its own.
+      className="flex max-h-(--available-height) w-auto flex-row items-stretch gap-0 overflow-hidden rounded-xl p-0"
     >
       {/* h-auto beats Command's size-full, which would defeat the stretch. */}
       <Command className="bg-background h-auto w-46 self-stretch rounded-none!" loop>
-        <CommandList className="max-h-none py-4">
-          {groups.map((group, i) => (
-            <div key={group.label}>
-              <div
-                className={cn(
-                  "text-muted-foreground px-2 pb-1 text-xs font-medium",
-                  i > 0 && "pt-4",
-                )}
-              >
-                {group.label}
+        {/* Scroll here, not on CommandList, so the scrollbar shows (CommandList hides it). */}
+        <div className={MEGA_MENU_SCROLL}>
+          <CommandList className="max-h-none py-4">
+            {groups.map((group, i) => (
+              <div key={group.label}>
+                <div
+                  className={cn(
+                    "text-muted-foreground px-2 pb-1 text-xs font-medium",
+                    i > 0 && "pt-4",
+                  )}
+                >
+                  {group.label || m("filters")}
+                </div>
+                {group.fields.map((field) => {
+                  const isActive = field.id === active.id;
+                  const isPinned = pinnedFields?.includes(field.id) ?? false;
+                  return (
+                    <CommandItem
+                      key={field.id}
+                      value={field.label}
+                      onSelect={() => onActiveFieldChange(field.id)}
+                      className={cn(
+                        MEGA_MENU_ITEM,
+                        isActive && "bg-primary/10! text-foreground!",
+                        // Hide CommandItem's built-in trailing check; the chevron goes there.
+                        "[&>svg:last-child]:hidden",
+                      )}
+                    >
+                      {onPinnedFieldsChange && (
+                        <button
+                          type="button"
+                          aria-label={
+                            isPinned
+                              ? m("unpin_filter", { field: field.label })
+                              : m("pin_filter", { field: field.label })
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const next = isPinned
+                              ? (pinnedFields ?? []).filter((id) => id !== field.id)
+                              : [...(pinnedFields ?? []), field.id];
+                            onPinnedFieldsChange(next);
+                          }}
+                          className="text-muted-foreground hover:text-foreground shrink-0"
+                        >
+                          <Pin className={cn("size-3", isPinned && "fill-primary text-primary")} />
+                        </button>
+                      )}
+                      <span className="flex-1 truncate">{field.label}</span>
+                      {isActive && <ChevronRight className="ms-auto size-4 rtl:rotate-180" />}
+                    </CommandItem>
+                  );
+                })}
               </div>
-              {group.fields.map((field) => {
-                const isActive = field.id === active.id;
-                const isPinned = pinnedFields?.includes(field.id) ?? false;
-                return (
-                  <CommandItem
-                    key={field.id}
-                    value={field.label}
-                    onSelect={() => onActiveFieldChange(field.id)}
-                    className={cn(
-                      MEGA_MENU_ITEM,
-                      isActive && "bg-primary/10! text-foreground!",
-                      // Hide CommandItem's built-in trailing check; the chevron goes there.
-                      "[&>svg:last-child]:hidden",
-                    )}
-                  >
-                    {onPinnedFieldsChange && (
-                      <button
-                        type="button"
-                        aria-label={
-                          isPinned
-                            ? m("unpin_filter", { field: field.label })
-                            : m("pin_filter", { field: field.label })
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const next = isPinned
-                            ? (pinnedFields ?? []).filter((id) => id !== field.id)
-                            : [...(pinnedFields ?? []), field.id];
-                          onPinnedFieldsChange(next);
-                        }}
-                        className="text-muted-foreground hover:text-foreground shrink-0"
-                      >
-                        <Pin className={cn("size-3", isPinned && "fill-primary text-primary")} />
-                      </button>
-                    )}
-                    <span className="flex-1 truncate">{field.label}</span>
-                    {isActive && <ChevronRight className="ms-auto size-4 rtl:rotate-180" />}
-                  </CommandItem>
-                );
-              })}
-            </div>
-          ))}
-        </CommandList>
+            ))}
+          </CommandList>
+        </div>
       </Command>
 
       <Separator orientation="vertical" />
 
       {active.type === "range" ? (
-        <div className="w-72 self-stretch py-4">
+        <div className="w-72 self-stretch overflow-y-auto py-4">
           <FieldRangeFilter field={active} value={value} onRangeChange={handlers.onRangeChange} />
         </div>
       ) : active.type === "date-range" ? (
-        <div className="w-96 self-stretch">
+        <div className="w-96 self-stretch overflow-y-auto">
           <DateRangeFilter
             field={active}
             value={value}
@@ -931,24 +941,26 @@ function FilterMegaMenuContent({
                     </Button>
                   )}
                 </div>
-                <CommandList className="max-h-none pb-4">
-                  {active.options.length === 0 ? <NoOptions /> : null}
-                  {active.options.map((option) => {
-                    const checked = selected.includes(option.id);
-                    return (
-                      <CommandItem
-                        key={option.id}
-                        value={option.label}
-                        aria-checked={checked}
-                        onSelect={() => handlers.onToggleOption(active.id, option.id)}
-                        className="data-selected:text-foreground data-selected:bg-transparent"
-                      >
-                        <CheckIndicator checked={checked} />
-                        <span className="truncate">{option.label}</span>
-                      </CommandItem>
-                    );
-                  })}
-                </CommandList>
+                <div className={MEGA_MENU_SCROLL}>
+                  <CommandList className="max-h-none pb-4">
+                    {active.options.length === 0 ? <NoOptions /> : null}
+                    {active.options.map((option) => {
+                      const checked = selected.includes(option.id);
+                      return (
+                        <CommandItem
+                          key={option.id}
+                          value={option.label}
+                          aria-checked={checked}
+                          onSelect={() => handlers.onToggleOption(active.id, option.id)}
+                          className="data-selected:text-foreground data-selected:bg-transparent"
+                        >
+                          <CheckIndicator checked={checked} />
+                          <span className="truncate">{option.label}</span>
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandList>
+                </div>
               </>
             );
           })()}
@@ -983,6 +995,7 @@ function MobileFieldList({
   handlers: FieldHandlers;
   onFieldSelect: (fieldId: string) => void;
 }) {
+  const m = useMessages(MESSAGES);
   const keywordFields = groups
     .flatMap((g) => g.fields)
     .filter((f): f is FilterMenuKeywordField => f.type === "keyword");
@@ -1004,7 +1017,9 @@ function MobileFieldList({
       ))}
       {nonKeywordGroups.map((group) => (
         <div key={group.label}>
-          <div className="text-muted-foreground px-2 py-2.5 text-sm">{group.label}</div>
+          <div className="text-muted-foreground px-2 py-2.5 text-sm">
+            {group.label || m("filters")}
+          </div>
           {group.fields.map((field) => (
             <Item
               key={field.id}
@@ -1365,13 +1380,12 @@ function ManageViewsDialog({
   );
 }
 
-function FiltersButtonContent({ count }: { count?: number }) {
+function FiltersButtonContent() {
   const m = useMessages(MESSAGES);
   return (
     <>
       <ListFilter data-icon="inline-start" className="size-4" />
       {m("filters")}
-      {count !== undefined && count > 0 && <Badge className={COUNT_BADGE}>{count}</Badge>}
     </>
   );
 }
@@ -1452,13 +1466,15 @@ function SavedViewsButtonContent({ activeLabel }: { activeLabel?: string }) {
 // }
 
 /**
- * Filter pills with a two-pane "Filters" menu and saved views. The block is
- * its own size container: below `@3xl` it collapses to full-screen takeovers.
+ * Filter pills with a two-pane "Filters" menu and saved views. Pills that don't
+ * fit the block's width collapse into overflow; below `lg` viewports the row
+ * becomes a "Filters" button that opens a full-screen takeover.
  */
 export function FilterMenu({
   data,
   value,
   onValueChange,
+  onClearAll,
   onSelectView,
   onCreateView,
   activeViewId,
@@ -1523,14 +1539,24 @@ export function FilterMenu({
     },
   };
 
+  const handleClearAll = onClearAll ?? (() => onValueChange({}));
   const appliedCount = fields.filter((field) => isApplied(field, value)).length;
   // Keyed by field so the same label under two fields stays distinct.
   const appliedFilters = fields.flatMap((field) =>
     appliedLabels(field, value, m).map((label) => ({ key: `${field.id}:${label}`, label })),
   );
 
+  // Without an app-controlled `pinnedFields`, `field.pinned` seeds at most
+  // DEFAULT_MAX_PINNED pills. Once the user picks their own, only the row's
+  // width limits how many show.
+  const defaultPinnedIds = new Set(
+    pillFields
+      .filter((field) => field.pinned)
+      .slice(0, DEFAULT_MAX_PINNED)
+      .map((field) => field.id),
+  );
   const isEffectivelyPinned = (field: PillField) =>
-    pinnedFields !== undefined ? pinnedFields.includes(field.id) : (field.pinned ?? false);
+    pinnedFields !== undefined ? pinnedFields.includes(field.id) : defaultPinnedIds.has(field.id);
   // Applied pills first, then idle pinned ones, in one list so a pill that
   // gains a value moves rather than remounts. A pill with its dropdown open
   // stays put even once cleared, so the menu doesn't close under the user.
@@ -1560,7 +1586,7 @@ export function FilterMenu({
     const idleTotal = idlePinnedPills.length;
 
     function apply() {
-      // Hidden (below @3xl) or not laid out: show everything until it has a width.
+      // Hidden (below `lg`) or not laid out: show everything until it has a width.
       if (row!.clientWidth === 0) {
         setFit({ applied: appliedTotal, idle: idleTotal });
         return;
@@ -1591,7 +1617,9 @@ export function FilterMenu({
   const openIdleIndex = idlePinnedPills.findIndex((field) => field.id === openPillId);
   const visibleApplied = appliedPills.slice(0, Math.max(fit.applied, openAppliedIndex + 1));
   const visibleIdle = idlePinnedPills.slice(0, Math.max(fit.idle, openIdleIndex + 1));
-  const overflowCount = appliedPills.length - visibleApplied.length;
+  // Pinned pills that don't fit join the applied ones behind "+ N more".
+  const overflowCount =
+    appliedPills.length - visibleApplied.length + idlePinnedPills.length - visibleIdle.length;
 
   function handlePillOpenChange(fieldId: string, open: boolean) {
     setOpenPillId((current) => (open ? fieldId : current === fieldId ? null : current));
@@ -1606,7 +1634,7 @@ export function FilterMenu({
   const mobileClear = !mobileField &&
     appliedCount > 0 && {
       label: m("clear_all"),
-      onClick: () => onValueChange({}),
+      onClick: handleClearAll,
     };
 
   const effectivePinnedFields = pillFields.filter((f) => isEffectivelyPinned(f)).map((f) => f.id);
@@ -1628,24 +1656,75 @@ export function FilterMenu({
   const activeViewLabel = savedViews.find((v) => v.id === activeViewId)?.label;
   const hasLead = keywordFields.length > 0 || hasSavedViews || Boolean(sort) || pillFields.length > 0;
 
+  const savedViewsMenu = hasSavedViews && (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger render={<Button type="button" variant="outline" size="chip" />}>
+        <SavedViewsButtonContent activeLabel={activeViewLabel} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        {onSelectView &&
+          savedViews.map((view) => (
+            <DropdownMenuItem
+              key={view.id}
+              className="py-1.5"
+              onClick={() => onSelectView(view.id)}
+            >
+              {view.label}
+              {view.id === activeViewId && <Check className="text-muted-foreground ms-auto size-4" />}
+            </DropdownMenuItem>
+          ))}
+        {(openCreateView || canManageViews) && onSelectView && savedViews.length > 0 && (
+          <DropdownMenuSeparator />
+        )}
+        {openCreateView && (
+          <DropdownMenuItem className="py-1.5" onClick={openCreateView}>
+            <Plus className="text-muted-foreground size-4" />
+            {m("create_view")}
+          </DropdownMenuItem>
+        )}
+        {canManageViews && (
+          <DropdownMenuItem className="py-1.5" onClick={() => setManageViewsOpen(true)}>
+            <Pencil className="text-muted-foreground size-4" />
+            {m("manage_views")}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const filtersMenu = () =>
+    pillFields.length > 0 && (
+      <Popover>
+        <PopoverTrigger render={<Button type="button" variant="outline" size="chip" />}>
+          <FiltersButtonContent />
+        </PopoverTrigger>
+        <FilterMegaMenuContent {...megaMenuProps} />
+      </Popover>
+    );
+
+  const keywordInputs = keywordFields.map((field) => (
+    <KeywordInput
+      key={field.id}
+      field={field}
+      value={value}
+      onKeywordChange={handlers.onKeywordChange}
+    />
+  ));
+
   const clearAll = appliedCount > 0 && (
-    <Button
-      type="button"
-      variant="link"
-      size="sm"
-      className="h-8"
-      onClick={() => onValueChange({})}
-    >
+    <Button type="button" variant="link" size="sm" className="h-8" onClick={handleClearAll}>
       {m("clear_all")}
     </Button>
   );
 
   return (
-    <div className="@container">
+    // `min-w-0 flex-1`: fill the parent and no more, so `fitRow` budgets against the parent's width.
+    // The takeover is viewport-based (`lg`) on purpose: full screen only makes sense on small screens.
+    <div className="min-w-0 flex-1">
       <div
         ref={rowRef}
         data-slot="filter-menu-row"
-        className="relative hidden items-center gap-2 @3xl:flex"
+        className="relative hidden items-center gap-2 lg:flex"
       >
         {/* Every pill at full size, off-screen and inert, for the fitting pass. */}
         <div
@@ -1663,54 +1742,16 @@ export function FilterMenu({
               onOpenChange={() => {}}
             />
           ))}
-          <OverflowTrigger count={appliedPills.length} {...megaMenuProps} />
+          <OverflowTrigger
+            count={appliedPills.length + idlePinnedPills.length}
+            {...megaMenuProps}
+          />
         </div>
 
         <div ref={leadRef} className={cn("flex shrink-0 items-center gap-2", !hasLead && "hidden")}>
-          {keywordFields.map((field) => (
-            <KeywordInput
-              key={field.id}
-              field={field}
-              value={value}
-              onKeywordChange={handlers.onKeywordChange}
-            />
-          ))}
+          {keywordInputs}
 
-          {hasSavedViews && (
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger render={<Button type="button" variant="outline" size="chip" />}>
-                <SavedViewsButtonContent activeLabel={activeViewLabel} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                {onSelectView &&
-                  savedViews.map((view) => (
-                    <DropdownMenuItem
-                      key={view.id}
-                      className="py-1.5"
-                      onClick={() => onSelectView(view.id)}
-                    >
-                      {view.label}
-                      {view.id === activeViewId && <Check className="text-muted-foreground ms-auto size-4" />}
-                    </DropdownMenuItem>
-                  ))}
-                {(openCreateView || canManageViews) && onSelectView && savedViews.length > 0 && (
-                  <DropdownMenuSeparator />
-                )}
-                {openCreateView && (
-                  <DropdownMenuItem className="py-1.5" onClick={openCreateView}>
-                    <Plus className="text-muted-foreground size-4" />
-                    {m("create_view")}
-                  </DropdownMenuItem>
-                )}
-                {canManageViews && (
-                  <DropdownMenuItem className="py-1.5" onClick={() => setManageViewsOpen(true)}>
-                    <Pencil className="text-muted-foreground size-4" />
-                    {m("manage_views")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {savedViewsMenu}
 
           {sort && <SortMenu sort={sort} />}
 
@@ -1718,14 +1759,7 @@ export function FilterMenu({
             <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
           )}
 
-          {pillFields.length > 0 && (
-            <Popover>
-              <PopoverTrigger render={<Button type="button" variant="outline" size="chip" />}>
-                <FiltersButtonContent />
-              </PopoverTrigger>
-              <FilterMegaMenuContent {...megaMenuProps} />
-            </Popover>
-          )}
+          {filtersMenu()}
         </div>
 
         {[...visibleApplied, ...visibleIdle].map((field) => (
@@ -1749,7 +1783,7 @@ export function FilterMenu({
         </div>
       </div>
 
-      <div data-slot="filter-menu-compact" className="flex items-center gap-2 @3xl:hidden">
+      <div data-slot="filter-menu-compact" className="flex items-center gap-2 lg:hidden">
         {hasSavedViews && (
           <FullScreenDialog
             open={mobileSavedViewsOpen}
@@ -1792,6 +1826,7 @@ export function FilterMenu({
           onOpenChange={handleMobileFiltersOpenChange}
           trigger={
             <Button type="button" variant="outline" size="chip">
+              <ListFilter data-icon="inline-start" className="size-4" />
               {m("filters")}
               {appliedCount > 0 && <Badge className={COUNT_BADGE}>{appliedCount}</Badge>}
             </Button>
@@ -1830,13 +1865,7 @@ export function FilterMenu({
         </FullScreenDialog>
 
         {appliedCount > 0 && (
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            onClick={() => onValueChange({})}
-            className="ps-0"
-          >
+          <Button type="button" variant="link" size="xs" onClick={handleClearAll} className="ps-0">
             {m("clear_all")}
           </Button>
         )}

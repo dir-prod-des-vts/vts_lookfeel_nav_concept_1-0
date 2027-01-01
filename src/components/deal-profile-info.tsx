@@ -280,7 +280,7 @@ export function CompetingDeals({ deal, meta, patch }: { deal: Deal; meta: DealMe
   const otherDeals = DEALS.filter(d => d.id !== deal.id && !competing.some(c => c.id === d.id))
   return (
     <div className="flex flex-col gap-2 px-2">
-      {competing.length === 0 && <span className="text-sm text-muted-foreground">No competing deals saved.</span>}
+      {competing.length === 0 && <span className="text-sm text-muted-foreground">No competing deals.</span>}
       {competing.map(c => (
         <div key={c.id} className="flex items-start gap-2 rounded-lg border border-border p-2">
           <div className="min-w-0 flex-1">
@@ -296,7 +296,7 @@ export function CompetingDeals({ deal, meta, patch }: { deal: Deal; meta: DealMe
           const d = DEALS.find(x => x.id === v)
           if (d) patch({ competing: [...competing, { id: d.id || newId("cd"), building: d.asset, sf: d.sf, rent: d.ner, note: `${d.tenant}, ${d.stage}` }] })
         }}>
-        <SelectTrigger size="sm" aria-label="Save a competing deal" className="w-full"><SelectValue placeholder="Save a competing deal" /></SelectTrigger>
+        <SelectTrigger size="sm" aria-label="Add a competing deal" className="w-full"><SelectValue placeholder="Add a competing deal" /></SelectTrigger>
         <SelectContent>{otherDeals.map(d => <SelectItem key={d.id} value={d.id}>{d.tenant}, {d.asset}</SelectItem>)}</SelectContent>
       </Select>
     </div>

@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/popover.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/popover.tsx). Edit only to fix imports.
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import {
   useTrackComponentInteraction,

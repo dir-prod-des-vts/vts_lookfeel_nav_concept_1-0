@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/field.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/field.tsx). Edit only to fix imports.
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cva, type VariantProps } from "class-variance-authority";

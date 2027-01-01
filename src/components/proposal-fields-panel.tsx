@@ -39,10 +39,7 @@ export function ProposalFieldsPanel() {
           <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search KPIs and lines" aria-label="Search KPIs and lines" className="pl-8" />
         </div>
         <label className="flex cursor-pointer items-center justify-between gap-3">
-          <span>
-            <span className="block text-sm font-medium text-foreground">Hide lines with no data</span>
-            <span className="block text-xs text-muted-foreground">Skip lines every proposal leaves blank</span>
-          </span>
+          <span className="text-sm font-medium text-foreground">Hide lines with no data</span>
           <Switch size="sm" checked={prefs.hideEmpty} onCheckedChange={setHideEmpty} aria-label="Hide lines with no data" />
         </label>
       </div>
@@ -55,13 +52,12 @@ export function ProposalFieldsPanel() {
             return (
               <AccordionItem key={g.id} value={g.id}>
                 <AccordionTrigger>
-                  <span className="flex flex-col items-start gap-0.5 text-left">
+                  <span className="flex flex-1 items-center justify-between gap-2 pe-3 text-left">
                     <span className="text-sm font-medium text-foreground">{g.label}</span>
-                    <span className="text-xs font-normal text-muted-foreground">{on} of {all.length} on</span>
+                    <span className="text-xs font-normal text-muted-foreground">{on} of {all.length}</span>
                   </span>
                 </AccordionTrigger>
                 <AccordionContent>
-                  <p className="pb-1 text-xs text-muted-foreground">{g.description}</p>
                   <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-border/40 py-1.5">
                     <span className="text-sm font-medium text-foreground">Turn all on</span>
                     <Switch size="sm" checked={on === all.length} onCheckedChange={v => setGroupOn(g.id, v)} aria-label={`Turn all ${g.label} on or off`} />

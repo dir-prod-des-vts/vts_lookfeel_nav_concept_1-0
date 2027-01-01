@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/foundations/logo.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/foundations/logo.tsx). Edit only to fix imports.
 // Source: VTS logo paths from design's nav concept
 // (dir-prod-des-vts.github.io/vts_lookfeel_nav_concept_1-0), added 2026-10-28.
 import type { SVGProps } from "react";

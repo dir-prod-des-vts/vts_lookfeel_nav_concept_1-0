@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/separator.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/separator.tsx). Edit only to fix imports.
 // Source: shadcn/ui "separator" (base-nova), added 2026-10-26. Modified: none.
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 import { cn } from "@/lib/utils";

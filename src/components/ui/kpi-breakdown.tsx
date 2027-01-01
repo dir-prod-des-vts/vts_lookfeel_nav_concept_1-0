@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/kpi-breakdown.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/kpi-breakdown.tsx). Edit only to fix imports.
 // Source: VTS, added 2026-11-18. Modified: the table scrolls sideways only on mobile (md:overflow-visible).
 // A KPI value that opens a popover table explaining it. `Kpi` renders it in place of the value
 // when it has a `breakdown`, passing its own label and value.

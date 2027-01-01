@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* Base UI marks disabled parts with data-disabled, not aria-disabled, but shadcn base-nova styles
- * aria-disabled:. Match both. Synced from reimagined @ 149b3d52. */
+ * aria-disabled:. Match both. Synced from reimagined @ 6cb94c6e. */
 @custom-variant aria-disabled (&:is([aria-disabled="true"], [data-disabled]));
 
 /* The data table builds these class names in code (column widths, pinned offsets). */
@@ -33,6 +33,9 @@
     --color-sidebar: var(--sidebar);
 
     --color-chart-5: var(--chart-5);
+    --color-chart-positive: var(--chart-positive);
+    --color-chart-negative: var(--chart-negative);
+    --color-chart-neutral: var(--chart-neutral);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
@@ -41,6 +44,8 @@
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
+    /* Half-strength --border over bg-card, for rules between sections inside a card or dialog. */
+    --color-border-subtle: color-mix(in oklch, var(--border) 50%, var(--card));
     --color-pinned-header: color-mix(in oklch, var(--muted) 40%, var(--card));
     --color-success-text: color-mix(in oklch, var(--success) 78%, var(--foreground));
     --color-warning-text: color-mix(in oklch, var(--warning) 72%, var(--foreground));
@@ -76,6 +81,9 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+
+    /* Soft shadow cast upward, for a pinned footer over scrolling content. */
+    --shadow-up: 0 -4px 8px -4px var(--color-border-subtle);
 }
 
 /* ─── VTS Light ─────────────────────────────────────────────────────────── */
@@ -119,6 +127,11 @@
     --chart-3: oklch(0.59 0.11 300);
     --chart-4: oklch(0.55 0.13 235);
     --chart-5: oklch(0.59 0.10 215);
+
+    /* Chart meaning, not chart order: gains, losses and reference values. */
+    --chart-positive: var(--success);
+    --chart-negative: var(--destructive);
+    --chart-neutral: var(--muted-foreground);
 
     --radius: 0.5rem;
 
@@ -176,6 +189,11 @@
     --chart-3: oklch(0.67 0.11 300);
     --chart-4: oklch(0.63 0.12 235);
     --chart-5: oklch(0.65 0.09 215);
+
+    /* Chart meaning, not chart order: gains, losses and reference values. */
+    --chart-positive: var(--success);
+    --chart-negative: var(--destructive);
+    --chart-neutral: var(--muted-foreground);
 
     --sidebar: oklch(0.18 0.005 258);
     --sidebar-foreground: oklch(0.90 0.005 258);
@@ -238,6 +256,11 @@
 @layer base {
     * {
         @apply border-border outline-ring/50;
+    }
+    /* An alert dialog opened from inside a Sheet (the mobile nav) is portaled into the Sheet's
+     * portal; z-50 keeps its backdrop above the Sheet so clicks don't reach the nav behind it. */
+    [data-slot="alert-dialog-portal"] > [role="presentation"] {
+        @apply z-50;
     }
     .no-transitions * {
         transition: none !important;

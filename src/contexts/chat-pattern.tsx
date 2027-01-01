@@ -63,6 +63,9 @@ interface ChatPatternContextValue {
   setShowMarket: (v: boolean) => void
   showInsights: boolean
   setShowInsights: (v: boolean) => void
+  /** Prototype setting: the Compare page in the side navigation. Off by default. */
+  showCompare: boolean
+  setShowCompare: (v: boolean) => void
 }
 
 const ChatPatternContext = React.createContext<ChatPatternContextValue>({
@@ -82,7 +85,9 @@ const ChatPatternContext = React.createContext<ChatPatternContextValue>({
   showMarket: true,
   setShowMarket: () => {},
   showInsights: true,
+  showCompare: false,
   setShowInsights: () => {},
+  setShowCompare: () => {},
 })
 
 export function useChatPattern() {
@@ -102,6 +107,7 @@ export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProvide
   const [agentsView, setAgentsView] = React.useState<AgentsView>("ask-vts")
   const [showMarket, setShowMarket] = React.useState(true)
   const [showInsights, setShowInsights] = React.useState(true)
+  const [showCompare, setShowCompare] = React.useState(false)
   const [pageContext, setPageContextState] = React.useState<PageChatContext | null>(null)
   // Ignore updates with the same content so a caller passing a fresh object each render can't loop.
   const setPageContext = React.useCallback((next: PageChatContext | null) => {
@@ -126,7 +132,7 @@ export function ChatPatternProvider({ children, onOpenChat }: ChatPatternProvide
   const closeSidePush = React.useCallback(() => { setSidePushOpen(false); setPending(null) }, [])
 
   return (
-    <ChatPatternContext.Provider value={{ pageContext, setPageContext, pattern, setPattern, pending, openChat, clearPending, sideOverOpen, closeSideOver, sidePushOpen, closeSidePush, agentsView, setAgentsView, showMarket, setShowMarket, showInsights, setShowInsights }}>
+    <ChatPatternContext.Provider value={{ pageContext, setPageContext, pattern, setPattern, pending, openChat, clearPending, sideOverOpen, closeSideOver, sidePushOpen, closeSidePush, agentsView, setAgentsView, showMarket, setShowMarket, showInsights, setShowInsights, showCompare, setShowCompare }}>
       {children}
     </ChatPatternContext.Provider>
   )

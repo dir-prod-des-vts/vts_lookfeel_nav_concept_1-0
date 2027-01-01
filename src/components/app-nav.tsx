@@ -183,6 +183,7 @@ interface AppFrameProps {
   hideAgentsPage?: boolean
   hideMarket?: boolean
   hideInsights?: boolean
+  hideCompare?: boolean
   children: React.ReactNode
 }
 
@@ -290,6 +291,7 @@ export function AppFrame({
   hideAgentsPage,
   hideMarket,
   hideInsights,
+  hideCompare,
   children,
 }: AppFrameProps) {
   // The design system renders links through the provider. Nav links carry a `#/nav/<id>` marker
@@ -317,7 +319,7 @@ export function AppFrame({
 
   const isPortfolioOrAll = selectedAssetId === "all" || portfolios.some((p) => p.id === selectedAssetId)
   const data = React.useMemo<AppNavData>(() => {
-    const base = NAV.filter((item) => (!isPortfolioOrAll || item.id !== "stacking") && !(hideMarket && item.id === "listings") && !(hideInsights && item.id === "portfolio-dashboards")).map((item) => (item.id === "stacking" && hasSitePlan(selectedAssetId) ? { ...item, label: "Site plan" } : item))
+    const base = NAV.filter((item) => (!isPortfolioOrAll || item.id !== "stacking") && !(hideMarket && item.id === "listings") && !(hideInsights && item.id === "portfolio-dashboards")).map((item) => (item.id === "stacking" ? { ...item, label: hasSitePlan(selectedAssetId) ? "Site plan" : item.label, items: item.items?.filter((sub) => !(hideCompare && sub.id === "compare-buildings")) } : item))
     const items = isPortfolioOrAll
       ? [
           ...base.slice(0, 1),
@@ -326,7 +328,7 @@ export function AppFrame({
             label: "Spaces",
             icon: <SquareStack className={ICON} />,
             href: "#/nav/spaces",
-            items: [{ id: "compare-buildings", label: "Compare", icon: <Columns2 className={ICON} />, href: "#/nav/compare-buildings" }],
+            items: hideCompare ? undefined : [{ id: "compare-buildings", label: "Compare", icon: <Columns2 className={ICON} />, href: "#/nav/compare-buildings" }],
           },
           ...base.slice(1),
         ]
@@ -339,11 +341,11 @@ export function AppFrame({
       items: [...items, ASK_VTS, ...(hideAgentsPage ? [] : [VTS_AGENTS])],
       footer: FOOTER,
     }
-  }, [isPortfolioOrAll, hideAgentsPage, hideMarket, hideInsights, selectedAssetId])
+  }, [isPortfolioOrAll, hideAgentsPage, hideMarket, hideInsights, hideCompare, selectedAssetId])
 
   const selectorData = React.useMemo<AssetSelectorData>(
     () => ({
-      portfolios: portfolios.map((p) => ({ id: p.id, label: p.name, count: p.assetIds.length })),
+      portfolios: portfolios.map((p) => ({ id: p.id, label: p.name, count: p.assetIds.length, assetIds: p.assetIds })),
       assets: assets.map((a) => ({ id: a.id, label: a.name, address: a.address })),
     }),
     [assets, portfolios],
@@ -367,6 +369,7 @@ export function AppFrame({
     <VtsProvider link={NavLink}>
       <DsAppShell
         nav={nav}
+        defaultNavOpen={!collapsed}
         renderLogo={(logo) => (
           <PrototypeSettingsMenu
             isDark={isDark}
@@ -393,7 +396,7 @@ export function AppFrame({
               onValueChange={(next) => {
                 if (next.type === "all") onAssetChange("all")
                 else if (next.type === "portfolio") onAssetChange(next.id)
-                else if (next.ids[0]) onAssetChange(next.ids[0])
+                else if (next.type === "assets" && next.ids[0]) onAssetChange(next.ids[0])
               }}
             />
           )

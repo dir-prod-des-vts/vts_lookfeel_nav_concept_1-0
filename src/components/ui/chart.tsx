@@ -1,6 +1,6 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/chart.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/chart.tsx). Edit only to fix imports.
 import { cn } from "@/lib/utils";
-// Source: shadcn/ui "chart" (base-nova), added 2026-10-26. Modified: none.
+// Source: shadcn/ui "chart" (base-nova), added 2026-10-26. Modified: focus ring on the container; shared bar chart style presets.
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 import type { TooltipValueType } from "recharts";
@@ -62,7 +62,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+          "flex aspect-video justify-center rounded-lg text-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className,
         )}
         {...props}
@@ -328,7 +328,25 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
   return configLabelKey in config ? config[configLabelKey] : config[key];
 }
 
+/**
+ * The bar chart style rules, as props. Spread each onto its Recharts component so every bar chart
+ * matches and one change here updates them all. They are plain objects, not wrapper components,
+ * because Recharts finds axes and grids by component type.
+ *
+ * Rules that are not props stay in the chart: `accessibilityLayer` on the chart, compact axis values
+ * from `Intl.NumberFormat` (`notation: "compact"`), `ChartLegend` only for two or more series, and
+ * fill and stroke from the config as `var(--color-<key>)`.
+ */
+const chartBarProps = { radius: 4, maxBarSize: 32 } as const;
+const chartGridProps = { vertical: false } as const;
+const chartXAxisProps = { tickLine: false, axisLine: false, tickMargin: 8 } as const;
+const chartYAxisProps = { tickLine: false, axisLine: false } as const;
+
 export {
+  chartBarProps,
+  chartGridProps,
+  chartXAxisProps,
+  chartYAxisProps,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,

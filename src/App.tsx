@@ -134,8 +134,8 @@ function findLease(tenant: string, assetName?: string) {
 }
 
 function AgentsViewAwareFrame(props: React.ComponentProps<typeof AppFrame>) {
-  const { agentsView, showMarket, showInsights } = useChatPattern()
-  return <AppFrame {...props} hideAgentsPage={agentsView === "ask-vts"} hideMarket={!showMarket} hideInsights={!showInsights} />
+  const { agentsView, showMarket, showInsights, showCompare } = useChatPattern()
+  return <AppFrame {...props} hideAgentsPage={agentsView === "ask-vts"} hideMarket={!showMarket} hideInsights={!showInsights} hideCompare={!showCompare} />
 }
 
 function SidePushMain({ children, fullPage }: { children: React.ReactNode; fullPage?: boolean }) {

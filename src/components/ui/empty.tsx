@@ -1,4 +1,4 @@
-// Synced from reimagined @ 149b3d52 (design-system/src/ui/empty.tsx). Edit only to fix imports.
+// Synced from reimagined @ 6cb94c6e (design-system/src/ui/empty.tsx). Edit only to fix imports.
 // Source: shadcn/ui "empty" (base-nova), added 2026-10-26. Modified: none.
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
