@@ -284,7 +284,7 @@ function TodoCard({ enc, first, state, compact = false, onRespond, onLetter }: {
   return (
     <div className={cn(sm ? "py-3" : "py-4", first && "pt-0")}>
       <div className={cn("flex items-start", sm ? "mb-2 gap-2" : "mb-3 gap-3")}>
-        <span className={cn("mt-0.5 flex shrink-0 items-center justify-center rounded-full font-bold text-primary-foreground", sm ? "size-4 bg-primary text-xxs" : "size-6 bg-destructive text-xs")}>{enc.priority}</span>
+        <span className={cn("mt-0.5 flex shrink-0 items-center justify-center rounded-full font-bold text-primary-foreground", sm ? "size-4 bg-destructive text-xxs" : "size-6 bg-destructive text-xs")}>{enc.priority}</span>
         <div className="min-w-0 flex-1">
           <p className={cn("font-semibold leading-tight text-foreground", sm ? "text-sm" : "text-base")}>{enc.optionType}</p>
           <p className={cn("mt-0.5 text-muted-foreground", sm ? "text-xs leading-tight" : "text-sm")}>{enc.holder} · {enc.suite}</p>

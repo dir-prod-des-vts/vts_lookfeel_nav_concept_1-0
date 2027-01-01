@@ -923,14 +923,14 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                             const open = openItems(scope, items)
                             return (
                               <Popover onOpenChange={(isOpen) => setActiveHighlight(isOpen ? buildHighlight(space) : null)}>
-                                <PopoverTrigger onClick={e => e.stopPropagation()} className={cn("cursor-pointer flex items-center gap-1 font-medium px-1.5 py-0.5 rounded whitespace-nowrap transition-all bg-primary hover:bg-primary/90 border border-primary text-primary-foreground", cfg.metaCls)}>
+                                <PopoverTrigger onClick={e => e.stopPropagation()} className={cn("cursor-pointer flex items-center gap-1 font-medium px-1.5 py-0.5 rounded whitespace-nowrap transition-all text-primary-foreground border", open.length > 0 ? "bg-destructive hover:bg-destructive/90 border-destructive" : "bg-primary hover:bg-primary/90 border-primary", cfg.metaCls)}>
                                   {open.length > 0 ? <ConstructionIcon className="size-3 shrink-0 text-primary-foreground" /> : <CheckIcon className="size-3 shrink-0 text-primary-foreground" />}
                                   <span className="hidden sm:inline">{open.length > 0 ? `${open.length} ${open.length === 1 ? "Encumbrance" : "Encumbrances"}` : "Cleared"}</span>
                                   <span className="sm:hidden">{open.length > 0 ? open.length : "Cleared"}</span>
                                 </PopoverTrigger>
                                 <PopoverContent side="left" align="start" className="w-80 p-0 overflow-hidden" onClick={e => e.stopPropagation()}>
                                   <div className="px-3 py-2.5 flex items-center gap-2 bg-muted/50 border-b border-border">
-                                    <ConstructionIcon className="size-3.5 text-primary" />
+                                    <ConstructionIcon className="size-3.5 text-destructive" />
                                     <span className="text-sm font-semibold text-foreground">Encumbrances</span>
                                     <span className="ml-auto text-xs text-muted-foreground">{space.suite} · {space.tenant ?? "Vacant"}</span>
                                   </div>

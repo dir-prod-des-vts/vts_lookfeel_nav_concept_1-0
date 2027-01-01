@@ -113,7 +113,7 @@ export const BADGE_GUIDE = {
   "destructive-solid": {
     role: "emphasis",
     summary: "Destructive meaning with a solid fill for legibility over imagery.",
-    useFor: ["Alert pill on a portfolio asset photo"],
+    useFor: ["Alert pill on a portfolio asset photo", "Encumbrances count on the deal profile tab"],
     avoid: "On flat surfaces use destructive.",
     examples: ["2 alerts"],
   },

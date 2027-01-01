@@ -3683,13 +3683,13 @@ export function DealProfile({ form: formProp, onFormChange, onFullScreenChange, 
                     {[
                       { value: "updates",   label: "Updates" },
                       { value: "tasks",     label: "Tasks", badge: STAGE_TASKS[stage]?.filter(t => !doneMap[t.id]).length || undefined, badgeTone: "default" as const },
-                      { value: "encumbrances", label: "Encumbrances", badge: dealEncumbrances(deal).length || undefined, badgeTone: "destructive" as const },
+                      { value: "encumbrances", label: "Encumbrances", badge: dealEncumbrances(deal).length || undefined, badgeTone: "destructive-solid" as const },
                       { value: "documents", label: "Docs" },
                       { value: "reminders", label: "Reminders" },
                     ].map(({ value, label, badge, badgeTone }) => (
                       <TabsTrigger key={value} value={value}>
                         {label}
-                        {badge ? <Badge size="sm" variant={badgeTone ?? "destructive"} className="ml-1 min-w-4 font-bold">{badge}</Badge> : null}
+                        {badge ? <Badge size={badge < 10 ? "icon" : "sm"} variant={badgeTone ?? "destructive"} className="ml-1 font-bold">{badge}</Badge> : null}
                       </TabsTrigger>
                     ))}
                   </TabsList>
