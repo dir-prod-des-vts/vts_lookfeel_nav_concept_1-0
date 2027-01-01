@@ -18,34 +18,39 @@ import { TenantMark } from "@/components/tenant-mark"
 import { rentStepFor, rentStepLabel } from "@/lib/rent-steps"
 import { ASSETS } from "@/App"
 
-// Expiration bucket colors — semantic, intentionally not theme tokens
-// vacant/available use theme-aware values; year buckets are fixed semantic colors
-export const COLORS: Record<string, { bg: string; text: string; dashed?: boolean; darkBg?: string }> = {
-  vacant:    { bg: "oklch(0.26 0.006 258)", text: "oklch(0.72 0.018 278)" },
-  m2m:       { bg: "oklch(0.55 0.10 15)",  text: "#fff" }, // red — most urgent
-  "2026":    { bg: "oklch(0.57 0.10 45)",  text: "#fff" }, // orange
-  "2027":    { bg: "oklch(0.57 0.10 75)",  text: "#fff" }, // amber
-  "2028":    { bg: "oklch(0.57 0.10 140)", text: "#fff" }, // yellow-green
-  "2029":    { bg: "oklch(0.57 0.10 185)", text: "#fff" }, // teal
-  "2030":    { bg: "oklch(0.55 0.10 250)", text: "#fff" }, // blue — safest
-  available: { bg: "transparent", text: "oklch(0.60 0.02 258)", dashed: true },
+/** A space color as theme classes. Every class is written out so Tailwind finds it. `fill` and `ink` are for SVG. */
+export type Swatch = { bg: string; text: string; border: string; fill: string; ink: string; dashed?: boolean }
+
+const TONE = {
+  foreground: { bg: "bg-foreground", text: "text-background", border: "border-foreground", fill: "fill-foreground", ink: "fill-background" },
+  "destructive": { bg: "bg-destructive", text: "text-primary-foreground", border: "border-destructive", fill: "fill-destructive", ink: "fill-primary-foreground" },
+  "warning": { bg: "bg-warning", text: "text-primary-foreground", border: "border-warning", fill: "fill-warning", ink: "fill-primary-foreground" },
+  "success": { bg: "bg-success", text: "text-primary-foreground", border: "border-success", fill: "fill-success", ink: "fill-primary-foreground" },
+  "primary": { bg: "bg-primary", text: "text-primary-foreground", border: "border-primary", fill: "fill-primary", ink: "fill-primary-foreground" },
+  "chart-1": { bg: "bg-chart-1", text: "text-primary-foreground", border: "border-chart-1", fill: "fill-chart-1", ink: "fill-primary-foreground" },
+  "chart-2": { bg: "bg-chart-2", text: "text-primary-foreground", border: "border-chart-2", fill: "fill-chart-2", ink: "fill-primary-foreground" },
+  "chart-3": { bg: "bg-chart-3", text: "text-primary-foreground", border: "border-chart-3", fill: "fill-chart-3", ink: "fill-primary-foreground" },
+  "chart-4": { bg: "bg-chart-4", text: "text-primary-foreground", border: "border-chart-4", fill: "fill-chart-4", ink: "fill-primary-foreground" },
+  "chart-5": { bg: "bg-chart-5", text: "text-primary-foreground", border: "border-chart-5", fill: "fill-chart-5", ink: "fill-primary-foreground" },
+  "muted-foreground": { bg: "bg-muted-foreground", text: "text-primary-foreground", border: "border-muted-foreground", fill: "fill-muted-foreground", ink: "fill-primary-foreground" },
+} satisfies Record<string, Swatch>
+
+// Expiration bucket colors: the soonest is the most urgent. Vacant is the strongest neutral; available is an empty dashed slot.
+export const COLORS: Record<string, Swatch> = {
+  vacant: TONE.foreground,
+  m2m: TONE.destructive,
+  "2026": TONE.warning,
+  "2027": TONE["chart-3"],
+  "2028": TONE.success,
+  "2029": TONE["chart-5"],
+  "2030": TONE.primary,
+  available: { bg: "bg-transparent", text: "text-muted-foreground", border: "border-border", fill: "fill-transparent", ink: "fill-muted-foreground", dashed: true },
 }
 
-// Perceptually distinct colors — spread across hue wheel, consistent chroma/lightness
-const TENANT_PALETTE: { bg: string; text: string }[] = [
-  { bg: "oklch(0.55 0.10 250)",  text: "#fff" }, // blue
-  { bg: "oklch(0.57 0.09 145)",  text: "#fff" }, // green
-  { bg: "oklch(0.57 0.11 30)",   text: "#fff" }, // orange
-  { bg: "oklch(0.55 0.10 310)",  text: "#fff" }, // purple
-  { bg: "oklch(0.57 0.09 195)",  text: "#fff" }, // teal
-  { bg: "oklch(0.57 0.11 65)",   text: "#fff" }, // amber
-  { bg: "oklch(0.55 0.10 0)",    text: "#fff" }, // red
-  { bg: "oklch(0.57 0.09 270)",  text: "#fff" }, // indigo
-  { bg: "oklch(0.57 0.09 165)",  text: "#fff" }, // cyan-green
-  { bg: "oklch(0.55 0.10 340)",  text: "#fff" }, // pink
-]
+// Tenant colors cycle through ten distinct theme tones.
+const TENANT_PALETTE: Swatch[] = [TONE.primary, TONE.success, TONE.warning, TONE["chart-3"], TONE["chart-5"], TONE["chart-2"], TONE.destructive, TONE["chart-4"], TONE["chart-1"], TONE["muted-foreground"]]
 
-export function getTenantColor(tenant: string, allTenants: string[]): { bg: string; text: string } {
+export function getTenantColor(tenant: string, allTenants: string[]): Swatch {
   const idx = allTenants.indexOf(tenant)
   return TENANT_PALETTE[idx % TENANT_PALETTE.length]
 }
@@ -309,12 +314,19 @@ export const DEFAULT_VIEW_OPTIONS = new Set([
 
 export type ViewType = "Condensed" | "Standard" | "Dynamic" | "Expanded" | "Outlined"
 
+/** Space widths in whole percents of the floor, as classes. */
+const WIDTH_CLS = ["w-0", "w-[1%]", "w-[2%]", "w-[3%]", "w-[4%]", "w-[5%]", "w-[6%]", "w-[7%]", "w-[8%]", "w-[9%]", "w-[10%]", "w-[11%]", "w-[12%]", "w-[13%]", "w-[14%]", "w-[15%]", "w-[16%]", "w-[17%]", "w-[18%]", "w-[19%]", "w-[20%]", "w-[21%]", "w-[22%]", "w-[23%]", "w-[24%]", "w-[25%]", "w-[26%]", "w-[27%]", "w-[28%]", "w-[29%]", "w-[30%]", "w-[31%]", "w-[32%]", "w-[33%]", "w-[34%]", "w-[35%]", "w-[36%]", "w-[37%]", "w-[38%]", "w-[39%]", "w-[40%]", "w-[41%]", "w-[42%]", "w-[43%]", "w-[44%]", "w-[45%]", "w-[46%]", "w-[47%]", "w-[48%]", "w-[49%]", "w-[50%]", "w-[51%]", "w-[52%]", "w-[53%]", "w-[54%]", "w-[55%]", "w-[56%]", "w-[57%]", "w-[58%]", "w-[59%]", "w-[60%]", "w-[61%]", "w-[62%]", "w-[63%]", "w-[64%]", "w-[65%]", "w-[66%]", "w-[67%]", "w-[68%]", "w-[69%]", "w-[70%]", "w-[71%]", "w-[72%]", "w-[73%]", "w-[74%]", "w-[75%]", "w-[76%]", "w-[77%]", "w-[78%]", "w-[79%]", "w-[80%]", "w-[81%]", "w-[82%]", "w-[83%]", "w-[84%]", "w-[85%]", "w-[86%]", "w-[87%]", "w-[88%]", "w-[89%]", "w-[90%]", "w-[91%]", "w-[92%]", "w-[93%]", "w-[94%]", "w-[95%]", "w-[96%]", "w-[97%]", "w-[98%]", "w-[99%]", "w-full"]
+
+/** Row heights in 8px steps, from 48px to 120px. Floors in the Dynamic view round to the nearest step. */
+const ROW_MIN_H: Record<number, string> = { 48: "min-h-12", 56: "min-h-14", 64: "min-h-16", 72: "min-h-18", 80: "min-h-20", 88: "min-h-22", 96: "min-h-24", 104: "min-h-26", 112: "min-h-28", 120: "min-h-30" }
+const rowMinHeight = (px: number) => ROW_MIN_H[Math.min(120, Math.max(48, Math.round(px / 8) * 8))]
+
 export const VIEW_CONFIG: Record<ViewType, { minHeight: number; padding: string; nameCls: string; metaCls: string }> = {
-  Condensed: { minHeight: 48,  padding: "4px 8px",   nameCls: "text-xs",   metaCls: "text-xxs" },
-  Standard:  { minHeight: 84,  padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
-  Dynamic:   { minHeight: 120, padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
-  Outlined:  { minHeight: 84,  padding: "10px 12px", nameCls: "text-sm",   metaCls: "text-xs" },
-  Expanded:  { minHeight: 120, padding: "14px 16px", nameCls: "text-base", metaCls: "text-sm" },
+  Condensed: { minHeight: 48,  padding: "px-2 py-1",     nameCls: "text-xs",   metaCls: "text-xxs" },
+  Standard:  { minHeight: 84,  padding: "px-3 py-2.5",   nameCls: "text-sm",   metaCls: "text-xs" },
+  Dynamic:   { minHeight: 120, padding: "px-3 py-2.5",   nameCls: "text-sm",   metaCls: "text-xs" },
+  Outlined:  { minHeight: 84,  padding: "px-3 py-2.5",   nameCls: "text-sm",   metaCls: "text-xs" },
+  Expanded:  { minHeight: 120, padding: "px-4 py-3.5",   nameCls: "text-base", metaCls: "text-sm" },
 }
 
 export function matchesFilters(space: Space, active: Record<string, string[]>): boolean {
@@ -705,12 +717,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
               return (
                 <Button key={key} variant="ghost" onClick={() => toggleFilter("expBucket", key)}
                   className={cn("flex items-center gap-2 px-3 py-2 rounded-none border-0 border-r border-border last:border-r-0 shrink-0 h-full", isActive &&"bg-primary/10")}>
-                  <div className="size-3 rounded-sm shrink-0" style={{
-                    background: c.dashed ? "transparent" : c.bg,
-                    border: c.dashed ? "1.5px dashed var(--color-border)" : "none",
-                    outline: isActive ? "2px solid var(--color-primary)" : "none",
-                    outlineOffset: "1px",
-                  }} />
+                  <div className={cn("size-3 rounded-sm shrink-0", c.dashed ? "border border-dashed border-border" : c.bg, isActive && "outline-2 outline-offset-1 outline-primary")} />
                   <div className="flex flex-col leading-none gap-1 text-left">
                     <span className={cn("text-xs font-medium whitespace-nowrap", isActive ? "text-primary" : "text-foreground")}>{label}</span>
                     <span className="text-xxs text-muted-foreground whitespace-nowrap">{pct}% · {sf > 0 ? `${Math.round(sf / 1000)}K sf` : "—"}</span>
@@ -742,12 +749,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
             return (
               <Button key={key} variant="ghost" onClick={() => toggleFilter("expBucket", key)}
                 className={cn("flex items-center gap-2 px-3 py-2 rounded-none border-0 border-r border-border last:border-r-0 shrink-0 h-auto", isActive &&"bg-primary/10")}>
-                <div className="size-3 rounded-sm shrink-0" style={{
-                  background: c.dashed ? "transparent" : c.bg,
-                  border: c.dashed ? "1.5px dashed var(--color-border)" : "none",
-                  outline: isActive ? "2px solid var(--color-primary)" : "none",
-                  outlineOffset: "1px",
-                }} />
+                <div className={cn("size-3 rounded-sm shrink-0", c.dashed ? "border border-dashed border-border" : c.bg, isActive && "outline-2 outline-offset-1 outline-primary")} />
                 <div className="flex flex-col leading-none gap-1 text-left">
                   <span className={cn("text-xs font-medium whitespace-nowrap", isActive ? "text-primary" : "text-foreground")}>{label}</span>
                   <span className="text-xxs text-muted-foreground whitespace-nowrap">{pct}% · {sf > 0 ? `${Math.round(sf / 1000)}K sf` : "—"}</span>
@@ -780,7 +782,7 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
         ) : filteredFloors.map((floor) => {
           const vacantSf = floor.spaces.filter((s) => s.expBucket === "vacant" || s.expBucket === "available").reduce((s, sp) => s + sp.sf, 0)
           return (
-            <div key={floor.number} className="flex border-b border-border last:border-b-0" style={{ minHeight: viewType === "Dynamic" ? Math.max(48, Math.round(cfg.minHeight * (floor.totalSf / maxFloorSf))) : cfg.minHeight }}>
+            <div key={floor.number} className={cn("flex border-b border-border last:border-b-0", rowMinHeight(viewType === "Dynamic" ? cfg.minHeight * (floor.totalSf / maxFloorSf) : cfg.minHeight))}>
               {/* Floor label */}
               <div className="w-20 sm:w-28 shrink-0 flex flex-col justify-center px-2 sm:px-3 py-2 border-r border-border bg-muted/20">
                 <span className={cn("font-semibold text-foreground tabular-nums", cfg.nameCls)}>Fl. {floor.number}</span>
@@ -807,23 +809,16 @@ export const StackingPlan = forwardRef<StackingPlanHandle, { assetId?: string; o
                   const spaceLabel = buildSpaceLabel(space, floor.number)
                   return (
                     <div key={space.suite}
-                      className={cn("group/space relative flex flex-col justify-between border-r border-foreground/10 dark:border-foreground/5 last:border-r-0 overflow-hidden", "cursor-pointer")}
-                      onClick={isVisible ? () => setOpenSpace({ space, floor: floor.number }) : undefined}
-                      style={{
-                        width: isVisible ? `${widthPct}%` : "0%",
-                        flexShrink: 0,
-                        background: viewType === "Outlined" ? "transparent" : c.bg,
-                        color: viewType === "Outlined" ? "var(--color-foreground)" : c.text,
-                        border: (c as { dashed?: boolean }).dashed ? "2px dashed var(--color-border)" : viewType === "Outlined" ? `2px solid ${c.bg}` : undefined,
-                        padding: isVisible ? cfg.padding : "0",
-                        boxShadow: isActive
-                          ? `inset 0 0 0 2.5px var(--color-chart-1)`
-                          : isRelated
-                            ? `inset 0 0 0 2px color-mix(in oklch, var(--color-chart-1) 40%, transparent)`
-                            : undefined,
-                        opacity: isDimmed ? 0.45 : isVisible ? 1 : 0,
-                        transition: "width 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.25s ease, padding 0.35s ease, box-shadow 0.15s ease",
-                      }}>
+                      className={cn(
+                        "group/space relative flex min-w-0 cursor-pointer flex-col justify-between overflow-hidden border-r border-foreground/10 last:border-r-0 dark:border-foreground/5 transition-[width,opacity,padding,box-shadow] duration-300 ease-in-out",
+                        isVisible ? WIDTH_CLS[Math.min(100, Math.max(0, Math.round(widthPct)))] : "w-0",
+                        isVisible ? cfg.padding : "p-0",
+                        viewType === "Outlined" ? cn("bg-transparent text-foreground border-2", c.dashed ? "border-dashed border-border" : c.border) : cn(c.bg, c.text, c.dashed && "border-2 border-dashed border-border"),
+                        isActive && "ring-2 ring-inset ring-chart-1",
+                        isRelated && "ring-2 ring-inset ring-chart-1/40",
+                        isDimmed ? "opacity-45" : isVisible ? "opacity-100" : "opacity-0",
+                      )}
+                      onClick={isVisible ? () => setOpenSpace({ space, floor: floor.number }) : undefined}>
 
                       {/* hover overlay — avoids CSS filter which breaks popover z-index */}
                       <div className="absolute inset-0 pointer-events-none opacity-0 group-hover/space:opacity-100 transition-opacity duration-150 bg-foreground/10" />

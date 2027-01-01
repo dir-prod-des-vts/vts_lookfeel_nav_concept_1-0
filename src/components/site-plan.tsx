@@ -11,7 +11,7 @@ import { rentStepFor, rentStepLabel } from "@/lib/rent-steps"
 import { SpaceFlyout } from "@/components/space-flyout"
 import { clearablesFor, openItems, spaceScope, useClearing } from "@/components/encumbrance-clearing"
 import {
-  COLORS, LEGEND_KEYS, OPTION_DETAILS, ExpirationModePopover, ViewSettingsPopover,
+  COLORS, type Swatch, LEGEND_KEYS, OPTION_DETAILS, ExpirationModePopover, ViewSettingsPopover,
   getSpaceAtDate, getTenantColor, matchesFilters, parseMDY, addMonths, formatSliderDate,
   type ExpirationMode, type ViewType, type StackingPlanCommand, type StackingPlanHandle, type StackingPlanSpaceRef, type Space,
 } from "@/components/stacking-plan"
@@ -36,10 +36,10 @@ function truncate(text: string, width: number, charW = 6.6) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-function SwatchIcon({ bg, dashed }: { bg: string; dashed?: boolean }) {
+function SwatchIcon({ fill, dashed }: { fill: string; dashed?: boolean }) {
   return (
     <svg className="size-3 shrink-0" viewBox="0 0 12 12" aria-hidden>
-      <rect x="1" y="1" width="10" height="10" rx="2" fill={dashed ? "none" : bg} className={dashed ? "stroke-border" : "stroke-transparent"} strokeWidth="1.5" strokeDasharray={dashed ? "2 2" : undefined} />
+      <rect x="1" y="1" width="10" height="10" rx="2" className={cn(dashed ? "fill-none stroke-border" : fill, !dashed && "stroke-transparent")} strokeWidth="1.5" strokeDasharray={dashed ? "2 2" : undefined} />
     </svg>
   )
 }
@@ -132,7 +132,7 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
     return { label, key, sf, pct: total > 0 ? Math.round((sf / total) * 100) : 0 }
   }).filter(b => b.sf > 0)
 
-  const colorFor = (s: Space): { bg: string; text: string; dashed?: boolean } => {
+  const colorFor = (s: Space): Swatch => {
     if (colorMode === "tenant" && s.tenant && s.expBucket !== "vacant" && s.expBucket !== "available") return getTenantColor(s.tenant, allTenants)
     return COLORS[s.expBucket]
   }
@@ -284,7 +284,7 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
               return (
                 <Button key={key} variant="ghost" onClick={() => setActiveFilters(p => toggleFilterValue(p, "expBucket", key))}
                   className={cn("h-full shrink-0 gap-2 rounded-none border-0 border-r border-border px-3 py-2 last:border-r-0", isActive && "bg-primary/10")}>
-                  <SwatchIcon bg={c.bg} dashed={c.dashed} />
+                  <SwatchIcon fill={c.fill} dashed={c.dashed} />
                   <div className="flex flex-col gap-1 text-left leading-none">
                     <span className={cn("whitespace-nowrap text-xs font-medium", isActive ? "text-primary" : "text-foreground")}>{label}</span>
                     <span className="whitespace-nowrap text-xxs text-muted-foreground">{pct}% · {Math.round(sf / 1000)}K sf</span>
@@ -314,7 +314,7 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
             return (
               <Button key={key} variant="ghost" onClick={() => setActiveFilters(p => toggleFilterValue(p, "expBucket", key))}
                 className={cn("h-auto shrink-0 gap-2 rounded-none border-0 border-r border-border px-3 py-2 last:border-r-0", isActive && "bg-primary/10")}>
-                <SwatchIcon bg={c.bg} dashed={c.dashed} />
+                <SwatchIcon fill={c.fill} dashed={c.dashed} />
                 <div className="flex flex-col gap-1 text-left leading-none">
                   <span className={cn("whitespace-nowrap text-xs font-medium", isActive ? "text-primary" : "text-foreground")}>{label}</span>
                   <span className="whitespace-nowrap text-xxs text-muted-foreground">{pct}% · {Math.round(sf / 1000)}K sf</span>
@@ -407,13 +407,12 @@ export const SitePlan = forwardRef<StackingPlanHandle, {
                       onPointerLeave={() => setHovered(h => (h?.space.suite === s.suite ? null : h))}
                     >
                       <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={3}
-                        fill={c.dashed ? "none" : c.bg}
                         strokeWidth={isSelected ? 3 : 1.5}
                         strokeDasharray={c.dashed ? "5 4" : undefined}
-                        className={isSelected ? "stroke-primary" : c.dashed ? "stroke-border" : "stroke-background"} />
+                        className={cn(c.dashed ? "fill-none" : c.fill, isSelected ? "stroke-primary" : c.dashed ? "stroke-border" : "stroke-background")} />
                       {lines.map((ln, i) => (
-                        <text key={i} x={s.x + 8} y={startY + i * lineH} fontSize={i === 0 ? 12 : 11} fill={c.text}
-                          className={cn(i === 0 ? "font-semibold" : "opacity-80")}>
+                        <text key={i} x={s.x + 8} y={startY + i * lineH} fontSize={i === 0 ? 12 : 11}
+                          className={cn(c.ink, i === 0 ? "font-semibold" : "opacity-80")}>
                           {truncate(ln, s.w, i === 0 ? 7 : 6.2)}
                         </text>
                       ))}
